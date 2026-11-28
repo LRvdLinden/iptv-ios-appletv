@@ -1,5 +1,26 @@
 [
   {
+    "build": 195,
+    "version": "1.1.3",
+    "date": "2026-11-28",
+    "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "web",
+          "android",
+          "androidtv"
+        ],
+        "nl": "Verder kijken: staat een serie in je lijst, heb je hem bij en is er een nieuwe aflevering die je nog niet zag, dan staat die erin als volgende.",
+        "en": "Continue Watching: if a series is in your list, you're caught up and there's a new episode you haven't seen, it shows up as the next one."
+      }
+    ]
+  },
+  {
     "build": 194,
     "version": "1.1.3",
     "date": "2026-11-28",
