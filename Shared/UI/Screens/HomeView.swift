@@ -1243,7 +1243,8 @@ struct HomeView: View {
             }
         }
         // build 151: hetzelfde item op twee servers één tegel, met de meest recente voortgang (de lijst staat op tijd)
-        let sorted = out.sorted { $0.updated > $1.updated }
+        // build 196: eerst wat je half gekeken hebt (laatst bekeken eerst), daarna de nieuwe afleveringen; nieuwe tegels nooit ervoor
+        let sorted = Build196.continueOrder(out, isNew: { $0.newSeriesID != nil }, updated: { $0.updated })
         return Array(HomeDedupe.unique(sorted, keys: { c in
             HomeDedupe.titleKeys(series: !c.isMovie, title: ContentLanguage.searchTitle(c.title), year: nil, tmdb: nil, imdb: nil)
         }).prefix(20))

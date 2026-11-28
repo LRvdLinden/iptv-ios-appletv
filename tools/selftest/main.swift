@@ -3925,6 +3925,17 @@ do {
     check((Build195.nextNew(episodes: mix, inList: true, hasProgress: false, dismissed: nil) != nil) == (cnt(mix) > 0), "build 196: tegel en telling consistent")
     eq(Build196.countKey(server: "ABC", series: "7"), Build196.countKey(server: "abc", series: "7"), "build 196: sleutel hoofdletterongevoelig")
 
+    // volgorde Verder kijken: voortgang eerst, nieuwe afleveringen daarna
+    struct CI { let id: String; let new: Bool; let at: Double }
+    func ord(_ x: [CI]) -> [String] { Build196.continueOrder(x, isNew: { $0.new }, updated: { Date(timeIntervalSince1970: $0.at) }).map(\.id) }
+    eq(ord([CI(id: "n1", new: true, at: 900), CI(id: "p1", new: false, at: 100), CI(id: "p2", new: false, at: 500)]), ["p2", "p1", "n1"],
+       "build 196: voortgang eerst, ook als de nieuwe tegel een nieuwere datum heeft")
+    eq(ord([CI(id: "n1", new: true, at: 100), CI(id: "n2", new: true, at: 300), CI(id: "p1", new: false, at: 50)]), ["p1", "n2", "n1"],
+       "build 196: nieuwe tegels onderling laatst eerst, na de voortgang")
+    eq(ord([CI(id: "a", new: true, at: 5), CI(id: "b", new: true, at: 5)]), ["a", "b"], "build 196: gelijke datum blijft stabiel")
+    eq(ord([]), [], "build 196: lege volgorde")
+    eq(ord([CI(id: "n", new: true, at: 1)]), ["n"], "build 196: alleen nieuwe tegels")
+
     // verversen: na 2 uur, een mislukte poging al na 10 minuten opnieuw
     let t0 = Date(timeIntervalSince1970: 1_000_000)
     check(Build196.dueForRefresh(last: nil, now: t0), "build 196: nooit ververst = nu")

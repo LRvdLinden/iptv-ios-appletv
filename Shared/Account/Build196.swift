@@ -73,4 +73,19 @@ enum Build196 {
     /// Tekst van de banner: één nieuwe aflevering of meerdere (nil = geen banner)
     enum BannerKind: Equatable { case one, many }
     static func bannerKind(count: Int) -> BannerKind? { count <= 0 ? nil : (count == 1 ? .one : .many) }
+
+    /// Volgorde van Verder kijken: eerst de items met voortgang (laatst bekeken eerst), daarna de tegels "Nieuwe aflevering"
+    /// (ook laatst eerst). Een nieuwe tegel komt nooit vóór een item met voortgang, wat zijn datum ook is. De volgorde
+    /// binnen een groep is stabiel bij gelijke datum.
+    static func continueOrder<T>(_ items: [T], isNew: (T) -> Bool, updated: (T) -> Date) -> [T] {
+        let indexed = Array(items.enumerated())
+        let sorted = indexed.sorted { a, b in
+            let na = isNew(a.element), nb = isNew(b.element)
+            if na != nb { return !na }
+            let ua = updated(a.element), ub = updated(b.element)
+            if ua != ub { return ua > ub }
+            return a.offset < b.offset
+        }
+        return sorted.map { $0.element }
+    }
 }
