@@ -18,6 +18,21 @@
         ],
         "nl": "Verder kijken: de tegel Nieuwe aflevering werkt nu voor alle series in je lijst op al je servers, ook als je een eerdere aflevering hebt overgeslagen, en wordt elke 2 uur ververst.",
         "en": "Continue Watching: the New episode tile now works for every series in your list on all your servers, even if you skipped an earlier episode, and refreshes every 2 hours."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Een rode banner \"Nieuwe aflevering(en)\" op de cover in Verder kijken en Mijn lijst.",
+        "en": "A red \"New episode(s)\" banner on the cover in Continue Watching and My List."
       }
     ]
   },
