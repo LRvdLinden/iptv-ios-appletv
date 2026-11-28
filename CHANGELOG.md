@@ -7,7 +7,7 @@ Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**
 ## Versie 1.1.3 · Build 195
 _28 november 2026_
 
-### iOS, iPadOS, tvOS en macOS
+### iOS, iPadOS, tvOS, macOS en Website
 
 **Nieuw**
 
