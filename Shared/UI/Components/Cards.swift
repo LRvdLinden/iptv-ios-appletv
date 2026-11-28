@@ -17,6 +17,8 @@ struct PosterCard: View {
     var badge: String?
     /// Serie: aantal bekeken afleveringen (Bingr + Trakt), rood label "N BEKEKEN" linksboven (build 75)
     var watchedEpisodes: Int = 0
+    /// Build 196: aantal nieuwe afleveringen van een serie: rode banner "Nieuwe aflevering(en)" onderaan (0 = geen)
+    var newEpisodes: Int = 0
     /// Plek van het label: onderaan in het midden (standaard) of linksboven (`.topLeading`, "Voor jou")
     var badgeAlignment: Alignment = .bottom
     var width: CGFloat = Theme.posterWidth
@@ -59,6 +61,7 @@ struct PosterCard: View {
                 Spacer()
                 if let l { LanguageStrip(language: l) }
                 if let progress, progress > 0 { ProgressBar(value: progress).frame(height: tvScaled(3)) }
+                if newEpisodes > 0 { NewEpisodeBanner(count: newEpisodes) }   // build 196
             }
         }
         .frame(width: width, height: width * 1.5)

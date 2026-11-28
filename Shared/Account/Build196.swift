@@ -66,4 +66,11 @@ enum Build196 {
         }
         return false
     }
+
+    /// Sleutel van een serie voor de tellingen van de banner: "<server>|<serie-id>" (server hoofdletterongevoelig)
+    static func countKey(server: String?, series: String) -> String { (server ?? "").lowercased() + "|" + series }
+
+    /// Tekst van de banner: één nieuwe aflevering of meerdere (nil = geen banner)
+    enum BannerKind: Equatable { case one, many }
+    static func bannerKind(count: Int) -> BannerKind? { count <= 0 ? nil : (count == 1 ? .one : .many) }
 }

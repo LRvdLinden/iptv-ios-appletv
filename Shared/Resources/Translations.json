@@ -1420,7 +1420,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "تمت إزالة رمز PIN لهذا الملف. اختر رمز PIN جديدًا في الإعدادات.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "أدخل كلمة مرور حساب Bingr. بعدها تتم إزالة رمز PIN وإيقاف الرقابة الأبوية. ثم اختر رمز PIN جديدًا في الإعدادات.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "أدخل كلمة مرور حساب Bingr. بعدها تتم إزالة رمز PIN لهذا الملف. ثم اختر رمز PIN جديدًا في الإعدادات.",
-  "New episode %@": "حلقة جديدة %@"
+  "New episode %@": "حلقة جديدة %@",
+  "New episode": "حلقة جديدة",
+  "New episodes": "حلقات جديدة"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2843,7 +2845,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "Die PIN dieses Profils wurde entfernt. Wähle in den Einstellungen eine neue PIN.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Gib das Passwort deines Bingr-Kontos ein. Danach wird die PIN entfernt und die Kindersicherung ausgeschaltet. Wähle danach in den Einstellungen eine neue PIN.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Gib das Passwort deines Bingr-Kontos ein. Danach wird die PIN dieses Profils entfernt. Wähle danach in den Einstellungen eine neue PIN.",
-  "New episode %@": "Neue Folge %@"
+  "New episode %@": "Neue Folge %@",
+  "New episode": "Neue Folge",
+  "New episodes": "Neue Folgen"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4266,7 +4270,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "Se ha quitado el PIN de este perfil. Elige un PIN nuevo en Ajustes.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Introduce la contraseña de tu cuenta de Bingr. Después se quita el PIN y se desactiva el control parental. Elige un PIN nuevo en Ajustes.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Introduce la contraseña de tu cuenta de Bingr. Después se quita el PIN de este perfil. Elige un PIN nuevo en Ajustes.",
-  "New episode %@": "Nuevo episodio %@"
+  "New episode %@": "Nuevo episodio %@",
+  "New episode": "Nuevo episodio",
+  "New episodes": "Nuevos episodios"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5689,7 +5695,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "Le code PIN de ce profil est supprimé. Choisis un nouveau code dans Réglages.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Saisis le mot de passe de ton compte Bingr. Le code PIN est ensuite supprimé et le contrôle parental désactivé. Choisis ensuite un nouveau code dans Réglages.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Saisis le mot de passe de ton compte Bingr. Le code PIN de ce profil est ensuite supprimé. Choisis ensuite un nouveau code dans Réglages.",
-  "New episode %@": "Nouvel épisode %@"
+  "New episode %@": "Nouvel épisode %@",
+  "New episode": "Nouvel épisode",
+  "New episodes": "Nouveaux épisodes"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7112,7 +7120,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "Il PIN di questo profilo è stato rimosso. Scegli un nuovo PIN in Impostazioni.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Inserisci la password del tuo account Bingr. Poi il PIN viene rimosso e il controllo parentale si disattiva. Scegli un nuovo PIN in Impostazioni.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Inserisci la password del tuo account Bingr. Poi il PIN di questo profilo viene rimosso. Scegli un nuovo PIN in Impostazioni.",
-  "New episode %@": "Nuovo episodio %@"
+  "New episode %@": "Nuovo episodio %@",
+  "New episode": "Nuovo episodio",
+  "New episodes": "Nuovi episodi"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8535,7 +8545,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "De pincode van dit profiel is verwijderd. Kies een nieuwe pincode in Instellingen.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Vul het wachtwoord van je Bingr-account in. Daarna wordt de pincode verwijderd en gaat het kinderslot uit. Kies daarna een nieuwe pincode in Instellingen.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Vul het wachtwoord van je Bingr-account in. Daarna wordt de pincode van dit profiel verwijderd. Kies daarna een nieuwe pincode in Instellingen.",
-  "New episode %@": "Nieuwe aflevering %@"
+  "New episode %@": "Nieuwe aflevering %@",
+  "New episode": "Nieuwe aflevering",
+  "New episodes": "Nieuwe afleveringen"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -9958,7 +9970,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "PIN tego profilu został usunięty. Wybierz nowy PIN w Ustawieniach.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Wpisz hasło do konta Bingr. Potem PIN zostanie usunięty, a kontrola rodzicielska wyłączona. Wybierz nowy PIN w Ustawieniach.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Wpisz hasło do konta Bingr. Potem PIN tego profilu zostanie usunięty. Wybierz nowy PIN w Ustawieniach.",
-  "New episode %@": "Nowy odcinek %@"
+  "New episode %@": "Nowy odcinek %@",
+  "New episode": "Nowy odcinek",
+  "New episodes": "Nowe odcinki"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11381,7 +11395,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "O PIN deste perfil foi removido. Escolhe um novo PIN nas Definições.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Introduz a palavra-passe da tua conta Bingr. Depois o PIN é removido e o controlo parental é desligado. Escolhe um novo PIN nas Definições.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Introduz a palavra-passe da tua conta Bingr. Depois o PIN deste perfil é removido. Escolhe um novo PIN nas Definições.",
-  "New episode %@": "Novo episódio %@"
+  "New episode %@": "Novo episódio %@",
+  "New episode": "Novo episódio",
+  "New episodes": "Novos episódios"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -12804,7 +12820,9 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "Bu profilin PIN'i kaldırıldı. Ayarlar'dan yeni bir PIN seç.",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "Bingr hesabının parolasını gir. Ardından PIN kaldırılır ve ebeveyn denetimi kapatılır. Sonra Ayarlar'dan yeni bir PIN seç.",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Bingr hesabının parolasını gir. Ardından bu profilin PIN'i kaldırılır. Sonra Ayarlar'dan yeni bir PIN seç.",
-  "New episode %@": "Yeni bölüm %@"
+  "New episode %@": "Yeni bölüm %@",
+  "New episode": "Yeni bölüm",
+  "New episodes": "Yeni bölümler"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14227,6 +14245,8 @@
   "The PIN of this profile is removed. Choose a new PIN in Settings.": "此资料的 PIN 已移除。请在“设置”中选择新的 PIN。",
   "Enter the password of your Bingr account. The PIN is then removed and parental controls are turned off. Choose a new PIN in Settings.": "输入你的 Bingr 账户密码。随后 PIN 将被移除，家长控制也会关闭。请在“设置”中选择新的 PIN。",
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "输入你的 Bingr 账户密码。随后此资料的 PIN 将被移除。请在“设置”中选择新的 PIN。",
-  "New episode %@": "新一集 %@"
+  "New episode %@": "新一集 %@",
+  "New episode": "新一集",
+  "New episodes": "新剧集"
  }
 }

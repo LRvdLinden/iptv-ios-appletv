@@ -55,6 +55,20 @@ enum Build195 {
         return next
     }
 
+    /// Build 196: aantal ongeziene gewone afleveringen NA de laatst gekeken gewone aflevering (voor de rode banner
+    /// "Nieuwe aflevering(en)" op de cover). Zelfde regel als `nextNew`, maar zonder lijst-, voortgang- en weghaal-regel;
+    /// 0 als er geen gewone aflevering gekeken is of er niets nieuws is. Specials (seizoen 0) tellen niet mee.
+    static func newCount(episodes: [Ep]) -> Int {
+        var seen: [String: Ep] = [:]
+        for e in episodes where e.season > 0 {
+            let k = key(season: e.season, number: e.number)
+            if let old = seen[k] { if !old.watched && e.watched { seen[k] = e } } else { seen[k] = e }
+        }
+        let regular = seen.values.sorted { ($0.season, $0.number) < ($1.season, $1.number) }
+        guard let last = regular.lastIndex(where: { $0.watched }) else { return 0 }
+        return regular[(last + 1)...].filter { !$0.watched }.count
+    }
+
     /// Is deze aflevering (of een nieuwere dan de weggehaalde niet) weggehaald? Alleen een nieuwere aflevering brengt de tegel terug.
     static func isDismissed(season: Int, number: Int, dismissed: String?) -> Bool {
         guard let d = dismissed.flatMap(parse) else { return false }

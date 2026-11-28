@@ -3905,6 +3905,26 @@ do {
     check(!Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: []), "build 196: geen voortgang = blokkeert niet")
     check(!Build196.blocksNewTile(title: "", server: sA, year: nil, progress: [P(title: "", server: sA, year: nil)]), "build 196: lege titel blokkeert niet")
 
+    // telling voor de banner: ongeziene gewone afleveringen na de laatst gekeken aflevering
+    func cnt(_ eps: [Build195.Ep]) -> Int { Build195.newCount(episodes: eps) }
+    func ee(_ s: Int, _ n: Int, _ w: Bool) -> Build195.Ep { Build195.Ep(id: "e\(s)x\(n)", season: s, number: n, watched: w) }
+    eq(cnt([ee(1, 1, true), ee(1, 2, false)]), 1, "build 196: 1 nieuwe aflevering")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 3, false), ee(2, 1, false)]), 3, "build 196: 3 nieuwe afleveringen over seizoenen")
+    eq(cnt([ee(1, 1, true), ee(1, 2, true)]), 0, "build 196: niets nieuws = 0")
+    eq(cnt([ee(1, 1, false), ee(1, 2, false)]), 0, "build 196: niets gekeken = 0")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 3, true), ee(1, 4, false)]), 1, "build 196: overgeslagen ervoor telt niet mee")
+    eq(cnt([ee(1, 3, true), ee(0, 1, false), ee(0, 2, false), ee(1, 4, false)]), 1, "build 196: specials tellen niet")
+    eq(cnt([ee(0, 1, true), ee(1, 1, false)]), 0, "build 196: alleen special gekeken = 0")
+    eq(cnt([ee(1, 2, false), ee(1, 1, true), ee(1, 3, false)]), 2, "build 196: onbekende volgorde")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 2, true)]), 0, "build 196: dubbele aflevering, gekeken versie wint")
+    eq(cnt([]), 0, "build 196: leeg = 0")
+    check(Build196.bannerKind(count: 0) == nil && Build196.bannerKind(count: 1) == .one && Build196.bannerKind(count: 4) == .many,
+          "build 196: banner enkelvoud/meervoud/geen")
+    // tegel en telling zijn consistent: tegel bestaat precies als de telling > 0
+    let mix = [ee(1, 1, true), ee(1, 2, false), ee(1, 3, true), ee(1, 4, false), ee(1, 5, false)]
+    check((Build195.nextNew(episodes: mix, inList: true, hasProgress: false, dismissed: nil) != nil) == (cnt(mix) > 0), "build 196: tegel en telling consistent")
+    eq(Build196.countKey(server: "ABC", series: "7"), Build196.countKey(server: "abc", series: "7"), "build 196: sleutel hoofdletterongevoelig")
+
     // verversen: na 2 uur, een mislukte poging al na 10 minuten opnieuw
     let t0 = Date(timeIntervalSince1970: 1_000_000)
     check(Build196.dueForRefresh(last: nil, now: t0), "build 196: nooit ververst = nu")
