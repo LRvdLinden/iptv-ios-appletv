@@ -1051,16 +1051,22 @@ final class PlaylistService: ObservableObject {
     }
 
     /// Build 195: afleveringen opnieuw ophalen voor "Nieuwe aflevering" in Verder kijken (de cache wordt anders nooit
-    /// ververst). Per serie hooguit eens per `minAge`; mislukt het ophalen, dan blijft de oude lijst staan.
+    /// ververst). Per serie hooguit eens per `minAge` (build 196: 2 uur); mislukt het ophalen, dan blijft de oude lijst staan
+    /// en wordt het na 10 minuten opnieuw geprobeerd (`Build196`). Werkt ook voor series van andere servers.
     private var episodeRefreshedAt: [String: Date] = [:]
-    func refreshedEpisodes(for series: Series, minAge: TimeInterval = 6 * 3600) async -> [Episode] {
+    func refreshedEpisodes(for series: Series, minAge: TimeInterval = Build196.refreshAge) async -> [Episode] {
         let key = (series.sourceID.flatMap { $0 != source?.id ? $0.uuidString + "|" : nil } ?? "") + series.id
-        if let t = episodeRefreshedAt[key], Date().timeIntervalSince(t) < minAge { return await episodes(for: series) }
+        if !Build196.dueForRefresh(last: episodeRefreshedAt[key], now: Date(), minAge: minAge) { return await episodes(for: series) }
         episodeRefreshedAt[key] = Date()
         let old = episodeCache[key]
         episodeCache[key] = nil
         let eps = await episodes(for: series)
-        if eps.isEmpty, let old { episodeCache[key] = old; return old }
+        if eps.isEmpty {
+            // mislukt (of geannuleerd): het laatste goede resultaat blijft staan
+            if let old { episodeCache[key] = old }
+            episodeRefreshedAt[key] = Task.isCancelled ? nil : Build196.stampAfterFailure(now: Date(), minAge: minAge)
+            return old ?? []
+        }
         return eps
     }
 

@@ -3836,6 +3836,84 @@ do {
     eq(Build195.code(season: 2, number: 7), "S2E7", "build 195: label")
     check(Build195.parse("3-12")! == (3, 12), "build 195: sleutel lezen")
     check(Build195.parse("x") == nil, "build 195: kapotte sleutel")
+    // build 196: "bij zijn" vervalt; alleen wat na de laatst gekeken aflevering komt telt
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), "e1x4", "build 196: overgeslagen aflevering ervoor = wel tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), "e1x4", "build 196: eerste afleveringen nooit afgevinkt = wel tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true)]), nil, "build 196: niets na de laatst gekeken aflevering = geen tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false), ep(2, 2, true), ep(2, 3, false)]), "e2x3", "build 196: overgeslagen in vorig seizoen telt niet")
+    eq(next([ep(1, 5, true), ep(2, 1, false), ep(1, 1, false)]), "e2x1", "build 196: volgorde op seizoen en nummer, niet op lijst")
+    eq(next([ep(0, 1, true), ep(1, 1, false)]), nil, "build 196: alleen een special gekeken = geen tegel")
+    eq(next([ep(1, 3, true), ep(0, 9, false), ep(1, 4, false)]), "e1x4", "build 196: special nooit als tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, false)], dismissed: "1-2"), nil, "build 196: weggehaald blijft ook zonder bij-zijn-regel weg")
+}
+
+
+// MARK: Build 196: Nieuwe aflevering voor alle servers, hele lijst, elke 2 uur
+do {
+    // beperkte gelijktijdigheid: nooit meer dan 3 tegelijk, alles verwerkt, volgorde van de uitkomst behouden
+    final class Gauge: @unchecked Sendable {
+        private let lock = NSLock()
+        private var now = 0, peak = 0
+        func enter() { lock.lock(); now += 1; peak = max(peak, now); lock.unlock() }
+        func leave() { lock.lock(); now -= 1; lock.unlock() }
+        var maxSeen: Int { lock.lock(); defer { lock.unlock() }; return peak }
+    }
+    final class Box: @unchecked Sendable { var got: [Int?] = []; var n = -1 }
+    let gauge = Gauge(), box = Box()
+    let done = DispatchSemaphore(value: 0)
+    Task {
+        box.got = await Build196.mapLimited(Array(0..<20), limit: 3, work: { (n: Int) async -> Int in
+            gauge.enter()
+            try? await Task.sleep(nanoseconds: UInt64(2_000_000 + (n % 4) * 1_000_000))
+            gauge.leave()
+            return n * 2
+        })
+        done.signal()
+    }
+    done.wait()
+    eq(box.got.count, 20, "build 196: alle 20 series verwerkt (geen limiet van 12)")
+    check(box.got.enumerated().allSatisfy { $0.element == $0.offset * 2 }, "build 196: uitkomst hoort bij de juiste serie")
+    check(gauge.maxSeen <= 3, "build 196: hooguit 3 tegelijk (zag \(gauge.maxSeen))")
+    check(gauge.maxSeen >= 2, "build 196: wel parallel (zag \(gauge.maxSeen))")
+    // lege lijst en limiet 0 (wordt 1)
+    let box2 = Box(); let done2 = DispatchSemaphore(value: 0)
+    Task {
+        let e = await Build196.mapLimited([Int](), limit: 3, work: { (n: Int) async -> Int in n })
+        box2.n = e.count
+        box2.got = await Build196.mapLimited([5, 6], limit: 0, work: { (n: Int) async -> Int in n })
+        done2.signal()
+    }
+    done2.wait()
+    eq(box2.n, 0, "build 196: lege lijst gaat goed")
+    eq(box2.got, [5, 6], "build 196: limiet 0 telt als 1, volgorde behouden")
+
+    // lopende aflevering van een andere serie met dezelfde titel mag niet blokkeren
+    typealias P = Build196.ProgressRef
+    let sA = "aaaa", sB = "bbbb"
+    check(Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "dracula", server: sA, year: nil)]),
+          "build 196: zelfde titel, zelfde server = blokkeert")
+    check(Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "dracula", server: sB, year: 2020)]),
+          "build 196: zelfde serie op andere server (zelfde jaar) = blokkeert")
+    check(Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "dracula", server: sB, year: nil)]),
+          "build 196: andere server, jaar onbekend = blokkeert (waarschijnlijk dezelfde serie)")
+    check(!Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "dracula", server: sB, year: 1979)]),
+          "build 196: andere server, ander jaar (remake) = blokkeert niet")
+    check(!Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "the office", server: sA, year: 2020)]),
+          "build 196: andere titel = blokkeert niet")
+    check(Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: [P(title: "Dracula", server: sB, year: 2021)]),
+          "build 196: jaar 1 verschil = zelfde serie (hoofdletters en jaarverschil bij servers)")
+    check(!Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: []), "build 196: geen voortgang = blokkeert niet")
+    check(!Build196.blocksNewTile(title: "", server: sA, year: nil, progress: [P(title: "", server: sA, year: nil)]), "build 196: lege titel blokkeert niet")
+
+    // verversen: na 2 uur, een mislukte poging al na 10 minuten opnieuw
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    check(Build196.dueForRefresh(last: nil, now: t0), "build 196: nooit ververst = nu")
+    check(!Build196.dueForRefresh(last: t0, now: t0.addingTimeInterval(7199)), "build 196: binnen 2 uur niet")
+    check(Build196.dueForRefresh(last: t0, now: t0.addingTimeInterval(7200)), "build 196: na 2 uur wel")
+    eq(Build196.refreshAge, 7200, "build 196: 2 uur")
+    let failedStamp = Build196.stampAfterFailure(now: t0)
+    check(!Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(599)), "build 196: mislukt: binnen 10 minuten niet opnieuw")
+    check(Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(600)), "build 196: mislukt: na 10 minuten opnieuw")
 }
 
 
