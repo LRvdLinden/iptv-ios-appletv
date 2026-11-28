@@ -3817,6 +3817,18 @@ do {
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false)], dismissed: "1-9"), "e2x1", "build 195: weggehaald in vorig seizoen, nieuw seizoen = terug")
     eq(next([ep(1, 1, true), ep(1, 2, false)], dismissed: "kapot"), "e1x2", "build 195: onleesbare sleutel telt niet")
     eq(next([]), nil, "build 195: leeg")
+    // lopende aflevering (voortgangsregel aanwezig): nooit een tweede of andere tegel, ook niet voor een andere aflevering
+    let running = [ep(1, 1, true), ep(1, 2, true), ep(1, 3, false), ep(1, 4, false)]
+    eq(next(running, progress: true), nil, "build 195: lopende aflevering aanwezig = geen Nieuwe-aflevering-tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, false)], progress: true, dismissed: "0-0"), nil, "build 195: lopende aflevering wint ook zonder weggehaald")
+    eq(next(running, progress: false), "e1x3", "build 195: zonder lopende aflevering wel een tegel")
+    let before = running
+    _ = next(running, progress: true); _ = next(running)
+    check(before == running, "build 195: de logica wijzigt de afleveringen en voortgang niet (alleen lezen)")
+    // meerdere profielen: elk profiel eigen gekeken-staat en eigen voortgang
+    eq(next([ep(1, 1, true), ep(1, 2, false)], progress: false), "e1x2", "build 195: profiel A bij = tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, false)], progress: false), nil, "build 195: profiel B niets gekeken = geen tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, false)], progress: true), nil, "build 195: profiel C met lopende aflevering = geen tegel")
     check(Build195.isDismissed(season: 1, number: 2, dismissed: "1-2"), "build 195: weggehaald is weggehaald")
     check(Build195.isDismissed(season: 1, number: 1, dismissed: "1-2"), "build 195: oudere dan weggehaald blijft weg")
     check(!Build195.isDismissed(season: 1, number: 3, dismissed: "1-2"), "build 195: nieuwere komt terug")
