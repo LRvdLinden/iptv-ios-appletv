@@ -3789,13 +3789,13 @@ do {
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false)]), "e1x3", "build 195: bij + nieuwe aflevering = tegel")
     eq(next([ep(1, 1, true), ep(1, 2, true)]), nil, "build 195: bij zonder nieuwe aflevering = geen tegel")
     eq(next([ep(1, 1, false), ep(1, 2, false)]), nil, "build 195: niets gekeken = geen tegel")
-    // niet bij
-    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), nil, "build 195: niet bij (gat) = geen tegel")
-    eq(next([ep(1, 1, false), ep(1, 2, true), ep(1, 3, false)]), nil, "build 195: eerste aflevering niet gezien = geen tegel")
+    // niet bij: vanaf build 196 geen voorwaarde meer (overgeslagen afleveringen ervoor doen er niet toe)
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), "e1x4", "build 195/196: gat ervoor = wel tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, true), ep(1, 3, false)]), "e1x3", "build 195/196: eerste aflevering niet gezien = wel tegel")
     // meerdere seizoenen
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, true), ep(2, 2, true), ep(2, 3, false)]), "e2x3", "build 195: seizoen 2 nieuwe aflevering")
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false)]), "e2x1", "build 195: nieuw seizoen na afgerond seizoen")
-    eq(next([ep(1, 1, true), ep(1, 2, false), ep(2, 1, true), ep(2, 2, false)]), nil, "build 195: seizoen 1 niet af = niet bij")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(2, 1, true), ep(2, 2, false)]), "e2x2", "build 195/196: seizoen 1 niet af = wel tegel")
     eq(next([ep(2, 2, false), ep(1, 2, true), ep(2, 1, true), ep(1, 1, true)]), "e2x2", "build 195: volgorde op seizoen en nummer, niet op invoer")
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false), ep(1, 4, false)]), "e1x3", "build 195: de eerstvolgende, niet de laatste")
     eq(next([ep(1, 9, true), ep(1, 10, false)]), "e1x10", "build 195: alleen wat in de bibliotheek staat telt voor bij zijn")
