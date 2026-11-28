@@ -34,6 +34,8 @@ struct HomeView: View {
     @State private var traktContinue: [ContinueItem] = []
     /// Build 195: nieuwe aflevering van een serie in Mijn lijst waar je bij mee bent (onthouden, tegel wordt live gefilterd)
     @State private var newEpisodes: [ContinueItem] = []
+    /// Build 196: wanneer en met welke gegevens de nieuwe afleveringen voor het laatst berekend zijn
+    @State private var newEpisodesRan: (key: String, at: Date)? = nil
     /// Scrollpositie apart bijhouden: alleen de bovenbalk leest hem, zodat Home niet bij elke scrollframe opnieuw rekent.
     @State private var scroll = ScrollTracker()
     /// Inhoud van de collecties (één keer per lijst of wijziging, op de achtergrond)
@@ -120,7 +122,7 @@ struct HomeView: View {
         .parentGate171()   // build 171
         .background(Color.black)
         .task(id: prepareKey) { await prepare() }
-        .task(id: newEpisodeTrigger) { await refreshNewEpisodes() }   // build 195
+        .task(id: newEpisodeTrigger) { await newEpisodeLoop() }   // build 195, build 196: elke 2 uur opnieuw
         .task(id: heroItems.map(\.id)) { await rotateHero() }
         .task(id: playlists.libraryVersion) {
             let v = playlists.libraryVersion
@@ -1353,44 +1355,118 @@ struct HomeView: View {
     // MARK: build 195: nieuwe aflevering in Verder kijken
 
     /// Opnieuw berekenen als de lijst, het profiel, de bibliotheek of wat je keek verandert
+    /// (build 196: ook als een serie van een andere server in je lijst gevonden is)
     private var newEpisodeTrigger: String {
-        "\(prepareKey)|\(store.myList.count)|\(store.localWatched.count)|\(store.progress.count)|\(trakt.playback.count)"
+        "\(prepareKey)|\(store.myList.count)|\(store.localWatched.count)|\(store.progress.count)|\(trakt.playback.count)|\(otherServerListedSeriesCount)"
     }
 
-    /// Series in Mijn lijst met minstens één gekeken aflevering: afleveringen verversen (hooguit eens per 6 uur per serie,
-    /// hooguit 12 series per keer) en de eerstvolgende ongeziene aflevering bepalen. Op de achtergrond; geen tegel als de
-    /// aflevering nog niet in de bibliotheek van de server staat.
+    /// Series in Mijn lijst van andere servers die al opgezocht zijn (de trigger verandert pas als er een bij komt)
+    private var otherServerListedSeriesCount: Int {
+        let active = pid?.uuidString
+        return store.myList.reduce(0) { n, k in
+            guard MyListID.origin(of: k, activeSID: active) == .otherServer, !cross.isMissing(k), cross.series(forKey: k) != nil else { return n }
+            return n + 1
+        }
+    }
+
+    /// Build 196: bij openen van Home en daarna elke 2 uur zolang het scherm open staat. Binnen 10 minuten met dezelfde
+    /// gegevens niet nog eens (tabblad terug en weer). Daartussen houden de series zelf hun 2 uur aan (`refreshedEpisodes`).
+    private func newEpisodeLoop() async {
+        let key = newEpisodeTrigger
+        if let last = newEpisodesRan, last.key == key, !Build196.dueForRefresh(last: last.at, now: Date(), minAge: 600) {
+            try? await Task.sleep(nanoseconds: UInt64(max(60, Build196.refreshAge - Date().timeIntervalSince(last.at)) * 1_000_000_000))
+        }
+        while !Task.isCancelled {
+            await refreshNewEpisodes()
+            guard !Task.isCancelled else { return }
+            newEpisodesRan = (key, Date())
+            try? await Task.sleep(nanoseconds: UInt64(Build196.refreshAge * 1_000_000_000))
+        }
+    }
+
+    /// Build 196: de series in Mijn lijst van alle servers van dit profiel: de open server uit de bibliotheek, de andere
+    /// servers via hun opgezochte catalogus (`CrossServer`). Eén serie op meerdere servers telt één keer (de open server
+    /// eerst). Series die niet (meer) gevonden zijn, of waarvan de server weg is, worden overgeslagen.
+    private func newEpisodeCandidates() -> [Series] {
+        var out: [Series] = []
+        var seen = Set<String>()
+        func add(_ s: Series) {
+            guard seen.insert(CrossServer.identity(s)).inserted else { return }
+            guard Playables.watchedEpisodeCount(s, imdb: trakt.imdb(for: s)) > 0 else { return }
+            out.append(s)
+        }
+        for s in lib.series {
+            guard let server = s.sourceID ?? pid, store.inMyList(server, s.id) else { continue }
+            add(s)
+        }
+        let active = pid?.uuidString
+        for k in store.myList.sorted() where MyListID.origin(of: k, activeSID: active) == .otherServer {
+            guard !cross.isMissing(k), let s = cross.series(forKey: k), let server = s.sourceID,
+                  playlists.source(for: server) != nil, store.inMyList(server, s.id) else { continue }
+            add(s)
+        }
+        return out
+    }
+
+    /// Lopende afleveringen (Verder kijken-voortgang) van dit profiel, met server en (als bekend) het jaar van de serie,
+    /// zodat een andere serie met dezelfde titel op een andere server niet ten onrechte blokkeert.
+    private func newEpisodeProgressRefs() -> [Build196.ProgressRef] {
+        store.progress.compactMap { key, e in
+            guard store.belongsToActive(e.profileID) else { return nil }
+            let title = ContentLanguage.searchTitle(e.title)
+            guard !title.isEmpty else { return nil }
+            let server = e.playlistID ?? pid
+            let year: Int?
+            if let other = e.playlistID, other != pid { year = cross.episodeSeries(playlist: other, key: key)?.year }
+            else { year = index.seriesByTitle[e.title]?.year }
+            return Build196.ProgressRef(title: title, server: server?.uuidString, year: year)
+        }
+    }
+
+    /// Alle series in Mijn lijst (alle servers) met minstens één gekeken aflevering: afleveringen verversen (hooguit eens per
+    /// 2 uur per serie, de hele lijst, met 3 tegelijk) en de eerstvolgende ongeziene aflevering bepalen. Op de achtergrond;
+    /// één mislukte serie stopt de rest niet en behoudt zijn vorige tegel; geen tegel als de aflevering nog niet in de
+    /// bibliotheek van de server staat.
     private func refreshNewEpisodes() async {
         guard ent.allows(.continueWatching), filter != .movies else { newEpisodes = []; return }
         let profile = store.activeProfileID
-        let candidates = lib.series.filter { s in
-            guard let server = s.sourceID ?? pid, store.inMyList(server, s.id) else { return false }
-            return Playables.watchedEpisodeCount(s, imdb: trakt.imdb(for: s)) > 0
-        }
+        let candidates = newEpisodeCandidates()
         guard !candidates.isEmpty else { newEpisodes = []; return }
         try? await Task.sleep(nanoseconds: 1_500_000_000)   // eerst het scherm laten opbouwen
         guard !Task.isCancelled else { return }
         let dismissed = NewEpisodeDismissals.load(profile: profile)
-        let inProgress = Set(store.progress.values.filter { store.belongsToActive($0.profileID) }.map { ContentLanguage.searchTitle($0.title) })
+        let progress = newEpisodeProgressRefs()
+        let previous = newEpisodes
+        let service = playlists
+        let results = await Build196.mapLimited(candidates, limit: Build196.concurrency, work: { (s: Series) async -> [Episode] in
+            await service.refreshedEpisodes(for: s)
+        })
+        guard !Task.isCancelled else { return }
         var found: [ContinueItem] = []
-        for s in candidates.prefix(12) {
-            guard !Task.isCancelled else { return }
+        for (i, s) in candidates.enumerated() {
             let server = s.sourceID ?? pid
+            let sidKey = (server?.uuidString ?? "") + "|" + s.id
+            let eps = results[i] ?? []
+            // mislukt (geen afleveringen): de vorige tegel van deze serie blijft staan
+            guard !eps.isEmpty else {
+                if let old = previous.first(where: { $0.newSeriesID == s.id && ($0.newServer ?? pid) == server }) { found.append(old) }
+                continue
+            }
             let imdb = trakt.imdb(for: s)
-            let eps = await playlists.refreshedEpisodes(for: s)
             let list = eps.map { Build195.Ep(id: $0.id, season: $0.season, number: $0.number,
                                             watched: Playables.isWatched($0, imdb: imdb, series: s)) }
-            let dKey = (server?.uuidString ?? "") + "|" + s.id
-            guard let n = Build195.nextNew(episodes: list, inList: true,
-                                           hasProgress: inProgress.contains(ContentLanguage.searchTitle(s.title)),
-                                           dismissed: dismissed[dKey]) else { continue }
-            let known = newEpisodes.first { $0.id == n.id }
-            found.append(ContinueItem(id: n.id, title: s.title,
-                                      subtitle: L("New episode %@", Build195.code(season: n.season, number: n.number)),
-                                      artwork: continueCover(title: s.title, movie: nil, series: s, fallback: s.poster),
-                                      fraction: 0, updated: known?.updated ?? Date(), isMovie: false,
-                                      newSeriesID: s.id, newServer: s.sourceID,
-                                      newEpisodeKey: Build195.key(season: n.season, number: n.number)))
+            let blocked = Build196.blocksNewTile(title: ContentLanguage.searchTitle(s.title), server: server?.uuidString,
+                                                 year: s.year, progress: progress)
+            if let n = Build195.nextNew(episodes: list, inList: true, hasProgress: blocked, dismissed: dismissed[sidKey]) {
+                let known = previous.first { $0.id == n.id }
+                found.append(ContinueItem(id: n.id, title: s.title,
+                                          subtitle: L("New episode %@", Build195.code(season: n.season, number: n.number)),
+                                          artwork: continueCover(title: s.title, movie: nil, series: s, fallback: s.poster),
+                                          fraction: 0, updated: known?.updated ?? Date(), isMovie: false,
+                                          newSeriesID: s.id, newServer: s.sourceID,
+                                          newEpisodeKey: Build195.key(season: n.season, number: n.number)))
+            }
+            if i % 10 == 9 { await Task.yield() }   // het scherm niet laten haperen bij een lange lijst
         }
         guard !Task.isCancelled else { return }
         newEpisodes = found

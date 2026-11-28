@@ -1,13 +1,15 @@
 import Foundation
 
-/// Build 195 (versie 1.1.3): Verder kijken toont een nieuwe aflevering als volgende, voor een serie in Mijn lijst waar je
-/// bij mee bent. Pure logica, alleen Foundation (de zelftest compileert dit bestand los van de app).
+/// Build 195 (versie 1.1.3), regel aangepast in build 196: Verder kijken toont een nieuwe aflevering als volgende, voor een
+/// serie in Mijn lijst waar je aan begonnen bent. Pure logica, alleen Foundation (de zelftest compileert dit bestand los van de app).
 ///
 /// Regels (gelijk aan Android, `Build195Logic.kt`, en de webspeler):
 /// - alleen series in Mijn lijst van het actieve profiel (`inList`); gaat de serie uit de lijst, dan verdwijnt de tegel;
 /// - minstens één gewone aflevering (seizoen 1+) gekeken; specials (seizoen 0) tellen niet mee en komen nooit als tegel;
-/// - bij zijn = alle afleveringen vóór de laatst gekeken aflevering zijn gezien (dus ook alle eerdere seizoenen);
-/// - de tegel is de eerste ongeziene gewone aflevering na de laatst gekeken aflevering, op seizoen en nummer;
+/// - "bij zijn" is vanaf build 196 geen voorwaarde meer: overgeslagen of nooit afgevinkte afleveringen vóór de laatst
+///   gekeken aflevering doen er niet toe;
+/// - de tegel is de eerste ongeziene gewone aflevering NA de laatst gekeken gewone aflevering, op seizoen en nummer
+///   (staat er niets na de laatst gekeken aflevering, dan geen tegel);
 /// - heeft de serie al een voortgangstegel (half gekeken aflevering), dan geen tweede tegel;
 /// - handmatig weggehaald: pas weer een tegel bij een nieuwere aflevering dan de weggehaalde.
 enum Build195 {
@@ -46,8 +48,7 @@ enum Build195 {
         }
         let regular = seen.values.sorted { ($0.season, $0.number) < ($1.season, $1.number) }
         guard let last = regular.lastIndex(where: { $0.watched }) else { return nil }
-        // bij zijn: alles vóór de laatst gekeken aflevering is gezien
-        guard regular[..<last].allSatisfy({ $0.watched }) else { return nil }
+        // build 196: alleen wat NA de laatst gekeken aflevering komt telt; overgeslagen afleveringen ervoor niet
         guard last + 1 < regular.count else { return nil }
         let next = regular[last + 1]
         if isDismissed(season: next.season, number: next.number, dismissed: dismissed) { return nil }
