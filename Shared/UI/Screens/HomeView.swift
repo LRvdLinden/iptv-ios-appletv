@@ -32,6 +32,8 @@ struct HomeView: View {
     @State private var index = HomeIndex()
     /// Films die je in een andere app (via Trakt) half keek — één keer gekoppeld, niet per frame
     @State private var traktContinue: [ContinueItem] = []
+    /// Build 195: nieuwe aflevering van een serie in Mijn lijst waar je bij mee bent (onthouden, tegel wordt live gefilterd)
+    @State private var newEpisodes: [ContinueItem] = []
     /// Scrollpositie apart bijhouden: alleen de bovenbalk leest hem, zodat Home niet bij elke scrollframe opnieuw rekent.
     @State private var scroll = ScrollTracker()
     /// Inhoud van de collecties (één keer per lijst of wijziging, op de achtergrond)
@@ -118,6 +120,7 @@ struct HomeView: View {
         .parentGate171()   // build 171
         .background(Color.black)
         .task(id: prepareKey) { await prepare() }
+        .task(id: newEpisodeTrigger) { await refreshNewEpisodes() }   // build 195
         .task(id: heroItems.map(\.id)) { await rotateHero() }
         .task(id: playlists.libraryVersion) {
             let v = playlists.libraryVersion
@@ -1183,6 +1186,10 @@ struct HomeView: View {
         var traktPlaybackID: Int? = nil
         /// Build 128: van een andere server (nil = de open server)
         var source: UUID? = nil
+        /// Build 195: nieuwe aflevering van een serie in Mijn lijst: serie-id, serverlijst-sleutel en afleveringssleutel ("1-5")
+        var newSeriesID: String? = nil
+        var newServer: UUID? = nil
+        var newEpisodeKey: String? = nil
     }
 
     private var continueWatching: [ContinueItem] {
@@ -1212,6 +1219,20 @@ struct HomeView: View {
         if filter != .series && !traktContinue.isEmpty {
             let known = Set(out.map(\.id))
             out += traktContinue.filter { !known.contains($0.id) }
+        }
+        // build 195: nieuwe afleveringen van series in Mijn lijst (live gefilterd: uit de lijst of weggehaald = weg;
+        // een serie met een eigen voortgangstegel krijgt geen tweede)
+        if filter != .movies {
+            let withProgress = Set(out.filter { !$0.isMovie }.map { ContentLanguage.searchTitle($0.title) })
+            let dismissed = NewEpisodeDismissals.load(profile: store.activeProfileID)
+            out += newEpisodes.filter { n in
+                guard let sid = n.newSeriesID, let ek = n.newEpisodeKey else { return false }
+                guard let server = n.newServer ?? pid, store.inMyList(server, sid) else { return false }
+                guard !withProgress.contains(ContentLanguage.searchTitle(n.title)) else { return false }
+                let e = Build195.parse(ek)
+                return !Build195.isDismissed(season: e?.season ?? 0, number: e?.number ?? 0,
+                                             dismissed: dismissed[server.uuidString + "|" + sid])
+            }
         }
         // build 151: hetzelfde item op twee servers één tegel, met de meest recente voortgang (de lijst staat op tijd)
         let sorted = out.sorted { $0.updated > $1.updated }
@@ -1268,6 +1289,14 @@ struct HomeView: View {
     }
 
     private func tapContinue(_ c: ContinueItem) {
+        // build 195: nieuwe aflevering: direct vanaf het begin afspelen
+        if c.newSeriesID != nil {
+            Task { @MainActor in
+                if let fallback = await ResumePlayer.play(key: c.id, title: c.title, restart: true, source: c.newServer,
+                                                          detail: nil, app: app, playlists: playlists, trakt: trakt) { detail = fallback }
+            }
+            return
+        }
         guard let s = c.source, cross.isMissing(s.uuidString + "|" + c.id) else { resumeChoice = choice(for: c); return }
         Task { @MainActor in
             switch await CrossServerOpen.open(key: s.uuidString + "|" + c.id, list: .continueWatching) {
@@ -1283,6 +1312,14 @@ struct HomeView: View {
     }
 
     private func removeFromContinue(_ c: ContinueItem) {
+        // build 195: een nieuwe-aflevering-tegel weghalen: onthouden, terug pas bij een nieuwere aflevering
+        if let sid = c.newSeriesID, let ek = c.newEpisodeKey {
+            withAnimation {
+                NewEpisodeDismissals.set(profile: store.activeProfileID, server: c.newServer ?? pid, series: sid, episode: ek)
+                newEpisodes.removeAll { $0.id == c.id }
+            }
+            return
+        }
         withAnimation {
             store.clearProgress(c.id)
             if let id = c.traktPlaybackID { Task { await trakt.removePlayback(id) } }
@@ -1311,6 +1348,52 @@ struct HomeView: View {
         case .movie(let m) where !ageLimited && !DiscoverItem.isExternal(m.id): app.play(Playables.movie(m, imdb: trakt.imdb(for: m)))
         default: detail = t
         }
+    }
+
+    // MARK: build 195: nieuwe aflevering in Verder kijken
+
+    /// Opnieuw berekenen als de lijst, het profiel, de bibliotheek of wat je keek verandert
+    private var newEpisodeTrigger: String {
+        "\(prepareKey)|\(store.myList.count)|\(store.localWatched.count)|\(store.progress.count)|\(trakt.playback.count)"
+    }
+
+    /// Series in Mijn lijst met minstens één gekeken aflevering: afleveringen verversen (hooguit eens per 6 uur per serie,
+    /// hooguit 12 series per keer) en de eerstvolgende ongeziene aflevering bepalen. Op de achtergrond; geen tegel als de
+    /// aflevering nog niet in de bibliotheek van de server staat.
+    private func refreshNewEpisodes() async {
+        guard ent.allows(.continueWatching), filter != .movies else { newEpisodes = []; return }
+        let profile = store.activeProfileID
+        let candidates = lib.series.filter { s in
+            guard let server = s.sourceID ?? pid, store.inMyList(server, s.id) else { return false }
+            return Playables.watchedEpisodeCount(s, imdb: trakt.imdb(for: s)) > 0
+        }
+        guard !candidates.isEmpty else { newEpisodes = []; return }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)   // eerst het scherm laten opbouwen
+        guard !Task.isCancelled else { return }
+        let dismissed = NewEpisodeDismissals.load(profile: profile)
+        let inProgress = Set(store.progress.values.filter { store.belongsToActive($0.profileID) }.map { ContentLanguage.searchTitle($0.title) })
+        var found: [ContinueItem] = []
+        for s in candidates.prefix(12) {
+            guard !Task.isCancelled else { return }
+            let server = s.sourceID ?? pid
+            let imdb = trakt.imdb(for: s)
+            let eps = await playlists.refreshedEpisodes(for: s)
+            let list = eps.map { Build195.Ep(id: $0.id, season: $0.season, number: $0.number,
+                                            watched: Playables.isWatched($0, imdb: imdb, series: s)) }
+            let dKey = (server?.uuidString ?? "") + "|" + s.id
+            guard let n = Build195.nextNew(episodes: list, inList: true,
+                                           hasProgress: inProgress.contains(ContentLanguage.searchTitle(s.title)),
+                                           dismissed: dismissed[dKey]) else { continue }
+            let known = newEpisodes.first { $0.id == n.id }
+            found.append(ContinueItem(id: n.id, title: s.title,
+                                      subtitle: L("New episode %@", Build195.code(season: n.season, number: n.number)),
+                                      artwork: continueCover(title: s.title, movie: nil, series: s, fallback: s.poster),
+                                      fraction: 0, updated: known?.updated ?? Date(), isMovie: false,
+                                      newSeriesID: s.id, newServer: s.sourceID,
+                                      newEpisodeKey: Build195.key(season: n.season, number: n.number)))
+        }
+        guard !Task.isCancelled else { return }
+        newEpisodes = found
     }
 
     /// P0-fix: liep bij elke terugkeer naar het tabblad opnieuw, met meerdere lussen door de hele bibliotheek op de
@@ -1882,4 +1965,22 @@ struct HomeIndex {
     func series(forKey k: String, playlist: UUID) -> Series? { itemID(k, playlist).flatMap { seriesByID[String($0)] } }
     func channel(forKey k: String, playlist: UUID) -> Channel? { itemID(k, playlist).flatMap { channelByID[String($0)] } }
     func movie(imdb: String) -> Movie? { movieByIMDb[imdb] }
+}
+
+
+/// Build 195: weggehaalde "Nieuwe aflevering"-tegels per profiel onthouden (serie → laatste weggehaalde aflevering "S-E").
+/// De tegel komt pas terug bij een nieuwere aflevering. Staat op dit apparaat (de tegel zelf volgt uit je gesyncte lijst
+/// en kijkgeschiedenis).
+enum NewEpisodeDismissals {
+    private static func storeKey(_ profile: UUID?) -> String { "newEpisodeDismissed.\(profile?.uuidString ?? "main")" }
+
+    static func load(profile: UUID?) -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: storeKey(profile)) as? [String: String] ?? [:]
+    }
+
+    static func set(profile: UUID?, server: UUID?, series: String, episode: String) {
+        var d = load(profile: profile)
+        d[(server?.uuidString ?? "") + "|" + series] = episode
+        UserDefaults.standard.set(d, forKey: storeKey(profile))
+    }
 }

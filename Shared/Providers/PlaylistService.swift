@@ -1050,6 +1050,20 @@ final class PlaylistService: ObservableObject {
         return eps
     }
 
+    /// Build 195: afleveringen opnieuw ophalen voor "Nieuwe aflevering" in Verder kijken (de cache wordt anders nooit
+    /// ververst). Per serie hooguit eens per `minAge`; mislukt het ophalen, dan blijft de oude lijst staan.
+    private var episodeRefreshedAt: [String: Date] = [:]
+    func refreshedEpisodes(for series: Series, minAge: TimeInterval = 6 * 3600) async -> [Episode] {
+        let key = (series.sourceID.flatMap { $0 != source?.id ? $0.uuidString + "|" : nil } ?? "") + series.id
+        if let t = episodeRefreshedAt[key], Date().timeIntervalSince(t) < minAge { return await episodes(for: series) }
+        episodeRefreshedAt[key] = Date()
+        let old = episodeCache[key]
+        episodeCache[key] = nil
+        let eps = await episodes(for: series)
+        if eps.isEmpty, let old { episodeCache[key] = old; return old }
+        return eps
+    }
+
     func xtreamSeriesInfo(_ series: Series) async -> XtreamClient.SeriesInfo? {
         guard let s = source(for: series.sourceID), s.kind == .xtream, let id = series.xtreamSeriesID else { return nil }
         return await XtreamClient(source: s, password: Keychain.get(s.passwordKey) ?? "").seriesInfo(id)

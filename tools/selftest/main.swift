@@ -3778,5 +3778,54 @@ do {
 }
 
 
+// MARK: Build 195: Verder kijken met nieuwe aflevering (alleen series in Mijn lijst)
+do {
+    typealias E = Build195.Ep
+    func ep(_ s: Int, _ n: Int, _ w: Bool) -> E { E(id: "e\(s)x\(n)", season: s, number: n, watched: w) }
+    func next(_ eps: [E], inList: Bool = true, progress: Bool = false, dismissed: String? = nil) -> String? {
+        Build195.nextNew(episodes: eps, inList: inList, hasProgress: progress, dismissed: dismissed)?.id
+    }
+    // bij zijn
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false)]), "e1x3", "build 195: bij + nieuwe aflevering = tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, true)]), nil, "build 195: bij zonder nieuwe aflevering = geen tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, false)]), nil, "build 195: niets gekeken = geen tegel")
+    // niet bij
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), nil, "build 195: niet bij (gat) = geen tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, true), ep(1, 3, false)]), nil, "build 195: eerste aflevering niet gezien = geen tegel")
+    // meerdere seizoenen
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, true), ep(2, 2, true), ep(2, 3, false)]), "e2x3", "build 195: seizoen 2 nieuwe aflevering")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false)]), "e2x1", "build 195: nieuw seizoen na afgerond seizoen")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(2, 1, true), ep(2, 2, false)]), nil, "build 195: seizoen 1 niet af = niet bij")
+    eq(next([ep(2, 2, false), ep(1, 2, true), ep(2, 1, true), ep(1, 1, true)]), "e2x2", "build 195: volgorde op seizoen en nummer, niet op invoer")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false), ep(1, 4, false)]), "e1x3", "build 195: de eerstvolgende, niet de laatste")
+    eq(next([ep(1, 9, true), ep(1, 10, false)]), "e1x10", "build 195: alleen wat in de bibliotheek staat telt voor bij zijn")
+    // lijst
+    eq(next([ep(1, 1, true), ep(1, 2, false)], inList: false), nil, "build 195: niet in Mijn lijst = nooit een tegel")
+    eq(next([ep(1, 1, true), ep(1, 2, false)], inList: true), "e1x2", "build 195: in Mijn lijst = tegel")
+    // dubbel
+    eq(next([ep(1, 1, true), ep(1, 2, false)], progress: true), nil, "build 195: al een voortgangstegel = geen dubbele")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 2, false), ep(1, 3, false)]), "e1x3", "build 195: dubbele aflevering telt één keer, gekeken wint")
+    // specials
+    eq(next([ep(0, 1, true), ep(1, 1, false)]), nil, "build 195: alleen een special gekeken = geen tegel")
+    eq(next([ep(0, 1, false), ep(1, 1, true), ep(1, 2, false)]), "e1x2", "build 195: ongeziene special blokkeert niet")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(0, 1, false)]), nil, "build 195: special is nooit de nieuwe aflevering")
+    eq(next([ep(0, 1, true), ep(1, 1, true), ep(1, 2, false)]), "e1x2", "build 195: gekeken special + gewone aflevering")
+    // weggehaald
+    eq(next([ep(1, 1, true), ep(1, 2, false)], dismissed: "1-2"), nil, "build 195: weggehaald = weg")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, false)], dismissed: "1-2"), nil, "build 195: weggehaald, zelfde eerstvolgende")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false)], dismissed: "1-2"), "e1x3", "build 195: weggehaald, nieuwere aflevering = terug")
+    eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false)], dismissed: "1-9"), "e2x1", "build 195: weggehaald in vorig seizoen, nieuw seizoen = terug")
+    eq(next([ep(1, 1, true), ep(1, 2, false)], dismissed: "kapot"), "e1x2", "build 195: onleesbare sleutel telt niet")
+    eq(next([]), nil, "build 195: leeg")
+    check(Build195.isDismissed(season: 1, number: 2, dismissed: "1-2"), "build 195: weggehaald is weggehaald")
+    check(Build195.isDismissed(season: 1, number: 1, dismissed: "1-2"), "build 195: oudere dan weggehaald blijft weg")
+    check(!Build195.isDismissed(season: 1, number: 3, dismissed: "1-2"), "build 195: nieuwere komt terug")
+    check(!Build195.isDismissed(season: 1, number: 3, dismissed: nil), "build 195: niets weggehaald")
+    eq(Build195.code(season: 2, number: 7), "S2E7", "build 195: label")
+    check(Build195.parse("3-12")! == (3, 12), "build 195: sleutel lezen")
+    check(Build195.parse("x") == nil, "build 195: kapotte sleutel")
+}
+
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
