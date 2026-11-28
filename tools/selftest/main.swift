@@ -3789,13 +3789,13 @@ do {
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false)]), "e1x3", "build 195: bij + nieuwe aflevering = tegel")
     eq(next([ep(1, 1, true), ep(1, 2, true)]), nil, "build 195: bij zonder nieuwe aflevering = geen tegel")
     eq(next([ep(1, 1, false), ep(1, 2, false)]), nil, "build 195: niets gekeken = geen tegel")
-    // niet bij
-    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), nil, "build 195: niet bij (gat) = geen tegel")
-    eq(next([ep(1, 1, false), ep(1, 2, true), ep(1, 3, false)]), nil, "build 195: eerste aflevering niet gezien = geen tegel")
+    // niet bij: vanaf build 196 geen voorwaarde meer (overgeslagen afleveringen ervoor doen er niet toe)
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(1, 3, true), ep(1, 4, false)]), "e1x4", "build 195/196: gat ervoor = wel tegel")
+    eq(next([ep(1, 1, false), ep(1, 2, true), ep(1, 3, false)]), "e1x3", "build 195/196: eerste aflevering niet gezien = wel tegel")
     // meerdere seizoenen
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, true), ep(2, 2, true), ep(2, 3, false)]), "e2x3", "build 195: seizoen 2 nieuwe aflevering")
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(2, 1, false)]), "e2x1", "build 195: nieuw seizoen na afgerond seizoen")
-    eq(next([ep(1, 1, true), ep(1, 2, false), ep(2, 1, true), ep(2, 2, false)]), nil, "build 195: seizoen 1 niet af = niet bij")
+    eq(next([ep(1, 1, true), ep(1, 2, false), ep(2, 1, true), ep(2, 2, false)]), "e2x2", "build 195/196: seizoen 1 niet af = wel tegel")
     eq(next([ep(2, 2, false), ep(1, 2, true), ep(2, 1, true), ep(1, 1, true)]), "e2x2", "build 195: volgorde op seizoen en nummer, niet op invoer")
     eq(next([ep(1, 1, true), ep(1, 2, true), ep(1, 3, false), ep(1, 4, false)]), "e1x3", "build 195: de eerstvolgende, niet de laatste")
     eq(next([ep(1, 9, true), ep(1, 10, false)]), "e1x10", "build 195: alleen wat in de bibliotheek staat telt voor bij zijn")
@@ -3904,6 +3904,37 @@ do {
           "build 196: jaar 1 verschil = zelfde serie (hoofdletters en jaarverschil bij servers)")
     check(!Build196.blocksNewTile(title: "dracula", server: sA, year: 2020, progress: []), "build 196: geen voortgang = blokkeert niet")
     check(!Build196.blocksNewTile(title: "", server: sA, year: nil, progress: [P(title: "", server: sA, year: nil)]), "build 196: lege titel blokkeert niet")
+
+    // telling voor de banner: ongeziene gewone afleveringen na de laatst gekeken aflevering
+    func cnt(_ eps: [Build195.Ep]) -> Int { Build195.newCount(episodes: eps) }
+    func ee(_ s: Int, _ n: Int, _ w: Bool) -> Build195.Ep { Build195.Ep(id: "e\(s)x\(n)", season: s, number: n, watched: w) }
+    eq(cnt([ee(1, 1, true), ee(1, 2, false)]), 1, "build 196: 1 nieuwe aflevering")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 3, false), ee(2, 1, false)]), 3, "build 196: 3 nieuwe afleveringen over seizoenen")
+    eq(cnt([ee(1, 1, true), ee(1, 2, true)]), 0, "build 196: niets nieuws = 0")
+    eq(cnt([ee(1, 1, false), ee(1, 2, false)]), 0, "build 196: niets gekeken = 0")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 3, true), ee(1, 4, false)]), 1, "build 196: overgeslagen ervoor telt niet mee")
+    eq(cnt([ee(1, 3, true), ee(0, 1, false), ee(0, 2, false), ee(1, 4, false)]), 1, "build 196: specials tellen niet")
+    eq(cnt([ee(0, 1, true), ee(1, 1, false)]), 0, "build 196: alleen special gekeken = 0")
+    eq(cnt([ee(1, 2, false), ee(1, 1, true), ee(1, 3, false)]), 2, "build 196: onbekende volgorde")
+    eq(cnt([ee(1, 1, true), ee(1, 2, false), ee(1, 2, true)]), 0, "build 196: dubbele aflevering, gekeken versie wint")
+    eq(cnt([]), 0, "build 196: leeg = 0")
+    check(Build196.bannerKind(count: 0) == nil && Build196.bannerKind(count: 1) == .one && Build196.bannerKind(count: 4) == .many,
+          "build 196: banner enkelvoud/meervoud/geen")
+    // tegel en telling zijn consistent: tegel bestaat precies als de telling > 0
+    let mix = [ee(1, 1, true), ee(1, 2, false), ee(1, 3, true), ee(1, 4, false), ee(1, 5, false)]
+    check((Build195.nextNew(episodes: mix, inList: true, hasProgress: false, dismissed: nil) != nil) == (cnt(mix) > 0), "build 196: tegel en telling consistent")
+    eq(Build196.countKey(server: "ABC", series: "7"), Build196.countKey(server: "abc", series: "7"), "build 196: sleutel hoofdletterongevoelig")
+
+    // volgorde Verder kijken: voortgang eerst, nieuwe afleveringen daarna
+    struct CI { let id: String; let new: Bool; let at: Double }
+    func ord(_ x: [CI]) -> [String] { Build196.continueOrder(x, isNew: { $0.new }, updated: { Date(timeIntervalSince1970: $0.at) }).map(\.id) }
+    eq(ord([CI(id: "n1", new: true, at: 900), CI(id: "p1", new: false, at: 100), CI(id: "p2", new: false, at: 500)]), ["p2", "p1", "n1"],
+       "build 196: voortgang eerst, ook als de nieuwe tegel een nieuwere datum heeft")
+    eq(ord([CI(id: "n1", new: true, at: 100), CI(id: "n2", new: true, at: 300), CI(id: "p1", new: false, at: 50)]), ["p1", "n2", "n1"],
+       "build 196: nieuwe tegels onderling laatst eerst, na de voortgang")
+    eq(ord([CI(id: "a", new: true, at: 5), CI(id: "b", new: true, at: 5)]), ["a", "b"], "build 196: gelijke datum blijft stabiel")
+    eq(ord([]), [], "build 196: lege volgorde")
+    eq(ord([CI(id: "n", new: true, at: 1)]), ["n"], "build 196: alleen nieuwe tegels")
 
     // verversen: na 2 uur, een mislukte poging al na 10 minuten opnieuw
     let t0 = Date(timeIntervalSince1970: 1_000_000)

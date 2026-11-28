@@ -6,10 +6,12 @@ struct ContinueCard: View {
     let poster: URL?
     let fraction: Double
     var caption: String?
+    /// Build 196: aantal nieuwe afleveringen (tegel "Nieuwe aflevering"): rode banner op de cover
+    var newEpisodes: Int = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: tvScaled(5)) {
-            PosterCard(title: title, poster: poster)
+            PosterCard(title: title, poster: poster, newEpisodes: newEpisodes)
                 .overlay {
                     Image(systemName: "play.fill")
                         .font(.system(size: tvScaled(16), weight: .bold)).foregroundStyle(.white)

@@ -10,6 +10,8 @@ struct MyBingrHeader: View {
     @State private var resumeChoice: ResumeChoice?
     /// Build 128: items van andere servers
     @ObservedObject private var cross = CrossServer.shared
+    /// Build 196: aantal nieuwe afleveringen per serie (rode banner op de covers in Mijn lijst)
+    @ObservedObject private var newCounts = NewEpisodeCounts.shared
     /// build 157: Verder kijken is Lifetime
     @ObservedObject private var ent = EntitlementsService.shared
     @State private var prompt: CrossServer.Prompt?
@@ -268,6 +270,7 @@ struct MyBingrHeader: View {
                                     let imdb = trakt.imdb(for: s)
                                     PosterCard(title: s.title, poster: s.poster, imdbID: imdb, watched: Playables.isSeriesWatched(s, imdb: imdb), progress: fraction,
                                                watchedEpisodes: Playables.watchedEpisodeCount(s, imdb: imdb),
+                                               newEpisodes: title == L("My List") ? newCounts.count(for: s, active: pid) : 0,
                                                language: ContentLanguage.of(s))
                                         .titlePreview176(.series(s))
                                 }
