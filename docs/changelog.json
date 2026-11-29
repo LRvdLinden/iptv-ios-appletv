@@ -1,5 +1,31 @@
 [
   {
+    "build": 198,
+    "version": "1.1.3",
+    "date": "2026-11-29",
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Intro overslaan: ook voor series zonder TMDB-id in je lijst (zoals Black Doves) zoekt Bingr nu de tijden op via de server, zonder dat daar een eigen TMDB-sleutel voor nodig is.",
+        "en": "Skip intro: for series without a TMDB id in your list (such as Black Doves) Bingr now looks up the times through the server, without needing your own TMDB key."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos"
+        ],
+        "nl": "Live TV-gids, weergave Nu: heeft de gids zelf geen afbeelding bij een programma, dan toont Bingr een passende afbeelding van de serie of film (nooit bij nieuws, weer en sport). Het Nu-programma wordt elke minuut bijgewerkt.",
+        "en": "Live TV guide, Now view: when the guide has no image for a program, Bingr shows a matching image of the series or film (never for news, weather and sport). The Now program updates every minute."
+      }
+    ]
+  },
+  {
     "build": 197,
     "version": "1.1.3",
     "date": "2026-11-29",

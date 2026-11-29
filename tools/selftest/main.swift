@@ -4001,6 +4001,63 @@ do {
     check(Set(hues).count >= 6, "build 197: verschillende tinten per zender")
     eq(Build197.tintHue("NPO 1"), Build197.tintHue("npo 1"), "build 197: tint hoofdletterongevoelig")
     eq(Build197.tintHue("RTL 4"), Build197.tintHue("RTL 4"), "build 197: tint vast")
+
+    // build 198: intro overslaan zonder TMDB-id (terugval via de server-functie introdb)
+    let ir1 = Build198.introRequest(tmdb: 225385, imdb: "tt1234567", title: "Black Doves", year: 2024, season: 1, episode: 2)!
+    eq(ir1.key, "225385:1:2", "build 198: sleutel met tmdb gelijk aan de bestaande cache")
+    check(ir1.body["title"] == nil && (ir1.body["tmdb"] as? Int) == 225385 && (ir1.body["imdb"] as? String) == "tt1234567", "build 198: met tmdb geen titel")
+    let ir2 = Build198.introRequest(tmdb: nil, imdb: nil, title: "  NL | Black Doves (2024) ", year: 2024, season: 1, episode: 3)!
+    eq(ir2.key, "t:nl | black doves (2024):2024:1:3", "build 198: sleutel met titel")
+    check((ir2.body["title"] as? String) == "NL | Black Doves (2024)" && (ir2.body["year"] as? Int) == 2024 && ir2.body["tmdb"] == nil, "build 198: zonder tmdb titel en jaar (de server schoont op)")
+    let ir3 = Build198.introRequest(tmdb: 0, imdb: "tt0944947", title: nil, year: nil, season: 1, episode: 1)!
+    check(ir3.body["tmdb"] == nil && ir3.key == "tt0944947:1:1", "build 198: tmdb 0 wordt nooit gestuurd, imdb als sleutel")
+    eq(Build198.introRequest(tmdb: nil, imdb: "geen", title: "   ", year: nil, season: 1, episode: 1), nil, "build 198: niets om te vragen")
+    eq(Build198.introRequest(tmdb: 5, imdb: nil, title: nil, year: nil, season: nil, episode: 1), nil, "build 198: zonder seizoen geen verzoek")
+    eq(Build198.introRequest(tmdb: 5, imdb: nil, title: nil, year: nil, season: 1, episode: -1), nil, "build 198: negatieve aflevering")
+    check(Build198.introRequest(tmdb: nil, imdb: nil, title: "Show", year: 1800, season: 1, episode: 1)!.year == nil, "build 198: onzinnig jaar vervalt")
+    check(Build198.introRequest(tmdb: nil, imdb: nil, title: "A\u{0007}B", year: nil, season: 1, episode: 1)!.title == "A B", "build 198: stuurtekens weg")
+    check(Build198.introRequest(tmdb: nil, imdb: nil, title: String(repeating: "x", count: 500), year: nil, season: 1, episode: 1)!.title!.count == 200, "build 198: titel op 200 tekens")
+
+    // build 198: programma-afbeelding via TMDB
+    eq(Build198.programQuery("Black Doves")?.title, "Black Doves", "build 198: gewone titel")
+    eq(Build198.programQuery("Black Doves S01E02")?.title, "Black Doves", "build 198: afleveringsmarkering weg")
+    eq(Build198.programQuery("Black Doves - afl. 4")?.title, "Black Doves", "build 198: afl. weg")
+    eq(Build198.programQuery("Oppenheimer (2023)")?.year, 2023, "build 198: jaartal uit haakjes")
+    eq(Build198.programQuery("Oppenheimer (2023)")?.title, "Oppenheimer", "build 198: haakjes weg")
+    for t in ["NOS Journaal", "RTL Nieuws", "Het Weer", "Eredivisie Live: Ajax - PSV", "Formule 1: Grand Prix", "Studio Sport", "Teleshopping",
+              "Tekst TV", "Geen informatie", "Wedstrijd", "Tour de France", "Sportnieuws", "AB", "12345", ""] {
+        eq(Build198.programQuery(t), nil, "build 198: geen afbeelding voor \(t)")
+    }
+    check(Build198.programQuery("Goede Tijden, Slechte Tijden") != nil, "build 198: soap krijgt wel een afbeelding")
+    check(Build198.programQuery("Matchpoint") != nil, "build 198: hele woorden (match in Matchpoint)")
+    eq(Build198.programQuery("De Wereld Draait Door")?.key, Build198.programQuery("de wereld draait door")?.key, "build 198: sleutel hoofdletterongevoelig")
+    eq(Build198.normalize("The Crown"), "crown", "build 198: lidwoord weg")
+    eq(Build198.normalize("Amélie"), "amelie", "build 198: accenten weg")
+    let bd = Build198.ProgramQuery(title: "Black Doves", year: nil, key: "black doves|0")
+    func cand(_ type: String, _ titles: [String], _ b: String?, _ g: [Int] = [], _ p: Double = 10, _ y: Int? = nil) -> Build198.Candidate {
+        Build198.Candidate(mediaType: type, titles: titles, backdrop: b, genres: g, popularity: p, year: y)
+    }
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Black Doves"], "/a.jpg")]), "/a.jpg", "build 198: exacte titel")
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Black Doves 2"], "/a.jpg")]), nil, "build 198: bijna-gelijke titel is geen match")
+    eq(Build198.pickBackdrop(bd, [cand("person", ["Black Doves"], "/a.jpg")]), nil, "build 198: geen personen")
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Black Doves"], nil)]), nil, "build 198: zonder achtergrond niets")
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Black Doves"], "/n.jpg", [10763])]), nil, "build 198: nooit genre Nieuws")
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Black Doves"], "/l.jpg", [], 1), cand("movie", ["Black Doves"], "/h.jpg", [], 50)]), "/h.jpg", "build 198: populairste match")
+    eq(Build198.pickBackdrop(bd, [cand("tv", ["Zwarte Duiven", "Black Doves"], "/o.jpg")]), "/o.jpg", "build 198: originele titel telt mee")
+    let bd24 = Build198.ProgramQuery(title: "Black Doves", year: 2024, key: "black doves|2024")
+    eq(Build198.pickBackdrop(bd24, [cand("tv", ["Black Doves"], "/a.jpg", [], 10, 2010)]), nil, "build 198: jaar te ver ernaast")
+    eq(Build198.pickBackdrop(bd24, [cand("tv", ["Black Doves"], "/a.jpg", [], 10, 2025)]), "/a.jpg", "build 198: jaar 1 ernaast mag")
+    let now0 = 1_800_000_000.0
+    check(Build198.cacheFresh(at: now0 - 86400, found: true, now: now0), "build 198: gevonden na 1 dag vers")
+    check(!Build198.cacheFresh(at: now0 - 31 * 86400, found: true, now: now0), "build 198: gevonden na 31 dagen oud")
+    check(Build198.cacheFresh(at: now0 - 2 * 86400, found: false, now: now0), "build 198: niet gevonden na 2 dagen vers")
+    check(!Build198.cacheFresh(at: now0 - 4 * 86400, found: false, now: now0), "build 198: niet gevonden na 4 dagen oud")
+    var qq: [String] = []
+    for i in 0..<20 { qq = Build198.enqueue(qq, "k\(i)") }
+    eq(qq.count, Build198.maxQueue, "build 198: wachtrij begrensd")
+    eq(qq.last, "k19", "build 198: nieuwste achteraan (komt eerst aan de beurt)")
+    eq(qq.first, "k8", "build 198: oudste vallen af")
+    eq(Build198.enqueue(["a", "b"], "a"), ["a", "b"], "build 198: dubbele titel blijft staan")
 }
 
 

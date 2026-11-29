@@ -888,6 +888,8 @@ private struct TVColumn: View {
     let programs: [EPGProgram]
     let now: Date
     var focus: FocusState<String?>.Binding
+    /// Build 198: de kaart tekent opnieuw als er een programma-afbeelding via TMDB bij komt
+    @ObservedObject private var art = ProgramArt198.shared
 
     private var width: CGFloat { TVGuide.columnWidth }
     private var lift: CGFloat { TVGuide.lift }
@@ -996,7 +998,7 @@ private struct TVColumn: View {
     /// "Nu"-chip en de voortgang; daaronder de tijd in rood en de titel. Focus = tv-lift, witte rand en schaduw; na
     /// ±1 s live zonder geluid (het voorbeeld komt dan over de afbeelding); OK = volledig scherm.
     private func nowCard(_ p: EPGProgram?, key: String) -> some View {
-        let hasArt = Build197.programImageURL(p?.image) != nil
+        let hasArt = Build197.programImageURL(p?.image) != nil || art.url(for: p) != nil
         return Button { guide.fullscreen(channel) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 GuideLiveImage(channel: channel, plainLogo: true, program: p)
