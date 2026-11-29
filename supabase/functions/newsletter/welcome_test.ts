@@ -29,7 +29,7 @@ Deno.test("welkomstmail: opbouw, huisstijl, links en voettekst (nl en en)", () =
     ok(m.html.includes("k=news&amp;t=a.b") && m.text.includes(UNSUB), `${lang}: uitschrijflink nieuwsbrief`);
     ok(m.html.includes("/privacy.html") && m.html.includes("support.bingr.online") && m.html.includes("© 2026 Bingr"), `${lang}: voettekst`);
     ok(m.html.includes(esc(WELCOME[lang].honest)) && m.text.includes(WELCOME[lang].honest), `${lang}: eerlijke zin`);
-    ok(m.html.includes(lang === "nl" ? "zondag en woensdag" : "Sunday and Wednesday"), `${lang}: nieuwsbrief`);
+    ok(m.html.includes(lang === "nl" ? "één keer per week (op zondag)" : "once a week (on Sunday)"), `${lang}: nieuwsbrief`);
     ok(!/app-?icon|apple-touch-icon|favicon/i.test(m.html), `${lang}: geen app-icoon`);
     ok(!/€|\$\d|prijs|price|supabase|tmdb/i.test(m.html + m.text), `${lang}: geen prijzen of leveranciers`);
     ok(!/iptv|pandora|netflix|videoland|disney/i.test(m.html + m.text), `${lang}: geen aanbieders of diensten`);
@@ -65,7 +65,7 @@ Deno.test("welkomstmail: uitschrijflink ge-escaped, nieuwsbriefalinea alleen als
   const m = renderWelcome({ lang: "nl", unsubscribeUrl: `https://bingr.online/unsubscribe/?k=news&t="><x`, newsletter: true });
   ok(!m.html.includes(`"><x`) && m.html.includes("t=&quot;&gt;&lt;x"), "url ge-escaped");
   const off = renderWelcome({ lang: "nl", unsubscribeUrl: UNSUB, newsletter: false });
-  ok(!off.html.includes("zondag en woensdag") && !off.html.includes("k=news") && !off.text.includes("k=news"), "zonder nieuwsbriefalinea");
+  ok(!off.html.includes("één keer per week (op zondag)") && !off.html.includes("k=news") && !off.text.includes("k=news"), "zonder nieuwsbriefalinea");
   ok(off.html.includes(LINKS.source) && off.html.includes(esc(WELCOME.nl.honest)), "rest blijft");
   eq([showNewsletter(true, true), showNewsletter(false, true), showNewsletter(true, false)], [true, false, false], "alinea alleen bij aan + ingeschreven");
 });

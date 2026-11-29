@@ -115,6 +115,22 @@
         ],
         "nl": "Alle teksten van de nieuwste builds staan nu in alle talen van Bingr (Arabisch, Chinees, Duits, Frans, Italiaans, Nederlands, Pools, Portugees, Spaans, Turks en Engels), ook de foutmeldingen, het afspeelvenster en de meldingen bij andere servers.",
         "en": "All texts of the latest builds are now available in every language Bingr supports (Arabic, Chinese, Dutch, English, French, German, Italian, Polish, Portuguese, Spanish and Turkish), including error messages, the player and the messages about other servers."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "server"
+        ],
+        "nl": "De nieuwsbrief met nieuwe en populaire films en series komt nu één keer per week, op zondag, in plaats van op woensdag en zondag. Een zondag die al is verstuurd, gaat niet nog een keer. De tekst in de welkomstmail is aangepast.",
+        "en": "The newsletter with new and popular movies and series now arrives once a week, on Sunday, instead of on Wednesday and Sunday. A Sunday that has already been sent is not sent again. The text in the welcome email has been updated."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Geen Chinese, Japanse, Koreaanse of andere niet-Latijnse tekens meer in de nieuwsbrief en het maandoverzicht: een titel met zulke tekens wordt vervangen door de originele Latijnse titel of overgeslagen, en omschrijvingen en genres met zulke tekens blijven weg.",
+        "en": "No more Chinese, Japanese, Korean or other non-Latin characters in the newsletter and the monthly overview: a title with such characters is replaced by its original Latin title or skipped, and descriptions and genres with such characters are left out."
       }
     ]
   },

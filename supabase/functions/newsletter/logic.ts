@@ -1,5 +1,5 @@
 // Bingr nieuwsbrief: pure logica (geen database, geen netwerk), zodat alles met `deno test` te controleren is.
-// Contract: docs/NEWSLETTER.md. Planning: zondag 09:00 en woensdag 18:00 Europe/Amsterdam (ook bij zomer-/wintertijd).
+// Contract: docs/NEWSLETTER.md. Planning: alleen zondag 09:00 Europe/Amsterdam (ook bij zomer-/wintertijd); sinds build 200 niet meer op woensdag.
 
 export const SITE = "https://bingr.online";
 export const TZ = "Europe/Amsterdam";
@@ -9,9 +9,8 @@ export type Kind = "movie" | "tv";
 // ---------- tijdrekening ----------
 
 /** Vaste momenten (lokale tijd in Europe/Amsterdam): dag van de week (0 = zondag) en uur. */
-export const SLOTS: { dow: number; hour: number; tag: "sun" | "wed" }[] = [
+export const SLOTS: { dow: number; hour: number; tag: "sun" }[] = [
   { dow: 0, hour: 9, tag: "sun" },
-  { dow: 3, hour: 18, tag: "wed" },
 ];
 /** Gaat de cron op het uur zelf mis (storing, deploy), dan mag de editie nog zoveel uur later beginnen. */
 export const GRACE_HOURS = 2;
@@ -30,6 +29,7 @@ export function amsterdam(ms: number): Local {
 
 /** Sleutel van een editie: lokale datum + dag, bv. "2026-10-18-sun". */
 export const editionKey = (date: string, tag: string) => `${date}-${tag}`;
+/** Ook oude woensdag-edities ("-wed", tot build 199) blijven geldig: ze staan in de geschiedenis en mogen nog afgemaakt worden. */
 export const validKey = (k: unknown): k is string => typeof k === "string" && /^\d{4}-\d{2}-\d{2}-(sun|wed)$/.test(k);
 
 /** Welke editie moet nu (beginnen met) versturen? null buiten de momenten (incl. GRACE_HOURS speling). */
@@ -111,6 +111,43 @@ const clean = (s: unknown, max: number) => {
   const sp = cut.lastIndexOf(" ");
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–-]+$/, "") + "…";
 };
+/**
+ * Build 200: geen Chinese, Japanse, Koreaanse (en andere niet-Latijnse) tekens in de mail. Alles wat geen Latijns schrift is
+ * (letters van een ander schrift) of een CJK-leesteken/-symbool/halve-hele breedte-vorm is telt mee; cijfers, spaties,
+ * gewone leestekens en emoji (schrift "Common") niet.
+ */
+const NON_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|[\u2E80-\u2FDF\u3000-\u303F\u3200-\u33FF\u4DC0-\u4DFF\uFE30-\uFE4F\uFF00-\uFFEF\u{1B000}-\u{1B16F}\u{20000}-\u{3134F}]/u;
+export const hasNonLatin = (v: unknown): boolean => typeof v === "string" && NON_LATIN.test(v);
+
+/** Een titel voor de mail: de getoonde titel, anders de originele titel, en alleen als die Latijns is; anders null (titel overslaan). */
+export function latinTitle(...cands: unknown[]): string | null {
+  for (const c of cands) {
+    const t = String(c ?? "").trim();
+    if (t && !hasNonLatin(t)) return t;
+  }
+  return null;
+}
+
+/**
+ * Maakt een item mailklaar (ook voor oudere opgeslagen edities): titel met CJK/niet-Latijns -> null (overslaan), omschrijving
+ * of genre met zulke tekens -> leeg (alleen dat stuk valt weg, de titel blijft).
+ */
+export function cleanItem(i: Item): Item | null {
+  if (!i || hasNonLatin(i.title)) return null;
+  const o = { ...i };
+  if (hasNonLatin(o.overview)) o.overview = "";
+  if (hasNonLatin(o.genre)) delete o.genre;
+  return o;
+}
+const cleanList = (l: Item[] | undefined): Item[] => (l ?? []).map(cleanItem).filter((x): x is Item => !!x);
+/** Een hele editie mailklaar (zie cleanItem); geen uitgelichte titel meer als die wegvalt (de volgende kandidaat is er dan niet meer: buildEdition kiest er al een). */
+export function cleanEdition(e: Edition): Edition {
+  return {
+    ...e, featured: e.featured ? cleanItem(e.featured) : null, fresh: cleanList(e.fresh), soon: cleanList(e.soon), popular: cleanList(e.popular),
+    ...(e.top10 ? { top10: { movies: cleanList(e.top10.movies), tv: cleanList(e.top10.tv) } } : {}),
+  };
+}
+
 const day = (s: unknown) => (typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
 /** Eén resultaat van TMDB (discover/trending/upcoming) naar een Item; null bij volwassen titels, zonder titel of poster. */
@@ -119,11 +156,14 @@ export function toItem(r: Record<string, unknown>, kind?: Kind): Item | null {
   if (!mt || r.adult === true) return null;
   const id = Number(r.id);
   if (!Number.isInteger(id) || id <= 0) return null;
-  const title = clean(mt === "tv" ? (r.name ?? r.title) : (r.title ?? r.name), 120);
+  const shown = clean(mt === "tv" ? (r.name ?? r.title) : (r.title ?? r.name), 120);
+  const orig = clean(mt === "tv" ? (r.original_name ?? r.original_title) : (r.original_title ?? r.original_name), 120);
+  // CJK of ander niet-Latijns schrift in de titel: de originele titel als die Latijns is, anders de titel overslaan
+  const title = latinTitle(shown, orig) ?? "";
   const poster = imgPath(r.poster_path);
   if (!title || !poster) return null;
   const date = day(mt === "tv" ? r.first_air_date : r.release_date);
-  const it: Item = { type: mt, id, title, year: date ? Number(date.slice(0, 4)) : null, date, overview: clean(r.overview, 260), poster, backdrop: imgPath(r.backdrop_path) };
+  const it: Item = { type: mt, id, title, year: date ? Number(date.slice(0, 4)) : null, date, overview: hasNonLatin(r.overview) ? "" : clean(r.overview, 260), poster, backdrop: imgPath(r.backdrop_path) };
   // genre_ids (lijsten) of genres [{id, name}] (details)
   const g = Array.isArray(r.genre_ids) ? r.genre_ids : Array.isArray(r.genres) ? (r.genres as { id?: unknown }[]).map((x) => x?.id) : [];
   const genres = g.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e6).slice(0, 3);
@@ -253,6 +293,7 @@ export function buildEdition(
  * nummer 1-6 in de getoonde volgorde (ook als er een titel wegvalt omdat hij al uitgelicht is). Werkt ook op oudere opgeslagen edities.
  */
 export function shownEdition(e: Edition): Edition {
+  e = cleanEdition(e);
   const used = new Set<string>(e.featured ? [ref(e.featured)] : []);
   const take = (list: Item[] | undefined, ranked = false) => {
     const out: Item[] = [];
@@ -284,7 +325,7 @@ export function genreMap(movie: unknown, tv: unknown): GenreMap {
     const g = (j as { genres?: unknown })?.genres;
     for (const x of Array.isArray(g) ? g : []) {
       const id = Number((x as { id?: unknown })?.id), name = clean((x as { name?: unknown })?.name, 40);
-      if (Number.isInteger(id) && id > 0 && name) out.set(id, name);
+      if (Number.isInteger(id) && id > 0 && name && !hasNonLatin(name)) out.set(id, name);
     }
     return out;
   };

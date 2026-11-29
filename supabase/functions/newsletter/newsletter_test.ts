@@ -1,7 +1,7 @@
 // Unittests voor de functie newsletter: deno test supabase/functions/newsletter/newsletter_test.ts
 // Zonder netwerk en database: tijdrekening, editiesleutels, ontdubbelen, HTML (escapen), links, afmeldtoken, TMDB.
 import {
-  amsterdam, buildEdition, dueEdition, editionKey, editionRefs, type Item, langOf, nextEdition, oneClickUrl, sameSecret, smtpCode,
+  amsterdam, buildEdition, cleanEdition, hasNonLatin, latinTitle, shownEdition, dueEdition, editionKey, editionRefs, type Item, langOf, nextEdition, oneClickUrl, sameSecret, smtpCode,
   smtpTemporary, titleUrl, tmdbAuth, toItem, unsubPageUrl, unsubToken, unsubUser, validEmail, validKey,
 } from "./logic.ts";
 import { renderNewsletter, shortDate, subjectOf } from "./render.ts";
@@ -14,44 +14,42 @@ function eq(a: unknown, b: unknown, msg = "") {
 function ok(v: unknown, msg = "niet waar") { if (!v) throw new Error(msg); }
 const ms = (iso: string) => Date.parse(iso);
 
-Deno.test("tijd: zondag 09:00 en woensdag 18:00 in Amsterdam, zomer- en wintertijd", () => {
+Deno.test("tijd: alleen zondag 09:00 in Amsterdam, zomer- en wintertijd; woensdag verstuurt niets meer", () => {
   // zomertijd (CEST, UTC+2): zondag 2026-10-18 09:00 = 07:00 UTC
   eq(dueEdition(ms("2026-10-18T07:00:00Z"))?.key, "2026-10-18-sun", "zo zomertijd");
   eq(dueEdition(ms("2026-10-18T06:00:00Z")), null, "zo 08:00 lokaal nog niet");
   // wintertijd (CET, UTC+1): zondag 2026-11-01 09:00 = 08:00 UTC; 07:00 UTC is dan 08:00 lokaal
   eq(dueEdition(ms("2026-11-01T08:00:00Z"))?.key, "2026-11-01-sun", "zo wintertijd");
   eq(dueEdition(ms("2026-11-01T07:00:00Z")), null, "zo wintertijd 08:00 lokaal");
-  // woensdag 18:00: zomer 16:00 UTC, winter 17:00 UTC
-  eq(dueEdition(ms("2026-10-21T16:00:00Z"))?.key, "2026-10-21-wed", "wo zomertijd");
-  eq(dueEdition(ms("2026-10-28T17:00:00Z"))?.key, "2026-10-28-wed", "wo wintertijd");
-  eq(dueEdition(ms("2026-10-28T16:00:00Z")), null, "wo wintertijd 17:00 lokaal");
   // speling: tot 2 uur later mag de editie nog beginnen, daarna niet
   eq(dueEdition(ms("2026-10-18T09:00:00Z"))?.key, "2026-10-18-sun", "speling 2 uur");
   eq(dueEdition(ms("2026-10-18T10:00:00Z")), null, "na de speling");
   eq(dueEdition(ms("2026-10-18T07:00:00Z"))?.at, "2026-10-18T07:00:00.000Z", "at");
-  // dag van de omschakeling (zondag 25 oktober 2026, 03:00 -> 02:00): 09:00 CET = 08:00 UTC
   eq(dueEdition(ms("2026-10-25T08:00:00Z"))?.key, "2026-10-25-sun", "omschakeldag herfst");
   eq(dueEdition(ms("2026-10-25T07:00:00Z")), null, "omschakeldag herfst 08:00 lokaal");
-  // voorjaar (zondag 29 maart 2026, 02:00 -> 03:00): 09:00 CEST = 07:00 UTC
   eq(dueEdition(ms("2026-03-29T07:00:00Z"))?.key, "2026-03-29-sun", "omschakeldag voorjaar");
-  // andere dagen niets
-  for (const d of ["2026-10-19", "2026-10-20", "2026-10-22", "2026-10-23", "2026-10-24"]) {
+  // woensdag (vroeger 18:00) en alle andere dagen: elk uur van elke dag niets
+  for (const d of ["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-28", "2026-11-25"]) {
     for (let h = 0; h < 24; h++) eq(dueEdition(ms(`${d}T${String(h).padStart(2, "0")}:00:00Z`)), null, `${d} ${h}`);
   }
+  // precies één editie per week: over 8 weken uur voor uur telt dueEdition 8 unieke sleutels, allemaal -sun
+  const keys = new Set<string>();
+  for (let t = ms("2026-11-01T00:00:00Z"); t < ms("2026-12-27T00:00:00Z"); t += 3600_000) { const d = dueEdition(t); if (d) keys.add(d.key); }
+  eq([...keys], ["2026-11-01-sun", "2026-11-08-sun", "2026-11-15-sun", "2026-11-22-sun", "2026-11-29-sun", "2026-12-06-sun", "2026-12-13-sun", "2026-12-20-sun"], "één per week");
 });
 
 Deno.test("tijd: volgende editie en lokale tijd", () => {
   eq(nextEdition(ms("2026-10-17T12:00:00Z")), { key: "2026-10-18-sun", at: "2026-10-18T07:00:00.000Z" }, "za -> zo");
-  eq(nextEdition(ms("2026-10-18T07:00:00Z")), { key: "2026-10-21-wed", at: "2026-10-21T16:00:00.000Z" }, "strikt later");
+  eq(nextEdition(ms("2026-10-18T07:00:00Z")), { key: "2026-10-25-sun", at: "2026-10-25T08:00:00.000Z" }, "strikt later: volgende zondag, niet woensdag");
   eq(nextEdition(ms("2026-10-21T16:30:00Z")), { key: "2026-10-25-sun", at: "2026-10-25T08:00:00.000Z" }, "na omschakeling");
-  eq(nextEdition(ms("2026-10-25T09:00:00Z")), { key: "2026-10-28-wed", at: "2026-10-28T17:00:00.000Z" }, "wintertijd wo");
+  eq(nextEdition(ms("2026-10-25T09:00:00Z")), { key: "2026-11-01-sun", at: "2026-11-01T08:00:00.000Z" }, "wintertijd zo");
   const l = amsterdam(ms("2026-12-31T23:30:00Z"));
   eq([l.date, l.dow, l.hour, l.minute], ["2027-01-01", 5, 0, 30], "jaarwisseling");
 });
 
 Deno.test("editiesleutel", () => {
   eq(editionKey("2026-10-18", "sun"), "2026-10-18-sun");
-  ok(validKey("2026-10-21-wed") && !validKey("2026-10-21-mon") && !validKey("x") && !validKey(null), "validKey");
+  ok(validKey("2026-10-21-wed") /* oude edities blijven geldig */ && !validKey("2026-10-21-mon") && !validKey("x") && !validKey(null), "validKey");
 });
 
 const it = (type: "movie" | "tv", id: number, extra: Partial<Item> = {}): Item => ({
@@ -199,4 +197,50 @@ Deno.test("overig: taal, e-mailadres, geheimen, SMTP-fouten", () => {
   ok(smtpTemporary({ code: "EENVELOPE", responseCode: 554, response: "554 5.7.0 Daily quota exceeded" }), "quotum");
   ok(!smtpTemporary({ code: "EENVELOPE", responseCode: 550, command: "RCPT TO", response: "550 5.1.1 user unknown" }), "onbekende ontvanger blijvend");
   eq([smtpCode({ responseCode: 550, response: "550 a@b.nl unknown" }), smtpCode({ code: "EAUTH" }), smtpCode(new Error("a@b.nl"))], ["smtp_550", "eauth", "error"], "codes zonder adressen");
+});
+
+// ---------- build 200: geen CJK (en ander niet-Latijns schrift) in de mail ----------
+
+Deno.test("hasNonLatin: CJK, Hangul, Cyrillisch, Arabisch en CJK-leestekens ja; Latijn, accenten, cijfers en emoji nee", () => {
+  for (const t of ["流浪地球", "進撃の巨人", "기생충", "Паразиты", "فيلم", "Title 日本語", "「Quote」", "ＡＢＣ１２３", "한글", "ひらがな", "カタカナ", "𠀀"]) ok(hasNonLatin(t), t);
+  for (const t of ["The Lord of the Rings", "Amélie", "Zażółć gęślą jaźń", "Ærø & Øl", "2001: A Space Odyssey", "Spider-Man: No Way Home (2021)", "Fast & Furious 9 🎬", "Straße", ""]) ok(!hasNonLatin(t), t);
+});
+
+Deno.test("toItem: CJK-titel -> originele Latijnse titel, anders overgeslagen; omschrijving met CJK leeg", () => {
+  const base = { id: 1, poster_path: "/a.jpg", release_date: "2026-01-01", overview: "Een film." };
+  eq(toItem({ ...base, title: "流浪地球", original_title: "The Wandering Earth" }, "movie")?.title, "The Wandering Earth", "originele titel");
+  eq(toItem({ ...base, title: "流浪地球", original_title: "流浪地球" }, "movie"), null, "geen Latijnse titel: overslaan");
+  eq(toItem({ id: 2, poster_path: "/a.jpg", name: "孤独的美食家", original_name: "孤独のグルメ", first_air_date: "2026-01-01" }, "tv"), null, "tv: overslaan");
+  eq(toItem({ ...base, title: "Nette titel", overview: "中文简介" }, "movie")?.overview, "", "omschrijving met CJK leeg");
+  eq(toItem({ ...base, title: "Amélie" }, "movie")?.title, "Amélie", "gewone titel blijft");
+  ok(latinTitle("日本", "Nihon") === "Nihon" && latinTitle("日本", "本") === null, "latinTitle");
+});
+
+Deno.test("shownEdition/cleanEdition: CJK-titels vallen weg uit elk raster, ook in oude opgeslagen edities; genre en omschrijving met CJK leeg", () => {
+  const bad = (id: number) => it("movie", id, { title: "進撃の巨人" });
+  const e = {
+    featured: bad(1), fresh: [bad(2), it("movie", 3), it("tv", 4, { overview: "中文", genre: "动作" })], soon: [bad(5), it("tv", 6)],
+    popular: [it("movie", 7, { genre: "Drama" }), bad(8)], top10: { movies: [bad(9), it("movie", 10)], tv: [it("tv", 11)] },
+  };
+  const s = shownEdition(e);
+  eq(s.featured, null, "uitgelicht met CJK weg");
+  eq(s.fresh.map((x) => x.id), [3, 4], "nieuw");
+  eq(s.fresh[1].overview, "", "omschrijving leeg");
+  ok(!("genre" in s.fresh[1]), "genre weg");
+  eq(s.soon.map((x) => x.id), [6]);
+  eq(s.popular.map((x) => x.id), [7]);
+  eq(s.top10?.movies.map((x) => x.id), [10], "top10 films");
+  eq(s.top10?.movies[0].rank, 1, "rang loopt door na een weggevallen titel");
+  eq(cleanEdition(e).fresh.length, 2);
+  // geen enkel CJK-teken meer in de gerenderde mail (NL en EN, HTML en tekst, onderwerp)
+  for (const lang of ["nl", "en"] as const) {
+    const r = renderNewsletter({ lang, edition: e, unsubscribeUrl: "https://example.test/u" });
+    ok(!hasNonLatin(r.html) && !hasNonLatin(r.text) && !hasNonLatin(r.subject), `${lang}: geen CJK in de mail`);
+    ok(!hasNonLatin(subjectOf(lang, e)), `${lang}: onderwerp`);
+  }
+});
+
+Deno.test("buildEdition: een CJK-titel haalt de lijsten niet leeg (toItem laat hem al weg)", () => {
+  const list = [toItem({ id: 1, poster_path: "/a.jpg", title: "流浪地球", original_title: "流浪地球" }, "movie"), toItem({ id: 2, poster_path: "/b.jpg", title: "Dune" }, "movie")].filter((x): x is Item => !!x);
+  eq(list.map((x) => x.title), ["Dune"]);
 });
