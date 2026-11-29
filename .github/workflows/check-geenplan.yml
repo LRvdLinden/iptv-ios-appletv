@@ -1,0 +1,34 @@
+name: Check geen plan (tijdelijk)
+# Tijdelijk en ALLEEN LEZEN: telt accounts per access-code. Alleen aantallen als annotaties, geen persoonsgegevens.
+on:
+  push:
+    branches: [check-geenplan]
+    paths: ['.github/check-geenplan.txt']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tellen
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request
+          API = f"https://api.supabase.com/v1/projects/{os.environ['REF']}"
+          H = {"Authorization": "Bearer " + os.environ["TOKEN"]}
+          def note(t, m): print(f"::notice title={t}::{m}")
+          def db(sql):
+              req = urllib.request.Request(API + "/database/query", data=json.dumps({"query": sql}).encode(), headers={**H, "content-type": "application/json"})
+              return json.load(urllib.request.urlopen(req, timeout=120))
+          r = db("select public.bingr_admin_access(u.id) ->> 'access' as a, count(*) n from auth.users u group by 1 order by 2 desc")
+          note("access per code", json.dumps({x['a']: x['n'] for x in r}))
+          r = db("select count(*) n from auth.users u where public.bingr_admin_access(u.id)->>'access'='no_plan' and u.created_at < '2026-12-01T00:01:00+01:00'")
+          note("no_plan, aangemaakt voor existing_from", json.dumps(r))
+          r = db("select count(*) n from auth.users u where public.bingr_admin_access(u.id)->>'access'='free' and public.bingr_admin_access(u.id)->>'access_until' is null")
+          note("free zonder einddatum", json.dumps(r))
+          r = db("select (public.bingr_admin_access(u.id)->>'access_until') is not null as heeft_einde, count(*) n from auth.users u where public.bingr_admin_access(u.id)->>'access'='free' group by 1")
+          note("free met einddatum", json.dumps(r))
+          PY
