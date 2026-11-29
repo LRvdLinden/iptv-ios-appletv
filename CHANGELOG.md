@@ -48,6 +48,12 @@ _29 november 2026_
 - Een serie krijgt het vinkje "bekeken" niet meer (of niet meer terug) als er een nieuwe, onbekeken aflevering is. Zodra er een aflevering bijkomt, staat de serie weer als niet bekeken en komt de teller "N bekeken" terug.
 - Alle teksten van de nieuwste builds staan nu in alle talen van Bingr (Arabisch, Chinees, Duits, Frans, Italiaans, Nederlands, Pools, Portugees, Spaans, Turks en Engels), ook de foutmeldingen, het afspeelvenster en de meldingen bij andere servers.
 
+### Website
+
+**Opgelost**
+
+- Een account zonder plan komt op de website niet meer bij Mijn Bingr of het koppelen van een tv: na het aanmaken of inloggen ga je eerst naar de plankeuze (abonnement met 3 dagen gratis proef, of Lifetime). Met een plan (ook via de App Store gekocht) of een oud gratis account verandert er niets. Mijn Bingr toont niet meer "Gratis" met Lifetime-blokken voor nieuwe accounts, maar bij een abonnement de naam en de verlengdatum of proefperiode, en bij een oud gratis account tot wanneer het gratis is.
+
 ### Server
 
 **Verbeterd**
@@ -57,6 +63,7 @@ _29 november 2026_
 **Opgelost**
 
 - Geen Chinese, Japanse, Koreaanse of andere niet-Latijnse tekens meer in de nieuwsbrief en het maandoverzicht: een titel met zulke tekens wordt vervangen door de originele Latijnse titel of overgeslagen, en omschrijvingen en genres met zulke tekens blijven weg.
+- Een account zonder plan kan ook niet meer via de server een nieuwe server toevoegen of een tv koppelen (foutmelding activation_required), zoals de apps al niets konden zonder plan.
 
 ## Versie 1.1.3 · Build 199
 _29 november 2026_

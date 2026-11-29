@@ -89,6 +89,8 @@
 //                   (app_settings.premium), dan bepaalt premium access ("activate" = plan kiezen). Een gespiegeld abonnement
 //                   (account_plans source subscription) met premium_until voorbij telt als Gratis. stream_start -> 403
 //                   {error:"activation_required", plan:"free", premium:true}. register_device koppelt ook gast-abonnementen.
+// Build 200:        zonder plan (access "activate") geeft ook put_sources (alleen een nieuwe server erbij) en approve (tv koppelen)
+//                   403 {error:"activation_required", plan:"free", premium:true}. register_device (inloggen op een app) blijft werken.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { buildStats, DEFAULT_TZ, periodRange, todayIn, validTz } from "./stats.ts";
 import { cleanDeviceName, deviceKind, deviceTypeLabel } from "./naming.ts";
@@ -653,6 +655,8 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       const { data: row } = await admin.from("device_codes").select("code, device, expires_at, user_id").eq("code", code).maybeSingle();
       if (!row || new Date(row.expires_at) < new Date()) return await invalidCode(req, user.id);
       if (row.user_id && row.user_id !== user.id) return await invalidCode(req, user.id);
+      // build 200: een tv of ander apparaat koppelen kan alleen met een plan (of een oud gratis account); zonder plan eerst de plankeuze
+      if (await activationRequired(user, body)) return json({ ...ACTIVATION_REQUIRED, premium: true }, 403);
       const n = cleanDeviceName(body.name, deviceTypeLabel(row.device));
       if ("error" in n) return json({ error: n.error }, 400);
       // alleen een nog niet goedgekeurde code (of je eigen) claimen, ook als twee accounts tegelijk goedkeuren
@@ -795,6 +799,9 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       // security L4: serverlimiet van het abonnement (Gratis 1) ook op de server. Alleen groeien boven de grens wordt
       // geweigerd; wie (van vóór de limiet) al meer servers had, houdt die en kan ze bijwerken of verwijderen.
       const live = (l: unknown[]) => l.filter((o: any) => o && o.deleted !== true).length;
+      // build 200: zonder plan (access "activate": nieuw account zonder Lifetime, abonnement of proef, ook niet via Apple) kan er geen
+      // server bij, zoals de apps niets kunnen zonder plan; bijwerken en verwijderen van bestaande servers mag wel.
+      if (live(merged) > live(stored) && await activationRequired(user, body)) return json({ ...ACTIVATION_REQUIRED, premium: true }, 403);
       const maxServers = limitsFor(await planRow(user.id)).servers;
       if (maxServers != null && live(merged) > Math.max(maxServers, live(stored))) {
         return json({ error: "server_limit", limit: maxServers, feature: "multi_server", plan: "free" }, 403);
