@@ -1245,7 +1245,9 @@ final class CloudStore: ObservableObject {
     func contentWatchedEpisodes(forms: [String]) -> Set<String> {
         if contentEpisodeIndex == nil { contentEpisodeIndex = Self.episodeIndex(localWatched) }
         var out = Set<String>()
-        for f in forms { if let x = contentEpisodeIndex?[f] { out.formUnion(x) } }
+        // build 200: dezelfde serie op een andere server zonder (of met ander) jaar telt ook mee
+        let needsScan = forms.contains { $0.hasSuffix("|0") }
+        for f in Build200.expandForms(forms, known: needsScan ? (contentEpisodeIndex?.keys.map { $0 } ?? []) : []) { if let x = contentEpisodeIndex?[f] { out.formUnion(x) } }
         return out
     }
 

@@ -22,7 +22,7 @@ final class TraktSync: ObservableObject {
         guard isLoggedIn, profileAllowed, !watchedKeys.isEmpty else { return [] }
         if keyEpisodeIndex == nil { keyEpisodeIndex = CloudStore.episodeIndex(watchedKeys) }
         var out = Set<String>()
-        for f in forms { if let x = keyEpisodeIndex?[f] { out.formUnion(x) } }
+        for f in Build200.expandForms(forms, known: forms.contains { $0.hasSuffix("|0") } ? (keyEpisodeIndex?.keys.map { $0 } ?? []) : []) { if let x = keyEpisodeIndex?[f] { out.formUnion(x) } }   // build 200
         return out
     }
     /// Build 154: show-vorm (`tmdb:…`, `imdb:…`, `t:…|jaar`) → uitgezonden afleveringen (Trakt `aired_episodes`)
@@ -216,7 +216,7 @@ final class TraktSync: ObservableObject {
 
     /// Gezien op Trakt: één van de inhoudssleutels (jaar ±1) staat in Trakt-gezien.
     func isWatched(keys: [String]) -> Bool {
-        isLoggedIn && profileAllowed && WatchKeys.matches(watchedKeys, keys: keys)
+        isLoggedIn && profileAllowed && WatchKeys.matches(watchedKeys, keys: keys + Build200.extraKeys(keys, in: watchedKeys))   // build 200: ook zonder/ander jaar
     }
 
     /// Uitgezonden afleveringen volgens Trakt voor een van de show-vormen
