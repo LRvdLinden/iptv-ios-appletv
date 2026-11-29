@@ -131,6 +131,22 @@
         ],
         "nl": "Geen Chinese, Japanse, Koreaanse of andere niet-Latijnse tekens meer in de nieuwsbrief en het maandoverzicht: een titel met zulke tekens wordt vervangen door de originele Latijnse titel of overgeslagen, en omschrijvingen en genres met zulke tekens blijven weg.",
         "en": "No more Chinese, Japanese, Korean or other non-Latin characters in the newsletter and the monthly overview: a title with such characters is replaced by its original Latin title or skipped, and descriptions and genres with such characters are left out."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Een account zonder plan komt op de website niet meer bij Mijn Bingr of het koppelen van een tv: na het aanmaken of inloggen ga je eerst naar de plankeuze (abonnement met 3 dagen gratis proef, of Lifetime). Met een plan (ook via de App Store gekocht) of een oud gratis account verandert er niets. Mijn Bingr toont niet meer \"Gratis\" met Lifetime-blokken voor nieuwe accounts, maar bij een abonnement de naam en de verlengdatum of proefperiode, en bij een oud gratis account tot wanneer het gratis is.",
+        "en": "An account without a plan can no longer reach My Bingr or link a TV on the website: after creating the account or signing in you first go to the plan choice (a subscription with a 3-day free trial, or Lifetime). With a plan (also one bought through the App Store) or an older free account nothing changes. My Bingr no longer shows \"Free\" with Lifetime blocks for new accounts; it shows the subscription name and its renewal date or trial period, and for an older free account until when it is free."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Een account zonder plan kan ook niet meer via de server een nieuwe server toevoegen of een tv koppelen (foutmelding activation_required), zoals de apps al niets konden zonder plan.",
+        "en": "An account without a plan can no longer add a server or link a TV through the server either (error activation_required), just as the apps could already do nothing without a plan."
       }
     ]
   },
