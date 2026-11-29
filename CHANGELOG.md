@@ -13,7 +13,7 @@ _29 november 2026_
 
 - Intro overslaan: ook voor series zonder TMDB-id in je lijst (zoals Black Doves) zoekt Bingr nu de tijden op via de server, zonder dat daar een eigen TMDB-sleutel voor nodig is.
 
-### tvOS
+### tvOS, Android, Android TV, Windows en Website
 
 **Verbeterd**
 
