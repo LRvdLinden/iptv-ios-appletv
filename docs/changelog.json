@@ -1,5 +1,52 @@
 [
   {
+    "build": 197,
+    "version": "1.1.3",
+    "date": "2026-11-29",
+    "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Live TV-gids opgeruimd: één menuknop met Alle zenders (kies een andere categorie), Radio, Multiview en Lijstweergave, een aparte zoekknop, alleen de gekozen dag als pil en alleen de dagen waarvan terugkijk-historie is. Programmategels tonen een afbeelding van het programma waar de gids die meegeeft.",
+        "en": "Live TV guide tidied up: one menu button with All channels (pick another category), Radio, Multiview and List view, a separate search button, only the selected day as a pill and only the days with catch-up history. Programme tiles show a picture of the programme where the guide provides one."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Nergens meer emoji's: pictogrammen in de app zijn nu echte iconen.",
+        "en": "No more emoji anywhere: icons in the app are now real icons."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "macos"
+        ],
+        "nl": "Instellingen: bovenaan een knop om een recensie te schrijven in de App Store.",
+        "en": "Settings: a button at the top to write a review in the App Store."
+      }
+    ]
+  },
+  {
     "build": 196,
     "version": "1.1.3",
     "date": "2026-11-28",
