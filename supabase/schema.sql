@@ -5591,8 +5591,46 @@ end $$;
 revoke all on function public.bingr_admin_sandbox_stats() from public, anon, authenticated;
 grant execute on function public.bingr_admin_sandbox_stats() to service_role;
 
+-- Build 197 (beheer): heeft dit account een plan nodig? Zelfde regel als `premiumView` in _shared/premium.ts:
+--   required = groep aan (hoofdschakelaar aan, new_from_<groep> voorbij, of testaccount) EN (account aangemaakt op of na
+--   new_from_<groep>, of testaccount, of nu >= existing_from). De platformgroep van een account volgt uit zijn apparaten
+--   (account_devices.platform): apple (iPhone, iPad, Mac, Apple TV) of other (Android, web, Windows, onbekend); zonder apparaat
+--   telt other (zoals paidGroup(null) in de server). Een account met apparaten in beide groepen heeft een plan nodig zodra het
+--   in een van beide groepen verplicht is. free_until: einde van de gratis toegang (existing_from) voor een oud account in een
+--   groep die meedoet, anders null. Alleen beheer (service role); de test staat in supabase/tests/premium_test.sql.
+create or replace function public.bingr_admin_plan_required(p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare v jsonb; en boolean; test boolean; ex timestamptz; created timestamptz; g text; groups text[]; nf timestamptz; grp_on boolean;
+        any_on boolean := false; req boolean := false;
+begin
+  select value into v from public.app_settings where key = 'premium';
+  v := coalesce(v, '{}'::jsonb);
+  en := coalesce(v -> 'enabled' = 'true'::jsonb, false);
+  test := coalesce((v -> 'test_users') ? lower(p_user::text), false);
+  if not en and not test then return jsonb_build_object('required', false, 'free_until', null); end if;
+  ex := case when v ? 'existing_from' then nullif(v ->> 'existing_from', '')::timestamptz else '2026-12-01T00:01:00+01:00'::timestamptz end;
+  select u.created_at into created from auth.users u where u.id = p_user;
+  select coalesce(array_agg(distinct case when lower(btrim(coalesce(d.platform, ''))) ~ '^(iphone|ios|ipad|ipados|apple ?tv|tvos|mac|macos|mac catalyst)$'
+      then 'apple' else 'other' end), '{}') into groups from public.account_devices d where d.user_id = p_user;
+  if cardinality(groups) = 0 then groups := array['other']; end if;
+  foreach g in array groups loop
+    nf := nullif(v ->> case when g = 'apple' then 'new_from_apple' else 'new_from_web' end, '')::timestamptz;
+    grp_on := test or (en and nf is not null and now() >= nf);
+    if grp_on then
+      any_on := true;
+      if test or (created is not null and created >= nf) or (ex is not null and now() >= ex) then req := true; end if;
+    end if;
+  end loop;
+  return jsonb_build_object('required', req, 'free_until', case when any_on and not req then ex end);
+end $$;
+revoke all on function public.bingr_admin_plan_required(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_admin_plan_required(uuid) to service_role;
+
 -- Build 194 (beheer): wat een account precies heeft, voor de kolom Abonnement bij Gebruikers. Alleen beheer (service role).
---   access: free | legacy_lifetime (source legacy: cadeau bij de invoering) | lifetime (gekocht, source purchase) |
+--   Build 197: `free` is nu alleen nog een oud account dat nog gratis toegang heeft (access_until = einde van de gratis toegang,
+--   existing_from, als die bekend is); `no_plan` is een account dat een plan nodig heeft (bingr_admin_plan_required) maar geen
+--   Lifetime of abonnement heeft (betaalmuur, access "activate").
+--   access: free | no_plan | legacy_lifetime (source legacy: cadeau bij de invoering) | lifetime (gekocht, source purchase) |
 --           gifted_lifetime (uit het beheer of cadeau: source admin, of Lifetime zonder bron) | monthly | half_year | yearly
 --           (lopend Premium-abonnement) | subscription (Premium zonder te vinden abonnement, bijv. vlak voor de spiegel)
 --   access_trial: de proefperiode loopt nog; access_provider: stripe | apple | null; access_until: einde van Premium of van
@@ -5600,7 +5638,7 @@ grant execute on function public.bingr_admin_sandbox_stats() to service_role;
 --   naast Lifetime (Lifetime wint). Een lopend abonnement = status trialing/active/grace/past_due met access_until in de toekomst.
 create or replace function public.bingr_admin_access(p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare p record; s record; has_p boolean; has_s boolean; code text; sub_code text; prov text; trial boolean := false; until_ timestamptz;
+declare p record; s record; has_p boolean; has_s boolean; code text; sub_code text; prov text; trial boolean := false; until_ timestamptz; pr jsonb;
 begin
   select * into p from public.account_plans where user_id = p_user;
   has_p := found;
@@ -5621,7 +5659,10 @@ begin
   elsif has_s then
     code := sub_code;
   else
-    code := 'free';
+    pr := public.bingr_admin_plan_required(p_user);
+    if (pr ->> 'required')::boolean then code := 'no_plan';
+    else code := 'free'; until_ := (pr ->> 'free_until')::timestamptz;
+    end if;
   end if;
   if code in ('monthly', 'half_year', 'yearly', 'subscription') then
     if has_s then
