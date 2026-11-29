@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.3 · Build 200
+## Versie 1.1.3 · Build 201
 _29 november 2026_
 
 ### Alle apps en de website
