@@ -1,0 +1,27 @@
+name: Paywall-controle (tijdelijk)
+# Tijdelijk en ALLEEN LEZEN: toont alleen aantallen en instellingen (geen e-mailadressen, namen of id's). Wijzigt niets.
+on:
+  push:
+    branches: [tmp-paywall-check]
+    paths: ['.github/paywall-check.sql']
+permissions:
+  contents: read
+jobs:
+  tel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+      - name: Controleren
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request
+          API = f"https://api.supabase.com/v1/projects/{os.environ['REF']}/database/query"
+          q = open(".github/paywall-check.sql").read()
+          req = urllib.request.Request(API, data=json.dumps({"query": q}).encode(), headers={"Authorization": "Bearer " + os.environ["TOKEN"], "content-type": "application/json"})
+          rows = json.load(urllib.request.urlopen(req, timeout=120))
+          r = rows[0] if isinstance(rows, list) and rows else {}
+          print("::notice title=controle::" + "; ".join(f"{k}={json.dumps(v) if isinstance(v, (dict, list)) else v}" for k, v in r.items()))
+          PY
