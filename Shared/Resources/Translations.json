@@ -1424,7 +1424,11 @@
   "New episode": "حلقة جديدة",
   "New episodes": "حلقات جديدة",
   "Write a review": "اكتب تقييماً",
-  "Opens the App Store": "يفتح App Store"
+  "Opens the App Store": "يفتح App Store",
+  "Menu": "القائمة",
+  "Grid": "شبكة",
+  "Go to": "انتقل إلى",
+  "Display": "العرض"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2851,7 +2855,11 @@
   "New episode": "Neue Folge",
   "New episodes": "Neue Folgen",
   "Write a review": "Eine Rezension schreiben",
-  "Opens the App Store": "Öffnet den App Store"
+  "Opens the App Store": "Öffnet den App Store",
+  "Menu": "Menü",
+  "Grid": "Raster",
+  "Go to": "Gehe zu",
+  "Display": "Darstellung"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4278,7 +4286,11 @@
   "New episode": "Nuevo episodio",
   "New episodes": "Nuevos episodios",
   "Write a review": "Escribir una reseña",
-  "Opens the App Store": "Abre la App Store"
+  "Opens the App Store": "Abre la App Store",
+  "Menu": "Menú",
+  "Grid": "Cuadrícula",
+  "Go to": "Ir a",
+  "Display": "Vista"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5705,7 +5717,11 @@
   "New episode": "Nouvel épisode",
   "New episodes": "Nouveaux épisodes",
   "Write a review": "Écrire un avis",
-  "Opens the App Store": "Ouvre l'App Store"
+  "Opens the App Store": "Ouvre l'App Store",
+  "Menu": "Menu",
+  "Grid": "Grille",
+  "Go to": "Aller à",
+  "Display": "Affichage"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7132,7 +7148,11 @@
   "New episode": "Nuovo episodio",
   "New episodes": "Nuovi episodi",
   "Write a review": "Scrivi una recensione",
-  "Opens the App Store": "Apre l'App Store"
+  "Opens the App Store": "Apre l'App Store",
+  "Menu": "Menu",
+  "Grid": "Griglia",
+  "Go to": "Vai a",
+  "Display": "Visualizzazione"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8559,7 +8579,11 @@
   "New episode": "Nieuwe aflevering",
   "New episodes": "Nieuwe afleveringen",
   "Write a review": "Schrijf een recensie",
-  "Opens the App Store": "Opent de App Store"
+  "Opens the App Store": "Opent de App Store",
+  "Menu": "Menu",
+  "Grid": "Raster",
+  "Go to": "Ga naar",
+  "Display": "Weergave"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -9986,7 +10010,11 @@
   "New episode": "Nowy odcinek",
   "New episodes": "Nowe odcinki",
   "Write a review": "Napisz recenzję",
-  "Opens the App Store": "Otwiera App Store"
+  "Opens the App Store": "Otwiera App Store",
+  "Menu": "Menu",
+  "Grid": "Siatka",
+  "Go to": "Przejdź do",
+  "Display": "Widok"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11413,7 +11441,11 @@
   "New episode": "Novo episódio",
   "New episodes": "Novos episódios",
   "Write a review": "Escrever uma avaliação",
-  "Opens the App Store": "Abre a App Store"
+  "Opens the App Store": "Abre a App Store",
+  "Menu": "Menu",
+  "Grid": "Grelha",
+  "Go to": "Ir para",
+  "Display": "Visualização"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -12840,7 +12872,11 @@
   "New episode": "Yeni bölüm",
   "New episodes": "Yeni bölümler",
   "Write a review": "Yorum yaz",
-  "Opens the App Store": "App Store'u açar"
+  "Opens the App Store": "App Store'u açar",
+  "Menu": "Menü",
+  "Grid": "Izgara",
+  "Go to": "Git",
+  "Display": "Görünüm"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14267,6 +14303,10 @@
   "New episode": "新一集",
   "New episodes": "新剧集",
   "Write a review": "撰写评论",
-  "Opens the App Store": "打开 App Store"
+  "Opens the App Store": "打开 App Store",
+  "Menu": "菜单",
+  "Grid": "网格",
+  "Go to": "前往",
+  "Display": "显示"
  }
 }

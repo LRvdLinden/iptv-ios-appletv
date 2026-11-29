@@ -14,9 +14,8 @@ struct GuideGridView: View {
     var onProgram: (Channel, EPGProgram) -> Void
     /// Niet meer gebruikt (het voorbeeld zit nu in de gids zelf); blijft voor de aanroep in Live TV
     var onSelect: ((Channel) -> Void)? = nil
-    /// Build 166 (Apple TV): knoppen van Live TV links (Categorie, Zoeken) en rechts (Lijst) in de regel met de dagpillen
-    var tvLeading: AnyView? = nil
-    var tvTrailing: AnyView? = nil
+    /// Build 197 (alle platforms): de ronde menu- en zoekknop van Live TV links in de regel met de dagen
+    var leading: AnyView? = nil
 
     @EnvironmentObject var app: AppState
     @EnvironmentObject var playlists: PlaylistService
@@ -173,7 +172,8 @@ struct GuideGridView: View {
         case .yesterday: return L("Yesterday")
         case .today: return L("Today")
         case .tomorrow: return L("Tomorrow")
-        case .other: return d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        // build 197: weekdag + datum op één regel, in de taal van de app ("ma 23 nov.")
+        case .other: return d.formatted(Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated).locale(Localizer.shared.locale))
         }
     }
 
@@ -342,6 +342,8 @@ private struct GuideLiveImage: View {
     let channel: Channel
     /// Build 166 (Apple TV): zonder beeld het logo los op het donkere vlak (geen kader in een kader)
     var plainLogo = false
+    /// Build 197: het programma dat nu loopt; met afbeelding toont het vak die (anders het stilstaande beeld of logo)
+    var program: EPGProgram? = nil
     @ObservedObject private var preview = ChannelPreview.shared
 
     private var live: PlayerController? {
@@ -351,7 +353,8 @@ private struct GuideLiveImage: View {
 
     var body: some View {
         ZStack {
-            GuideStillView(channel: channel, plainLogo: plainLogo)
+            if program != nil { ProgramArt197(channel: channel, program: program) }
+            else { GuideStillView(channel: channel, plainLogo: plainLogo) }
             if let ctrl = live {
                 EngineView(controller: ctrl)
                 PreviewStatus(controller: ctrl)
@@ -364,13 +367,15 @@ private struct GuideLiveImage: View {
 /// Is dit het live voorbeeld dat nu speelt?
 private struct LiveFlag: View {
     let channel: Channel
+    /// Build 197: false als de kaart een programma-afbeelding toont (dan is "Beeld van 10:15" niet van toepassing)
+    var showStill = true
     @ObservedObject private var preview = ChannelPreview.shared
     @ObservedObject private var stills = GuideStills.shared
     var body: some View {
         let playing = preview.channel?.id == channel.id && preview.controller != nil && !preview.blocked
         if playing {
             tag(L("Playing without sound"), color: .white)
-        } else if let d = stills.savedDate(GuideStills.key(channel)), GuideStillPolicy164.isFresh(savedAt: d, now: Date()) {
+        } else if showStill, let d = stills.savedDate(GuideStills.key(channel)), GuideStillPolicy164.isFresh(savedAt: d, now: Date()) {
             tag(L("Image from %@", TimeText.short(d)), color: Theme.secondary)
         }
     }
@@ -381,12 +386,9 @@ private struct LiveFlag: View {
     }
 }
 
+/// Build 197: een kleine "Nu"-chip (rode stip + "Nu"), geen groot LIVE-blok
 private struct LiveBadge: View {
-    var body: some View {
-        Text(L("LIVE")).font(.system(size: tvScaled(11), weight: .heavy)).foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(Theme.red, in: RoundedRectangle(cornerRadius: 4))
-    }
+    var body: some View { NuChip197() }
 }
 
 private struct ProgressLine: View {
@@ -403,19 +405,30 @@ private struct ProgressLine: View {
     }
 }
 
-/// Een pil in de dagbalk
+/// Een dag in de dagenrij (build 197): alleen de gekozen dag is een gevulde (witte) pil met zwarte tekst, de rest is
+/// gewone grijze tekst; dagen vóór vandaag iets donkerder. Op de Apple TV krijgt de gefocuste dag een lichte vulling.
 private struct DayPill: View {
     let title: String
     let on: Bool
+    let past: Bool
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Text(title).font(.system(size: tvScaled(14), weight: on ? .heavy : .regular))
-                .foregroundStyle(on ? Color.black : Theme.secondary)
-                .padding(.horizontal, tvScaled(16)).frame(height: tvScaled(40))
-                .background(on ? Color.white : Color(hex: 0x1C1C1C), in: Capsule())
-        }
-        .plainTVButton()
+        Button(action: action) { DayPillLabel(title: title, on: on, past: past) }
+            .plainTVButton()
+    }
+}
+
+private struct DayPillLabel: View {
+    let title: String
+    let on: Bool
+    let past: Bool
+    @Environment(\.tvFocused) private var focused
+    var body: some View {
+        Text(title).font(.system(size: tvScaled(15), weight: on ? .bold : .medium))
+            .lineLimit(1).fixedSize()
+            .foregroundStyle(on ? Color.black : (past ? Color(hex: 0x6B6B6B) : Theme.secondary))
+            .padding(.horizontal, tvScaled(16)).frame(height: tvScaled(40))
+            .background(on ? Color.white : (focused ? Color.white.opacity(0.16) : Color.clear), in: Capsule())
     }
 }
 
@@ -424,11 +437,12 @@ private struct DayBar: View {
     let days: [Date]
     let now: Date
     var body: some View {
+        let today = Calendar.current.startOfDay(for: now)
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: tvScaled(8)) {
+                HStack(spacing: tvScaled(4)) {
                     ForEach(days, id: \.self) { d in
-                        DayPill(title: GuideGridView.dayTitle(d, today: now), on: d == day) { day = d }.id(d)
+                        DayPill(title: GuideGridView.dayTitle(d, today: now), on: d == day, past: d < today) { day = d }.id(d)
                     }
                 }
                 .padding(.vertical, tvScaled(6))
@@ -439,6 +453,23 @@ private struct DayBar: View {
             .onAppear { proxy.scrollTo(day, anchor: .center) }
             // build 166: de dagen komen pas na het bepalen van de gids-info
             .onChange(of: days) { _, _ in proxy.scrollTo(day, anchor: .center) }
+        }
+    }
+}
+
+/// Build 197: de kopregel van de gids: links de ronde menu- en zoekknop (van Live TV), daarna de dagenrij
+private struct GuideHeader197: View {
+    let leading: AnyView?
+    @Binding var day: Date
+    let days: [Date]
+    let now: Date
+    var body: some View {
+        HStack(spacing: tvScaled(10)) {
+            if let l = leading {
+                l
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: tvScaled(26))
+            }
+            DayBar(day: $day, days: days, now: now).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -460,6 +491,9 @@ private struct PhoneGuide: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // build 197: ronde menu- en zoekknop en de dagenrij bovenaan
+            GuideHeader197(leading: guide.leading, day: $day, days: days, now: now)
+                .padding(.horizontal, 12).padding(.vertical, 2)
             if let c = selected {
                 liveBox(c)
                 nowInfo(c)
@@ -578,21 +612,6 @@ private struct PhoneGuide: View {
         let progs = guide.programs(c)
         let target = anchor(progs)
         return VStack(spacing: 0) {
-            Menu {
-                ForEach(days, id: \.self) { d in
-                    Button(GuideGridView.dayTitle(d, today: now)) { day = d }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(GuideGridView.dayTitle(day, today: now) + " · " + day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    Image(systemName: "calendar").font(.system(size: 13))
-                }
-                .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
-            }
-            .accessibilityLabel(L("Choose a day"))
-            .background(Color(hex: 0x0D0D0D))
-            .overlay(Rectangle().fill(Color(hex: 0x1F1F1F)).frame(height: 1), alignment: .bottom)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -681,11 +700,7 @@ private struct WideGuide: View {
         GeometryReader { g in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 16) {
-                        Text(L("TV guide")).font(.system(size: 26, weight: .heavy))
-                        Spacer(minLength: 8)
-                        DayBar(day: $day, days: days, now: now).frame(maxWidth: 760)
-                    }
+                    GuideHeader197(leading: guide.leading, day: $day, days: days, now: now)
                     if let c = selected { hero(c) }
                     columns(height: columnsHeight(g.size.height))
                 }
@@ -801,6 +816,7 @@ private struct WideGuide: View {
                         .foregroundStyle(st == .now ? Theme.onAccent : isPast(st) ? Color(hex: 0x8A8A8A) : Color(hex: 0xE6E6E6))
                         .padding(.horizontal, 10).padding(.vertical, 9)
                         .background(st == .now ? Theme.red : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(alignment: .bottom) { if st != .now { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) } }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -845,12 +861,8 @@ private struct TVGuide: View {
     var body: some View {
         let today = GuideDays164.label(day, today: now) == .today
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 18) {
-                if let l = guide.tvLeading { l }
-                DayBar(day: $day, days: days, now: now).frame(maxWidth: .infinity, alignment: .leading)
-                if let t = guide.tvTrailing { t }
-            }
-            .focusSection()
+            GuideHeader197(leading: guide.leading, day: $day, days: days, now: now)
+                .focusSection()
             ScrollView(.horizontal, showsIndicators: false) {
                 // lazy: op de Apple TV niet honderden kolommen tegelijk opbouwen
                 LazyHStack(alignment: .top, spacing: Self.columnSpacing - 2 * Self.lift) {
@@ -935,20 +947,33 @@ private struct TVColumn: View {
         proxy.scrollTo(a, anchor: .top)
     }
 
-    /// Kolomkop: compact (56 pt), het logo op een donker vlak met een dunne rand, of de opgeschoonde naam
+    /// Kolomkop (build 197): het zenderlogo klein, de opgeschoonde naam en rechts het zendernummer, op een donker vak
     private var header: some View {
-        GuideLogo(channel: channel)
-            .frame(width: width, height: 56)
-            .accessibilityLabel(CategoryName.channel(channel.name))
+        HStack(spacing: 12) {
+            GuideLogo(channel: channel).frame(width: 64, height: 40)
+            Text(CategoryName.channel(channel.name)).font(.system(size: 22, weight: .bold)).lineLimit(1)
+                .foregroundStyle(.white)
+            Spacer(minLength: 0)
+            if let n = channel.number {
+                Text("\(n)").font(.system(size: 19, weight: .medium).monospacedDigit()).foregroundStyle(Theme.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: width, height: 60)
+        .background(Color(hex: 0x161616), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(CategoryName.channel(channel.name))
     }
 
+    /// Een programma in de kolom: tijd en titel op één regel met een haarlijn eronder; klokje bij terugkijken, bel bij een
+    /// herinnering
     private func line(_ p: EPGProgram, dim: Bool, key: String) -> some View {
         let st = guideState(p, channel, now)
         return Button { guide.openProgram(channel, p) } label: {
             HStack(spacing: 12) {
                 Text(TimeText.short(p.start)).font(.system(size: 19, weight: .semibold).monospacedDigit())
                     .foregroundStyle(dim ? Color(hex: 0x8A8A8A) : Theme.secondary).frame(width: 64, alignment: .leading)
-                Text(CategoryName.display(p.title)).font(.system(size: 19)).lineLimit(1)
+                Text(CategoryName.display(p.title)).font(.system(size: 19, weight: dim ? .regular : .semibold)).lineLimit(1)
                     .foregroundStyle(dim ? Color(hex: 0x8A8A8A) : Color(hex: 0xE6E6E6))
                 Spacer(minLength: 0)
                 if st == .past(replay: true) { Image(systemName: "clock.arrow.circlepath").font(.system(size: 15)).foregroundStyle(Theme.secondary) }
@@ -956,39 +981,51 @@ private struct TVColumn: View {
                     Image(systemName: "bell").font(.system(size: 15)).foregroundStyle(Theme.secondary)
                 }
             }
-            .padding(.horizontal, 8).padding(.vertical, 6)
+            .padding(.horizontal, 8).padding(.vertical, 8)
             .frame(width: width, alignment: .leading)
+            .background(FocusFill197())
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1).padding(.horizontal, 8) }
             .contentShape(Rectangle())
         }
         .buttonStyle(TVLiftStyle(scale: 1.04, dimWhenIdle: false))
         .focused(focus, equals: key)
     }
 
-    /// De NU-kaart: het beeld (live, stilstaand of logo) van rand tot rand bovenaan (16:9), LIVE linksboven, daaronder
-    /// de tijd in de accentkleur, de titel en de voortgang. Focus = tv-lift en schaduw; na ±1 s live zonder geluid;
-    /// OK = volledig scherm.
+    /// De Nu-kaart (build 197): een afbeelding van het programma (16:9, afgeronde hoeken; zonder afbeelding het stilstaande
+    /// beeld of het zenderlogo op een tegel in de kleur van de zender) met het zenderlogo klein in de hoek, een kleine
+    /// "Nu"-chip en de voortgang; daaronder de tijd in rood en de titel. Focus = tv-lift, witte rand en schaduw; na
+    /// ±1 s live zonder geluid (het voorbeeld komt dan over de afbeelding); OK = volledig scherm.
     private func nowCard(_ p: EPGProgram?, key: String) -> some View {
-        Button { guide.fullscreen(channel) } label: {
+        let hasArt = Build197.programImageURL(p?.image) != nil
+        return Button { guide.fullscreen(channel) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                GuideLiveImage(channel: channel, plainLogo: true)
+                GuideLiveImage(channel: channel, plainLogo: true, program: p)
                     .frame(width: width, height: (width * 9 / 16).rounded())
-                    .overlay(alignment: .topLeading) { LiveBadge().padding(10) }
-                    .overlay(alignment: .bottomTrailing) { LiveFlag(channel: channel).padding(8) }
-                VStack(alignment: .leading, spacing: 6) {
+                    .overlay(alignment: .topLeading) { NuChip197().padding(10) }
+                    .overlay(alignment: .topTrailing) {
+                        if hasArt { GuideLogo(channel: channel).frame(width: 60, height: 36).padding(8) }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if let p {
+                            ProgressLine(value: GuideNow164.progress(start: p.start, end: p.end, now: now), height: 4)
+                                .padding(.horizontal, 14).padding(.bottom, 12)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) { LiveFlag(channel: channel, showStill: !hasArt).padding(.bottom, 24).padding(.trailing, 8) }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay { FocusRing197() }
+                VStack(alignment: .leading, spacing: 4) {
                     if let p {
                         Text("\(TimeText.short(p.start)) – \(TimeText.short(p.end))")
-                            .font(.system(size: 18, weight: .heavy).monospacedDigit()).foregroundStyle(Theme.red)
+                            .font(.system(size: 19, weight: .heavy).monospacedDigit()).foregroundStyle(Theme.red)
                     }
                     Text(p.map { CategoryName.display($0.title) } ?? CategoryName.channel(channel.name))
-                        .font(.system(size: 21, weight: .bold)).lineLimit(1).foregroundStyle(.white)
-                    if let p { ProgressLine(value: GuideNow164.progress(start: p.start, end: p.end, now: now), height: 4).padding(.top, 2) }
+                        .font(.system(size: 22, weight: .bold)).lineLimit(1).foregroundStyle(.white)
                 }
-                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
+                .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 8)
                 .frame(width: width, alignment: .leading)
             }
             .frame(width: width)
-            .background(Color(hex: 0x1A1A1A))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
             .background(FocusProbe { f in
                 if f { guide.startPreview(channel, delay: 1.0) } else { ChannelPreview.shared.release(channel) }
             })

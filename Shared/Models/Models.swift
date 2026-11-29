@@ -234,6 +234,8 @@ struct EPGProgram: Identifiable, Hashable, Codable {
     var end: Date
     /// Build 178: terug te kijken volgens de server (Xtream `has_archive`); nil = onbekend (dan de termijn van de zender)
     var archive: Bool? = nil
+    /// Build 197: afbeelding van het programma (XMLTV `<icon src>`); nil = geen (oude cache zonder dit veld blijft werken)
+    var image: String? = nil
     var isNow: Bool { let n = Date(); return start <= n && n < end }
     var progress: Double {
         let total = end.timeIntervalSince(start)

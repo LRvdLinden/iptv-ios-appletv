@@ -134,7 +134,9 @@ struct GuideStillView: View {
     var body: some View {
         let key = GuideStills.key(channel)
         // het beeld vult het vak (de grootte komt van het vak, niet van het beeld)
-        Color(hex: 0x141414)
+        // build 197: zonder beeld op de Apple TV-kaart een donkere tegel in de kleur van de zender (niet overal dezelfde tint)
+        let base: Color = plainLogo ? Color(hue: Build197.tintHue(channel.name), saturation: 0.45, brightness: 0.26) : Color(hex: 0x141414)
+        base
             .overlay {
                 if let image {
                     Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)

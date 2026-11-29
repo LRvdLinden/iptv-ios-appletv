@@ -2970,3 +2970,20 @@ Opslag: alleen dagtellingen in `billing_funnel_daily (day, platform, step, produ
 
 - Deno (blokkeert de deploy): `apple_test.ts` (einde van de tijdelijke toegang, de beslissing, de databasestappen: 3 dagen, niet te verlengen, testaccount, echte aankoop over tijdelijk), `funnel_test.ts` (alleen geldige meldingen, nooit vrije tekst), `billing_test.ts` (gast-abonnement), `premium_test.ts`.
 - SQL (blokkeert de deploy): `supabase/tests/premium_test.sql`: de trigger, de spiegel en de sweep voor tijdelijke sandbox-Lifetimes, de tellingen, de trechter (optellen, ongeldig, grens op foutcodes) en de rechten.
+
+## Build 197 (versie 1.1.3): geen emoji meer, icoon-id's en programma-afbeelding
+
+**Emoji en pictogrammen (voor Android en web: zoek in dit bestand naar "emoji").** De Apple-apps tonen en schrijven nergens meer emoji; pictogrammen zijn echte iconen (SF Symbols). Voor gesynchroniseerde waarden geldt één regel, zodat niets verloren gaat en oude apparaten blijven werken:
+
+- **Lezen blijft alles accepteren**: een emoji, een kale symboolnaam (`film`, `popcorn`), een figuur `kidNN` of een icoon-id. Oude emoji-waarden worden nooit gewist of herschreven; onbekende velden (zoals `avatar.emoji`) blijven staan.
+- **Nieuwe keuzes slaan een icoon-id op** als `sym:<naam>`, bijvoorbeeld `sym:film`. De naam is een SF-symboolnaam (kleine letters, cijfers en punten). Android en web vertalen de naam naar hun eigen iconenset (zoals `AvatarMap` al doet voor `avatar.symbol`) en tonen bij een onbekende naam het standaardicoon (`person`).
+- **Emoji naar symbool bij het lezen** (Apple-app, `Build197.avatarSymbol`): kijk naar het eerste teken zonder variatiekeuze. Smileys naar `face.smiling`; dieren naar `pawprint` (konijn `hare`); ster `star`; hart `heart`; vuur `flame`; bliksem `bolt`; film/camera `film`; spelcomputer `gamecontroller`; popcorn `popcorn`; kroon `crown`; maan `moon.stars`; zon en regenboog `sun.max`; muziek `music.note`; koptelefoon `headphones`; voetbal `soccerball`; andere balsporten `sportscourt`; tv `tv`; aarde `globe`; mens `person`; penseel `paintbrush`; boek `book.closed`; schitteren `sparkle`; paraplu `umbrella`. Elke andere emoji wordt `person`.
+- `avatar` blijft `{symbol, colorIndex, emoji?}`: de Apple-apps schrijven in `symbol` een kale symboolnaam of `kidNN` (zoals voorheen) en laten `emoji` ongemoeid.
+- **Landvlaggen** zijn geen emoji meer in de app: de spoorlijsten (audio en ondertitels) tonen de taalnaam of een korte tekstcode.
+- Bronteksten van de apps worden gecontroleerd door `tools/check_no_emoji.py` (workflow Build); typografische tekens zonder variatiekeuze (✓ ★ ● →) blijven toegestaan.
+
+**Programma-afbeelding in de gids.** `EPGProgram` heeft een optioneel veld `image` (de link uit XMLTV `<icon src="…">`, alleen http(s) en niet langer dan 600 tekens). Het wordt alleen bewaard voor programma's van 1 dag terug tot 2 dagen vooruit (geheugen en cache blijven klein); oude caches zonder het veld blijven werken. Er wordt niets over het netwerk van of naar het account gestuurd: de afbeelding komt rechtstreeks van de EPG-bron.
+
+**Live TV-gids.** Eén ronde menuknop (Alle zenders met doorklik naar de categorieën, Weergave Raster/Lijst, Ga naar Radio en Multiview), een aparte ronde zoekknop, alleen de gekozen dag als gevulde pil en alleen de dagen met terugkijk-historie (hooguit 14 terug) en gids (hooguit 7 vooruit). Geen wijziging in het account of de synchronisatie.
+
+**Instellingen (iPhone, iPad, Mac).** Bovenaan "Schrijf een recensie": opent `https://apps.apple.com/nl/app/id6821401598?action=write-review`. Niet op Apple TV.
