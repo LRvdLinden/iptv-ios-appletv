@@ -593,12 +593,15 @@ struct RootView: View {
     @ObservedObject private var push = PushService.shared
     /// build 167: Activeer Lifetime
     @ObservedObject private var ent = EntitlementsService.shared
+    /// build 201: update-popup
+    @ObservedObject private var update = AppUpdate201.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Uitleg over pushmeldingen alleen in de app zelf, niet tijdens het kijken of op andere schermen.
     private var showPushPrompt: Binding<Bool> {
         Binding(get: {
             guard app.stage == .main, app.playing == nil, !app.showMultiview, account.deviceLimit == nil,
-                  !ent.needsActivation, !ent.needsPremium else { return false }
+                  !ent.needsActivation, !ent.needsPremium, !ent.needsConnection else { return false }
             return push.showPrompt
         }, set: { _ in
             // alleen de knoppen sluiten het venster (answerPrompt); verdwijnt het omdat er iets gaat spelen,
@@ -615,6 +618,9 @@ struct RootView: View {
                 if account.isSignedIn && account.deviceLimit != nil && (app.stage == .picker || app.stage == .main) {
                     // limiet bereikt (sessie van vóór build 39): eerst een apparaat verwijderen, of Cancel = uitloggen
                     TooManyDevicesView().transition(.opacity)
+                } else if account.isSignedIn && ent.needsConnection && (app.stage == .picker || app.stage == .main) {
+                    // build 201: geen geldig toegangsrecht en geen verbinding met de server: "Verbinding vereist"
+                    ConnectRequiredView().transition(.opacity)
                 } else if account.isSignedIn && ent.needsPremium && (app.stage == .picker || app.stage == .main) {
                     // build 181: Bingr Premium, "Kies je plan" (afspelen geblokkeerd; gegevens blijven bewaard)
                     PremiumPaywallView().transition(.opacity)
@@ -654,9 +660,18 @@ struct RootView: View {
             .onChange(of: account.deviceLimit) { _, _ in handlePushRoute() }
 
             if let r = reminders.due { reminderBanner(r) }
+            if update.required { UpdateRequiredView().transition(.opacity) }
         }
         .fullScreenCover(item: $app.playing) { item in
             PlayerScreen(item: item, existing: PiPCenter.shared.takeReuse(for: item))
+        }
+        // build 201: update-popup; blokkeert het opstarten niet, hooguit eens per uur
+        .task { await update.check() }
+        .onChange(of: scenePhase) { _, p in
+            if p == .active { Task { await update.check() } }
+        }
+        .onChange(of: update.required) { _, r in
+            if r { app.playing = nil; app.showMultiview = false }
         }
     }
 

@@ -626,7 +626,8 @@ final class AccountService: ObservableObject {
     /// het scherm Activeer Lifetime komt (zie `EntitlementsService.activationRequired`).
     enum StreamStartResult { case ok, limit(StreamLimit), activation, offline }
 
-    /// `stream_start`. Netwerkfouten en onverwachte antwoorden → `.offline` (afspelen gaat gewoon door).
+    /// `stream_start`. Netwerkfouten en onverwachte antwoorden → `.offline` (afspelen gaat door, maar alleen met een geldig
+    /// toegangsrecht, zie `Build201`; anders `.activation`: de speler sluit en het scherm "Verbinding vereist" komt).
     /// Build 68: bij een aflevering ook `series_id` en `series_title` (voor de statistieken), en altijd `tz`.
     func streamStart(profileID: String?, profileName: String?, title: String, kind: String, contentID: String,
                      seriesID: String? = nil, seriesTitle: String? = nil) async -> StreamStartResult {
@@ -641,17 +642,24 @@ final class AccountService: ObservableObject {
             let r = try await authorized { token in try await self.post("/functions/v1/device-auth", body, bearer: token) }
             switch StreamStart167.outcome(status: r.status, error: r.string("error")) {
             case .activation:
+                EntitlementsService.shared.noteServerContact()
                 EntitlementsService.shared.activationRequired()
                 return .activation
             case .limit:
+                EntitlementsService.shared.noteServerContact()
                 let streams = (r.json["streams"] as? [[String: Any]] ?? []).compactMap(Self.stream)
                 return .limit(StreamLimit(limit: Int(r.number("limit") ?? Double(streams.count)), streams: streams,
                                           plan: r.string("plan")))
-            case .ok: return .ok
-            case .offline: return .offline
+            case .ok:
+                EntitlementsService.shared.noteServerContact()
+                return .ok
+            case .offline:
+                // build 201: geen bruikbaar antwoord (5xx, 401, ...): alleen doorspelen met een geldig recht
+                return EntitlementsService.shared.streamFallbackAllowed(status: r.status) ? .offline : .activation
             }
         } catch {
-            return .offline
+            // build 201: netwerkfout of time-out: idem, binnen de TTL van het recht
+            return EntitlementsService.shared.streamFallbackAllowed(status: nil) ? .offline : .activation
         }
     }
 
