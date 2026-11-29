@@ -623,10 +623,12 @@ grant execute on function public.bingr_audit_logins(int) to service_role;
 -- Statistieken voor het beheer-dashboard (functie admin, repo bingr-beheer).
 create or replace function public.bingr_admin_stats() returns jsonb
 language plpgsql security definer set search_path = public, auth as $$
-declare res jsonb; days jsonb; audit_total bigint;
+declare res jsonb; days jsonb; audit_total bigint; acc jsonb;
 begin
   perform public.bingr_blocks_expire();
   select coalesce(sum(n), 0) into audit_total from public.bingr_audit_logins(30);
+  -- build 197: accounts per `access` (bingr_admin_access), voor de tegels Gratis (oud account, nog gratis) en Geen plan
+  select coalesce(jsonb_object_agg(t.a, t.n), '{}'::jsonb) into acc from (select public.bingr_admin_access(u.id) ->> 'access' as a, count(*) as n from auth.users u group by 1) t;
   with d as (select generate_series((now() at time zone 'utc')::date - 29, (now() at time zone 'utc')::date, interval '1 day')::date as day),
   nu as (select (created_at at time zone 'utc')::date as day, count(*) n from auth.users where created_at > now() - interval '31 days' group by 1),
   al as (select day, count(*) n from public.account_logins where day > (now() at time zone 'utc')::date - 31 group by 1),
@@ -647,6 +649,7 @@ begin
     -- abonnementen: geen rij = gratis (account_plans staat onderaan dit bestand)
     'plan_lifetime', (select count(*) from public.account_plans p join auth.users u on u.id = p.user_id where p.plan = 'lifetime'),
     'plan_free', (select count(*) from auth.users u where not exists (select 1 from public.account_plans p where p.user_id = u.id and p.plan = 'lifetime')),
+    'access_free', coalesce((acc ->> 'free')::bigint, 0), 'access_no_plan', coalesce((acc ->> 'no_plan')::bigint, 0),
     'plan_custom', (select count(*) from public.account_plans p where p.max_streams is not null or p.max_devices is not null),
     -- build 133: aankopen (Stripe). Omzet = som van de betaalde aankopen (terugbetaald en chargeback tellen niet mee), in centen
     'purchases_paid', (select count(*) from public.billing_purchases where status = 'paid'),
@@ -726,7 +729,7 @@ begin
     'free_total', (select count(*) from auth.users u where not exists (select 1 from public.account_plans p where p.user_id = u.id and p.plan = 'lifetime')),
     'sandbox_total', (select count(*) from auth.users u where public.bingr_admin_user_match(u.id, 'sandbox')),
     -- build 194: aantal accounts per `access` (zie bingr_admin_access)
-    'access_totals', coalesce((select jsonb_object_agg(t.a, t.n) from (select public.bingr_admin_access(u.id) ->> 'access' as a, count(*) as n
+    'access_totals', '{"free": 0, "no_plan": 0}'::jsonb || coalesce((select jsonb_object_agg(t.a, t.n) from (select public.bingr_admin_access(u.id) ->> 'access' as a, count(*) as n
       from auth.users u group by 1) t), '{}'::jsonb),
     'items', coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc) from (
       select u.id, u.email, u.created_at, u.last_sign_in_at, u.email_confirmed_at is not null as confirmed,
