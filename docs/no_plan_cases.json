@@ -1,0 +1,479 @@
+{
+ "version": 1,
+ "about": "Build 200 (accounts zonder plan): vaste testgevallen bij docs/ACCOUNT.md, 'Build 200: accounts zonder plan'. De functie no-plan (supabase/functions/no-plan/logic.ts, no_plan_test.ts) en de database (bingr_no_plan_stage, supabase/tests/no_plan_test.sql) gebruiken precies deze gevallen; since_h en de uren bij m1/m2 zijn uren geleden t.o.v. nu. Alleen testgegevens.",
+ "stage": [
+  {
+   "name": "nog geen 24 uur",
+   "since_h": 10,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "new"
+  },
+  {
+   "name": "net geen 24 uur",
+   "since_h": 23.9,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "new"
+  },
+  {
+   "name": "precies 24 uur: mail 1",
+   "since_h": 24,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail1"
+  },
+  {
+   "name": "nieuw account 25 uur: mail 1",
+   "since_h": 25,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail1"
+  },
+  {
+   "name": "mail 1 net verstuurd: wachten op mail 2",
+   "since_h": 24.5,
+   "m1": [
+    "sent",
+    0.5
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "wait_mail2"
+  },
+  {
+   "name": "nieuw account 40 uur, mail 1 op 24 uur: mail 2",
+   "since_h": 40,
+   "m1": [
+    "sent",
+    16
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail2"
+  },
+  {
+   "name": "mail 1 laat (45 uur), 16 uur geleden: mail 2",
+   "since_h": 45,
+   "m1": [
+    "sent",
+    16
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail2"
+  },
+  {
+   "name": "mail 1 pas 15,9 uur geleden: nog niet",
+   "since_h": 60,
+   "m1": [
+    "sent",
+    15.9
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "wait_mail2"
+  },
+  {
+   "name": "16 uur na mail 1 maar nog geen 40 uur oud",
+   "since_h": 39.9,
+   "m1": [
+    "sent",
+    16
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "wait_mail2"
+  },
+  {
+   "name": "mail 2 net verstuurd",
+   "since_h": 41,
+   "m1": [
+    "sent",
+    17
+   ],
+   "m2": [
+    "sent",
+    0.1
+   ],
+   "hold": false,
+   "expect": "wait_delete"
+  },
+  {
+   "name": "nieuw account 48 uur, mail 2 op 40 uur: verwijderen",
+   "since_h": 48,
+   "m1": [
+    "sent",
+    24
+   ],
+   "m2": [
+    "sent",
+    8
+   ],
+   "hold": false,
+   "expect": "delete"
+  },
+  {
+   "name": "mail 2 7,9 uur geleden: nog niet",
+   "since_h": 100,
+   "m1": [
+    "sent",
+    30
+   ],
+   "m2": [
+    "sent",
+    7.9
+   ],
+   "hold": false,
+   "expect": "wait_delete"
+  },
+  {
+   "name": "8 uur na mail 2 maar nog geen 48 uur oud",
+   "since_h": 47,
+   "m1": [
+    "sent",
+    30
+   ],
+   "m2": [
+    "sent",
+    9
+   ],
+   "hold": false,
+   "expect": "wait_delete"
+  },
+  {
+   "name": "oud account zonder mails: mail 1, nooit verwijderen",
+   "since_h": 500,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail1"
+  },
+  {
+   "name": "oud account zonder mails, 49 uur: mail 1",
+   "since_h": 49,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail1"
+  },
+  {
+   "name": "oud account mail 1 een uur geleden",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    1
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "wait_mail2"
+  },
+  {
+   "name": "oud account mail 1 16 uur geleden: mail 2",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    16
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail2"
+  },
+  {
+   "name": "oud account mail 2 een uur geleden",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    20
+   ],
+   "m2": [
+    "sent",
+    1
+   ],
+   "hold": false,
+   "expect": "wait_delete"
+  },
+  {
+   "name": "oud account mail 2 8 uur geleden: verwijderen",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    30
+   ],
+   "m2": [
+    "sent",
+    8
+   ],
+   "hold": false,
+   "expect": "delete"
+  },
+  {
+   "name": "lopende betaling: niet verwijderen",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    30
+   ],
+   "m2": [
+    "sent",
+    9
+   ],
+   "hold": true,
+   "expect": "hold"
+  },
+  {
+   "name": "lopende betaling telt niet voor mail 1",
+   "since_h": 500,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": true,
+   "expect": "mail1"
+  },
+  {
+   "name": "mail 1 blijvend mislukt",
+   "since_h": 500,
+   "m1": [
+    "failed",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "failed"
+  },
+  {
+   "name": "mail 2 blijvend mislukt: nooit verwijderen",
+   "since_h": 500,
+   "m1": [
+    "sent",
+    30
+   ],
+   "m2": [
+    "failed",
+    null
+   ],
+   "hold": false,
+   "expect": "failed"
+  },
+  {
+   "name": "mail 1 loopt nog (claim)",
+   "since_h": 100,
+   "m1": [
+    "busy",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "busy"
+  },
+  {
+   "name": "mail 2 loopt nog (claim)",
+   "since_h": 100,
+   "m1": [
+    "sent",
+    20
+   ],
+   "m2": [
+    "busy",
+    null
+   ],
+   "hold": false,
+   "expect": "busy"
+  },
+  {
+   "name": "claim verlopen telt als niet verzonden",
+   "since_h": 100,
+   "m1": [
+    "none",
+    null
+   ],
+   "m2": [
+    "none",
+    null
+   ],
+   "hold": false,
+   "expect": "mail1"
+  }
+ ],
+ "lang": [
+  {
+   "lang": "nl",
+   "country": null,
+   "expect": "nl"
+  },
+  {
+   "lang": "nl-NL",
+   "country": null,
+   "expect": "nl"
+  },
+  {
+   "lang": "NL",
+   "country": "DE",
+   "expect": "nl"
+  },
+  {
+   "lang": "nl-BE",
+   "country": "BE",
+   "expect": "nl"
+  },
+  {
+   "lang": " nl ",
+   "country": null,
+   "expect": "nl"
+  },
+  {
+   "lang": "en",
+   "country": "NL",
+   "expect": "en"
+  },
+  {
+   "lang": "en-GB",
+   "country": null,
+   "expect": "en"
+  },
+  {
+   "lang": "de",
+   "country": "DE",
+   "expect": "en"
+  },
+  {
+   "lang": "fr",
+   "country": "NL",
+   "expect": "en"
+  },
+  {
+   "lang": null,
+   "country": "NL",
+   "expect": "nl"
+  },
+  {
+   "lang": "",
+   "country": "nl",
+   "expect": "nl"
+  },
+  {
+   "lang": null,
+   "country": "BE",
+   "expect": "en"
+  },
+  {
+   "lang": null,
+   "country": "DE",
+   "expect": "en"
+  },
+  {
+   "lang": null,
+   "country": null,
+   "expect": "en"
+  },
+  {
+   "lang": "",
+   "country": "",
+   "expect": "en"
+  },
+  {
+   "lang": 5,
+   "country": null,
+   "expect": "en"
+  },
+  {
+   "lang": "nederlands",
+   "country": null,
+   "expect": "en"
+  }
+ ],
+ "yesterday": [
+  {
+   "age_h": 24,
+   "expect": true
+  },
+  {
+   "age_h": 29.9,
+   "expect": true
+  },
+  {
+   "age_h": 30,
+   "expect": false
+  },
+  {
+   "age_h": 500,
+   "expect": false
+  },
+  {
+   "age_h": 0,
+   "expect": true
+  }
+ ]
+}

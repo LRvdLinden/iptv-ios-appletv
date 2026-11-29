@@ -5738,6 +5738,312 @@ create trigger bingr_premium_claim_on_confirm after insert or update of email_co
 -- <<< unittest premium
 
 -- ============================================================================================================
+-- Build 200: accounts zonder plan. Een account dat een plan nodig heeft (bingr_admin_access = 'no_plan': betaalmuur) maar
+-- geen Lifetime of abonnement heeft, krijgt twee mails en wordt daarna verwijderd (functie no-plan, pg_cron-taak
+-- bingr-no-plan, elk uur; contract in docs/ACCOUNT.md, "Build 200: accounts zonder plan").
+--   Klok: since = het moment waarop het account een plan nodig kreeg (nieuw account: aangemaakt; bestaand account: existing_from).
+--   24 uur na since mail 1 (mail1); mail 2 (mail2) 40 uur na since en minstens 16 uur na mail 1; verwijderen 48 uur na since en
+--   minstens 8 uur na mail 2. Een bestaand account dat al langer geen plan heeft, doorloopt dezelfde stappen vanaf het
+--   moment van mail 1 (dag 1 mail 1, mail 2 minstens 16 uur later, verwijderen minstens 8 uur na mail 2).
+--   Nooit voor: onbevestigd e-mailadres, testgebruikers (premium.test_users), geblokkeerde accounts, accounts met Lifetime
+--   of een lopend abonnement (ook niet als dat tussentijds komt: elke ronde wordt alles opnieuw gecontroleerd, ook vlak
+--   voor het verwijderen). Een account met een lopende betaling (incomplete abonnement of pending aankoop, < 48 uur) wordt
+--   niet verwijderd. Een mail die blijvend mislukt (adres bestaat niet) stopt het account: zonder mail nooit verwijderen.
+--   Instellingen app_settings.no_plan: mail (aan), deletion (UIT: alleen tellen), per_run 50, per_day 600, delete_per_run 25.
+--   no_plan_notices: één rij per account en stap (uniek: nooit dubbel); alleen de service role; geen adressen of namen.
+-- >>> unittest no-plan
+insert into public.app_settings (key, value) values
+  ('no_plan', '{"mail": true, "deletion": false, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb)
+on conflict (key) do nothing;
+
+create table if not exists public.no_plan_notices (
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  stage      text not null check (stage in ('mail1', 'mail2')),
+  claimed_at timestamptz not null default now(),
+  sent_at    timestamptz,
+  error      text check (error is null or error ~ '^[a-z0-9_]{1,40}$'),
+  primary key (user_id, stage)
+);
+alter table public.no_plan_notices enable row level security;
+revoke all on public.no_plan_notices from anon, authenticated;
+
+-- Eén rij per ronde met activiteit (alleen aantallen; blijft bestaan als het account weg is). dry_run: verwijderen stond uit,
+-- would_delete = hoeveel er verwijderd zouden zijn.
+create table if not exists public.no_plan_runs (
+  id           bigint generated always as identity primary key,
+  at           timestamptz not null default now(),
+  dry_run      boolean not null,
+  mail1        int not null default 0,
+  mail2        int not null default 0,
+  failed       int not null default 0,
+  deleted      int not null default 0,
+  would_delete int not null default 0
+);
+alter table public.no_plan_runs enable row level security;
+revoke all on public.no_plan_runs from anon, authenticated;
+create index if not exists no_plan_runs_at_idx on public.no_plan_runs (at desc);
+
+create or replace function public.bingr_no_plan_settings() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select '{"mail": true, "deletion": false, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb
+         || coalesce((select value from public.app_settings where key = 'no_plan'), '{}'::jsonb)
+$$;
+
+-- Welke stap een account nu is (puur; dezelfde gevallen als supabase/functions/no-plan/logic.ts, docs/no_plan_cases.json).
+--   status per mail: none | busy (geclaimd, loopt) | failed (blijvende fout) | sent. hold = lopende betaling.
+--   Terug: new (nog geen 24 uur) | mail1 | wait_mail2 | mail2 | wait_delete | delete | hold | busy | failed
+create or replace function public.bingr_no_plan_stage(p_since timestamptz, p_m1_at timestamptz, p_m1 text, p_m2_at timestamptz,
+  p_m2 text, p_hold boolean, p_now timestamptz default now()) returns text
+language plpgsql immutable as $$
+begin
+  if p_since > p_now - interval '24 hours' then return 'new'; end if;
+  if p_m1 = 'failed' or p_m2 = 'failed' then return 'failed'; end if;
+  if p_m1 is distinct from 'sent' then
+    return case when p_m1 = 'busy' then 'busy' else 'mail1' end;
+  end if;
+  if p_m2 is distinct from 'sent' then
+    if p_m2 = 'busy' then return 'busy'; end if;
+    return case when p_now >= p_m1_at + interval '16 hours' and p_now >= p_since + interval '40 hours' then 'mail2' else 'wait_mail2' end;
+  end if;
+  if p_hold then return 'hold'; end if;
+  return case when p_now >= p_m2_at + interval '8 hours' and p_now >= p_since + interval '48 hours' then 'delete' else 'wait_delete' end;
+end $$;
+
+-- Vanaf wanneer dit account een plan nodig heeft (null = nu niet). Zelfde regel als bingr_admin_plan_required, maar met het
+-- moment: nieuw account (aangemaakt op of na new_from van zijn platformgroep) = aanmaakmoment; bestaand account = existing_from.
+create or replace function public.bingr_no_plan_since(p_user uuid) returns timestamptz
+language plpgsql stable security definer set search_path = public, auth as $$
+declare v jsonb; ex timestamptz; created timestamptz; g text; groups text[]; nf timestamptz; mom timestamptz; res timestamptz;
+begin
+  select value into v from public.app_settings where key = 'premium';
+  v := coalesce(v, '{}'::jsonb);
+  if not coalesce(v -> 'enabled' = 'true'::jsonb, false) then return null; end if;
+  ex := case when v ? 'existing_from' then nullif(v ->> 'existing_from', '')::timestamptz else '2026-12-01T00:01:00+01:00'::timestamptz end;
+  select u.created_at into created from auth.users u where u.id = p_user;
+  if created is null then return null; end if;
+  select coalesce(array_agg(distinct case when lower(btrim(coalesce(d.platform, ''))) ~ '^(iphone|ios|ipad|ipados|apple ?tv|tvos|mac|macos|mac catalyst)$'
+      then 'apple' else 'other' end), '{}') into groups from public.account_devices d where d.user_id = p_user;
+  if cardinality(groups) = 0 then groups := array['other']; end if;
+  foreach g in array groups loop
+    nf := nullif(v ->> case when g = 'apple' then 'new_from_apple' else 'new_from_web' end, '')::timestamptz;
+    if nf is not null and now() >= nf then
+      mom := case when created >= nf then created when ex is not null and now() >= ex then ex end;
+      if mom is not null then res := least(res, mom); end if;
+    end if;
+  end loop;
+  return res;
+end $$;
+
+-- Alle accounts die nu in aanmerking komen, met hun stap. p_user = alleen dat account.
+create or replace function public.bingr_no_plan_state(p_user uuid default null)
+returns table (user_id uuid, created_at timestamptz, since timestamptz, m1_at timestamptz, m1 text, m2_at timestamptz, m2 text,
+               hold boolean, stage text)
+language sql stable security definer set search_path = public, auth as $$
+  with tests as (select coalesce(value -> 'test_users', '[]'::jsonb) t from public.app_settings where key = 'premium'
+                 union all select '[]'::jsonb where not exists (select 1 from public.app_settings where key = 'premium') limit 1),
+  c as (
+    select u.id, u.created_at, public.bingr_no_plan_since(u.id) as since
+      from auth.users u
+     where (p_user is null or u.id = p_user)
+       and u.email is not null and u.email_confirmed_at is not null and u.deleted_at is null
+       and (u.banned_until is null or u.banned_until <= now())
+       and not exists (select 1 from public.account_blocks k where k.user_id = u.id and k.lifted_at is null and (k.until is null or k.until > now()))
+       and not exists (select 1 from public.account_plans p where p.user_id = u.id and p.plan = 'lifetime')
+       and not exists (select 1 from public.premium_subscriptions s where s.user_id = u.id
+                        and s.status in ('trialing', 'active', 'grace', 'past_due') and s.access_until > now())
+       and not exists (select 1 from tests where tests.t ? lower(u.id::text))
+  ), e as (
+    select c.* from c where c.since is not null and (public.bingr_admin_access(c.id) ->> 'access') = 'no_plan'
+  ), f as (
+    select e.id, e.created_at, e.since,
+      n1.sent_at as m1_at,
+      case when n1.user_id is null then 'none' when n1.sent_at is not null then 'sent' when n1.error is not null then 'failed'
+           when n1.claimed_at > now() - interval '30 minutes' then 'busy' else 'none' end as m1,
+      n2.sent_at as m2_at,
+      case when n2.user_id is null then 'none' when n2.sent_at is not null then 'sent' when n2.error is not null then 'failed'
+           when n2.claimed_at > now() - interval '30 minutes' then 'busy' else 'none' end as m2,
+      (exists (select 1 from public.premium_subscriptions s where s.user_id = e.id and s.status = 'incomplete' and s.updated_at > now() - interval '48 hours')
+       or exists (select 1 from public.billing_purchases b where b.user_id = e.id and b.status = 'pending' and b.created_at > now() - interval '48 hours')) as hold
+    from e
+    left join public.no_plan_notices n1 on n1.user_id = e.id and n1.stage = 'mail1'
+    left join public.no_plan_notices n2 on n2.user_id = e.id and n2.stage = 'mail2'
+  )
+  select f.id, f.created_at, f.since, f.m1_at, f.m1, f.m2_at, f.m2, f.hold,
+         public.bingr_no_plan_stage(f.since, f.m1_at, f.m1, f.m2_at, f.m2, f.hold, now())
+    from f
+$$;
+
+-- Volgende ontvangers van een mail claimen (oudste eerst). De rij in no_plan_notices is de claim: een tweede ronde of
+-- tabblad krijgt hetzelfde account nooit; een claim die na 30 minuten nog niet is afgerond wordt opnieuw gegeven.
+-- Begrensd door per_run/p_batch en per_day (mails van de laatste 24 uur). Terug: [{id, email, lang, country, first_name, created_at}].
+create or replace function public.bingr_no_plan_claim(p_stage text, p_batch int) returns jsonb
+language plpgsql security definer set search_path = public, auth as $$
+declare s jsonb := public.bingr_no_plan_settings(); cap int; n int; ids uuid[]; got uuid[]; rows jsonb;
+begin
+  if p_stage not in ('mail1', 'mail2') or (s ->> 'mail')::boolean is not true then return '[]'::jsonb; end if;
+  cap := coalesce((s ->> 'per_day')::int, 600) - coalesce((select sum(r.mail1 + r.mail2) from public.no_plan_runs r where r.at > now() - interval '24 hours'), 0);
+  n := least(greatest(coalesce(p_batch, 50), 0), cap, 200);
+  if n <= 0 then return '[]'::jsonb; end if;
+  select array_agg(x.user_id) into ids from (
+    select st.user_id from public.bingr_no_plan_state() st where st.stage = p_stage order by st.since, st.user_id limit n) x;
+  if ids is null then return '[]'::jsonb; end if;
+  with ins as (
+    insert into public.no_plan_notices as nn (user_id, stage, claimed_at)
+    select i, p_stage, now() from unnest(ids) i
+    on conflict (user_id, stage) do update set claimed_at = now()
+      where nn.sent_at is null and nn.error is null and nn.claimed_at < now() - interval '30 minutes'
+    returning nn.user_id)
+  select array_agg(ins.user_id) into got from ins;
+  select jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'lang', u.raw_user_meta_data ->> 'lang',
+           'country', (select ac.country from public.account_country ac where ac.user_id = u.id),
+           'first_name', nullif(btrim(u.raw_user_meta_data ->> 'first_name'), ''), 'created_at', u.created_at) order by u.created_at)
+    into rows from auth.users u where u.id = any(coalesce(got, '{}'));
+  return coalesce(rows, '[]'::jsonb);
+end $$;
+
+-- Resultaat: sent -> sent_at; failed -> blijvende fout (code, nooit opnieuw); retry -> claim weg (volgende ronde opnieuw).
+create or replace function public.bingr_no_plan_mark(p_stage text, p_sent uuid[], p_failed uuid[], p_codes text[], p_retry uuid[])
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ns int; nf int; nr int;
+begin
+  if p_stage not in ('mail1', 'mail2') then return null; end if;
+  update public.no_plan_notices set sent_at = now(), error = null where stage = p_stage and sent_at is null and user_id = any(coalesce(p_sent, '{}'));
+  get diagnostics ns = row_count;
+  update public.no_plan_notices n set error = case when f.code ~ '^[a-z0-9_]{1,40}$' then f.code else 'error' end
+    from unnest(coalesce(p_failed, '{}'), coalesce(p_codes, '{}')) as f(id, code) where n.user_id = f.id and n.stage = p_stage and n.sent_at is null;
+  get diagnostics nf = row_count;
+  delete from public.no_plan_notices where stage = p_stage and sent_at is null and error is null and user_id = any(coalesce(p_retry, '{}'));
+  get diagnostics nr = row_count;
+  return jsonb_build_object('sent', ns, 'failed', nf, 'retry', nr);
+end $$;
+
+-- Accounts die nu verwijderd mogen worden (alleen als deletion aan staat; anders leeg). Controleer elk account vlak voor het
+-- verwijderen nog eens met bingr_no_plan_delete_check.
+create or replace function public.bingr_no_plan_delete_due(p_batch int) returns uuid[]
+language plpgsql security definer set search_path = public, auth as $$
+declare s jsonb := public.bingr_no_plan_settings(); ids uuid[];
+begin
+  if (s ->> 'deletion')::boolean is not true then return '{}'; end if;
+  select array_agg(x.user_id) into ids from (
+    select st.user_id from public.bingr_no_plan_state() st where st.stage = 'delete' order by st.since, st.user_id
+     limit least(greatest(coalesce(p_batch, 25), 0), 200)) x;
+  return coalesce(ids, '{}');
+end $$;
+create or replace function public.bingr_no_plan_delete_check(p_user uuid) returns boolean
+language sql stable security definer set search_path = public, auth as $$
+  select coalesce((public.bingr_no_plan_settings() ->> 'deletion')::boolean, false)
+     and exists (select 1 from public.bingr_no_plan_state(p_user) st where st.stage = 'delete')
+$$;
+
+-- Eén rij per ronde met activiteit; dry_run = deletion stond uit (dan telt would_delete: hoeveel er nu verwijderd zouden worden).
+create or replace function public.bingr_no_plan_run_log(p_mail1 int, p_mail2 int, p_failed int, p_deleted int) returns jsonb
+language plpgsql security definer set search_path = public, auth as $$
+declare dry boolean := not coalesce((public.bingr_no_plan_settings() ->> 'deletion')::boolean, false); w int := 0;
+begin
+  if dry then select count(*) into w from public.bingr_no_plan_state() st where st.stage = 'delete'; end if;
+  if coalesce(p_mail1, 0) + coalesce(p_mail2, 0) + coalesce(p_failed, 0) + coalesce(p_deleted, 0) + w > 0 then
+    insert into public.no_plan_runs (dry_run, mail1, mail2, failed, deleted, would_delete)
+    values (dry, greatest(coalesce(p_mail1, 0), 0), greatest(coalesce(p_mail2, 0), 0), greatest(coalesce(p_failed, 0), 0), greatest(coalesce(p_deleted, 0), 0), w);
+  end if;
+  delete from public.no_plan_runs where at < now() - interval '400 days';
+  return jsonb_build_object('dry_run', dry, 'would_delete', w);
+end $$;
+
+-- Beheer (functie admin in bingr-beheer, bingr-beheer PR #6): overzicht zonder e-mailadressen of id's.
+--   {deletion_enabled, counts: {waiting_mail1, mail1_sent, mail2_sent, deletable, deleted}, hours: {mail1, mail2, delete},
+--    recent: [{stage: mail1|mail2|deleted, at}], stages: {new, mail1, wait_mail2, mail2, wait_delete, delete, hold, busy, failed},
+--    settings, totals_24h, totals_7d}
+--   waiting_mail1 = nog geen mail 1 (stap new of mail1); mail1_sent / mail2_sent = accounts in het traject met die mail verstuurd;
+--   deletable = stap delete (ook als verwijderen uit staat); deleted = totaal verwijderd (no_plan_runs); recent: laatste p_recent
+--   (1-100, standaard 20) verzonden mails en verwijderingen, nieuwste eerst. Alleen de service role.
+create or replace function public.bingr_admin_no_plan_overview(p_recent int default 20) returns jsonb
+language sql stable security definer set search_path = public, auth as $$
+  with s as materialized (select * from public.bingr_no_plan_state())
+  select jsonb_build_object(
+    'deletion_enabled', coalesce((public.bingr_no_plan_settings() ->> 'deletion')::boolean, false),
+    'counts', jsonb_build_object(
+      'waiting_mail1', (select count(*) from s where stage in ('new', 'mail1')),
+      'mail1_sent', (select count(*) from s where m1 = 'sent'),
+      'mail2_sent', (select count(*) from s where m2 = 'sent'),
+      'deletable', (select count(*) from s where stage = 'delete'),
+      'deleted', (select coalesce(sum(deleted), 0) from public.no_plan_runs)),
+    'hours', jsonb_build_object('mail1', 24, 'mail2', 40, 'delete', 48),
+    'recent', coalesce((select jsonb_agg(jsonb_build_object('stage', e.stage, 'at', e.at) order by e.at desc)
+        from (select x.stage, x.at from (
+                select n.stage, n.sent_at as at from public.no_plan_notices n where n.sent_at is not null
+                union all
+                select 'deleted', r.at from public.no_plan_runs r, generate_series(1, least(r.deleted, 100)) g where r.deleted > 0) x
+              order by x.at desc limit least(greatest(coalesce(p_recent, 20), 1), 100)) e), '[]'::jsonb),
+    'stages', jsonb_build_object('new', 0, 'mail1', 0, 'wait_mail2', 0, 'mail2', 0, 'wait_delete', 0, 'delete', 0, 'hold', 0, 'busy', 0, 'failed', 0)
+              || coalesce((select jsonb_object_agg(x.stage, x.n) from (select stage, count(*) as n from s group by stage) x), '{}'::jsonb),
+    'settings', public.bingr_no_plan_settings(),
+    'totals_24h', (select jsonb_build_object('mail1', coalesce(sum(mail1), 0), 'mail2', coalesce(sum(mail2), 0), 'failed', coalesce(sum(failed), 0), 'deleted', coalesce(sum(deleted), 0))
+                     from public.no_plan_runs where at > now() - interval '24 hours'),
+    'totals_7d', (select jsonb_build_object('mail1', coalesce(sum(mail1), 0), 'mail2', coalesce(sum(mail2), 0), 'failed', coalesce(sum(failed), 0), 'deleted', coalesce(sum(deleted), 0))
+                    from public.no_plan_runs where at > now() - interval '7 days'))
+$$;
+
+-- Lijst accounts per stap (extra, niet in het overzicht): {total, users: [{id, email, created_at, since, stage, mail1_at, mail2_at, hold}]},
+-- p_limit 1-200. Heeft e-mailadressen: alleen binnen de beveiligde adminfunctie, nooit loggen of in de repo.
+create or replace function public.bingr_admin_no_plan_list(p_stage text default null, p_limit int default 50, p_offset int default 0) returns jsonb
+language sql stable security definer set search_path = public, auth as $$
+  with s as materialized (select * from public.bingr_no_plan_state() where p_stage is null or stage = p_stage)
+  select jsonb_build_object('total', (select count(*) from s), 'users', coalesce((select jsonb_agg(jsonb_build_object('id', y.user_id, 'email', y.email,
+      'created_at', y.created_at, 'since', y.since, 'stage', y.stage, 'mail1_at', y.m1_at, 'mail2_at', y.m2_at, 'hold', y.hold) order by y.since, y.user_id)
+    from (select s.*, u.email from s join auth.users u on u.id = s.user_id order by s.since, s.user_id
+          offset greatest(coalesce(p_offset, 0), 0) limit least(greatest(coalesce(p_limit, 50), 1), 200)) y), '[]'::jsonb))
+$$;
+
+-- Verwijderen aan of uit zetten (standaard UIT: dan telt de functie alleen wat er verwijderd zou worden). Terug: de instellingen.
+create or replace function public.bingr_admin_no_plan_set_deletion(p_enabled boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_enabled is null then raise exception 'bad_no_plan_settings' using errcode = '22023'; end if;
+  insert into public.app_settings (key, value, updated_at) values ('no_plan', jsonb_build_object('deletion', p_enabled), now())
+    on conflict (key) do update set value = public.app_settings.value || jsonb_build_object('deletion', p_enabled), updated_at = now();
+  return public.bingr_no_plan_settings();
+end $$;
+-- Mails aan of uit (noodrem; verwijderen volgt daarna vanzelf niet meer, want zonder mails komt niemand bij het verwijderen).
+create or replace function public.bingr_admin_no_plan_set_mail(p_enabled boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_enabled is null then raise exception 'bad_no_plan_settings' using errcode = '22023'; end if;
+  insert into public.app_settings (key, value, updated_at) values ('no_plan', jsonb_build_object('mail', p_enabled), now())
+    on conflict (key) do update set value = public.app_settings.value || jsonb_build_object('mail', p_enabled), updated_at = now();
+  return public.bingr_no_plan_settings();
+end $$;
+
+revoke all on function public.bingr_no_plan_settings() from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_stage(timestamptz, timestamptz, text, timestamptz, text, boolean, timestamptz) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_since(uuid) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_state(uuid) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_claim(text, int) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_mark(text, uuid[], uuid[], text[], uuid[]) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_delete_due(int) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_delete_check(uuid) from public, anon, authenticated;
+revoke all on function public.bingr_no_plan_run_log(int, int, int, int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_overview(int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_list(text, int, int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_set_deletion(boolean) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_set_mail(boolean) from public, anon, authenticated;
+grant execute on function public.bingr_no_plan_settings() to service_role;
+grant execute on function public.bingr_no_plan_stage(timestamptz, timestamptz, text, timestamptz, text, boolean, timestamptz) to service_role;
+grant execute on function public.bingr_no_plan_since(uuid) to service_role;
+grant execute on function public.bingr_no_plan_state(uuid) to service_role;
+grant execute on function public.bingr_no_plan_claim(text, int) to service_role;
+grant execute on function public.bingr_no_plan_mark(text, uuid[], uuid[], text[], uuid[]) to service_role;
+grant execute on function public.bingr_no_plan_delete_due(int) to service_role;
+grant execute on function public.bingr_no_plan_delete_check(uuid) to service_role;
+grant execute on function public.bingr_no_plan_run_log(int, int, int, int) to service_role;
+grant execute on function public.bingr_admin_no_plan_overview(int) to service_role;
+grant execute on function public.bingr_admin_no_plan_list(text, int, int) to service_role;
+grant execute on function public.bingr_admin_no_plan_set_deletion(boolean) to service_role;
+grant execute on function public.bingr_admin_no_plan_set_mail(boolean) to service_role;
+-- <<< unittest no-plan
+
+
+-- ============================================================================================================
 -- Omzet: Apple-aankopen uit App Store Connect (Sales and Trends; functie apple-sales, docs/ACCOUNT.md "Omzet: Apple (App
 -- Store Connect)"). Eigen blok: alleen de tabel apple_sales_daily, de instellingen fx_rates / apple_commission en de
 -- functies hieronder. Bron van de waarheid voor het geld van Apple (billing_purchases blijft voor de koppeling aan accounts).

@@ -3002,3 +3002,39 @@ Opslag: alleen dagtellingen in `billing_funnel_daily (day, platform, step, produ
 - **Website (`BingrPremium.gate`, `assets/js/premium.js`):** na aanmaken of inloggen gaan Mijn Bingr (`/account/`) en tv koppelen (`/koppelen/`) bij `gate = "plan"` direct naar `/upgrade/?need=plan` (alleen de plankeuze en Uitloggen). Geen antwoord van de server = doorgaan; de server weigert zelf. Tests: `tools/test/build200_test.js`.
 - **Server (device-auth):** zonder plan geven `put_sources` (alleen een nieuwe server erbij; bijwerken en verwijderen mag) en `approve` (tv koppelen) **403** `{error:"activation_required", plan:"free", premium:true}`, net als `stream_start`. `register_device` blijft werken (de apps loggen in en tonen hun plankeuze). `account_sources` is alleen via deze functie bereikbaar (geen RLS-toegang), dus er is geen weg om er rechtstreeks een server in te zetten.
 
+
+## Build 200: accounts zonder plan (server, functie `no-plan`)
+
+Een account dat een plan nodig heeft maar er geen heeft, krijgt twee mails en wordt daarna verwijderd. Alleen de server; de apps en de website veranderen niet.
+
+**Wie.** Accounts met `bingr_admin_access` = `no_plan` (betaalmuur: platformgroep aan en aangemaakt op of na `new_from_<groep>`, of nu ≥ `existing_from`), met een **bevestigd** e-mailadres, **zonder** Lifetime of lopend abonnement, geen testgebruiker (`premium.test_users`), niet geband (`banned_until`) en zonder actieve blokkade (`account_blocks`). Alles wordt elke ronde opnieuw gecontroleerd; een plan tussentijds (Lifetime of abonnement, ook een proef) maakt het account meteen geen kandidaat meer, ook vlak voor het verwijderen. Een account met een lopende betaling (`incomplete` abonnement of `pending` aankoop, korter dan 48 uur geleden) wordt niet verwijderd (stap `hold`).
+
+**Klok (`since`).** Nieuw account: het aanmaakmoment. Bestaand account dat pas later een plan nodig kreeg: `existing_from` (niet het aanmaakmoment). `bingr_no_plan_since(uuid)`.
+
+**Stappen** (`bingr_no_plan_stage`, gedeelde gevallen `docs/no_plan_cases.json`, Deno `supabase/functions/no-plan/logic.ts`):
+| stap | wanneer |
+| --- | --- |
+| `new` | minder dan 24 uur sinds `since` |
+| `mail1` | ≥ 24 uur, mail 1 nog niet verstuurd |
+| `wait_mail2` / `mail2` | mail 2 ≥ 40 uur na `since` én ≥ 16 uur na mail 1 |
+| `wait_delete` / `delete` | verwijderen ≥ 48 uur na `since` én ≥ 8 uur na mail 2 |
+| `hold` | lopende betaling: niet verwijderen |
+| `busy` | een mail wordt nu verstuurd (claim, 30 minuten) |
+| `failed` | een mail is blijvend mislukt (bijv. adres bestaat niet): het account wordt **nooit** verwijderd zonder dat mail 2 aankwam |
+
+Nieuw account: 24 / 40 / 48 uur. Een bestaand account dat al langer zonder plan is, krijgt dag 1 mail 1, minstens 16 uur later mail 2 en minstens 8 uur na mail 2 pas de verwijdering; nooit meteen verwijderen.
+
+**Mails** (`mail.ts`, huisstijl `_shared/layout.ts`, afzender `BINGR_SMTP_FROM`, antwoorden naar support@bingr.online, bron `no-plan` in het verzendlogboek): mail 1 "Je Bingr-account staat klaar, kies een plan om te starten" / "Your Bingr account is ready, pick a plan to start"; mail 2 "Laatste kans: je Bingr-account wordt over 8 uur verwijderd" / "Last chance: your Bingr account will be deleted in 8 hours". Knop naar `https://bingr.online/upgrade/?lang=nl|en` (de plankeuze). **Taal:** `langFor(lang, land)`: opgeslagen `user_metadata.lang` (nl* = Nederlands, elke andere taal = Engels); zonder taal alleen land NL (`account_country`) = Nederlands; anders Engels. **Oud account:** staat in mail 1 "gisteren" alleen als het account hooguit 30 uur oud is; anders "eerder" (je hebt eerder een account gemaakt). Dienstmelding over het account: geen afmeldlink (zoals de andere accountmails), ook zonder nieuwsbrief-opt-in; alleen bevestigde adressen.
+
+**Database** (`supabase/schema.sql`, blok `unittest no-plan`): `no_plan_notices` (user_id, stage `mail1|mail2`, claimed_at, sent_at, error; primaire sleutel user_id+stage = nooit dubbel; cascade bij verwijderen), `no_plan_runs` (aantallen per ronde met activiteit, blijft na verwijderen), `app_settings.no_plan` = `{mail: true, deletion: false, per_run: 50, per_day: 600, delete_per_run: 25}`. Functies (alleen service role): `bingr_no_plan_state`, `_claim`, `_mark`, `_delete_due`, `_delete_check`, `_run_log`, `_settings`.
+
+**Planning.** pg_cron `bingr-no-plan` elk uur (minuut 23) roept `no-plan` actie `cron` aan (header `x-no-plan-secret` = `NO_PLAN_CRON_SECRET`, door de workflow Backend per deploy gezet). Per ronde hoogstens `per_run` mails (mail 2 gaat voor mail 1), hoogstens `per_day` per 24 uur (spreidt de eerste dag), SMTP-tempo van `_shared/mail.ts`; een tijdelijke SMTP-fout stopt de ronde (de rest wordt opnieuw geclaimd), een blijvende fout stopt het account. **Verwijderen staat standaard UIT** (`deletion: false`): dan telt de ronde alleen `would_delete` (in `no_plan_runs`). Aan: hoogstens `delete_per_run` per ronde, elk account vlak ervoor opnieuw gecontroleerd (`bingr_no_plan_delete_check`), dezelfde routine als `device-auth` `delete_account` (profielfoto's, daarna `auth.admin.deleteUser`; alle tabellen gaan mee via cascade, aankopen blijven zonder koppeling aan het account). Logs: alleen aantallen en foutcodes.
+
+**Beheer (functie `admin` in bingr-beheer; contract met de beheer-agent).** De adminfunctie roept RPC's aan met de service role:
+- **`no_plan_overview`** -> `bingr_admin_no_plan_overview(p_recent int default 20)` (afgestemd met bingr-beheer PR #6): `{deletion_enabled, counts: {waiting_mail1, mail1_sent, mail2_sent, deletable, deleted}, hours: {mail1: 24, mail2: 40, delete: 48}, recent: [{stage: "mail1"|"mail2"|"deleted", at}], stages: {new, mail1, wait_mail2, mail2, wait_delete, delete, hold, busy, failed}, settings, totals_24h, totals_7d}`. `waiting_mail1` = nog geen mail 1; `mail1_sent` / `mail2_sent` = accounts in het traject met die mail verstuurd; `deletable` = stap `delete` (ook als verwijderen uit staat); `deleted` = totaal verwijderd. `recent` (1-100) en alle aantallen bevatten **geen e-mailadressen of id's**.
+- Extra, niet in het overzicht: `bingr_admin_no_plan_list(p_stage text default null, p_limit int default 50, p_offset int default 0)` -> `{total, users: [{id, email, created_at, since, stage, mail1_at, mail2_at, hold}]}` (max. 200). Heeft e-mailadressen: alleen binnen de beveiligde adminfunctie, nooit loggen of in de repo.
+- **`no_plan_set_deletion`** `{enabled: bool, confirm: true bij aanzetten}` -> `bingr_admin_no_plan_set_deletion(p_enabled boolean)` -> de instellingen (`deletion` aan of uit). Onomkeerbaar werk: het beheer toont eerst `counts.deletable` en eist `confirm: true`.
+- Extra: `bingr_admin_no_plan_set_mail(p_enabled)` (noodrem voor de mails; zonder mails komt niemand bij het verwijderen).
+- Voorbeeld en testmail: `no-plan` actie `admin_preview {stage, lang, older?}` -> `{subject, html}` en `admin_test {to, stage, lang: nl|en|both}` met header `x-no-plan-admin` = `NO_PLAN_ADMIN_SECRET` (maakt de workflow één keer zelf aan).
+
+**Tests (blokkeren de deploy).** Deno `supabase/functions/no-plan/no_plan_test.ts` (stap, 24/40/48 uur, oud account, taal, mailteksten); SQL `supabase/tests/no_plan_test.sh` (kandidaten, nooit dubbel, retry, blijvende fout, tussentijds plan, testgebruiker, geband, lopende betaling, verwijderen uit/aan, per dag, rechten).

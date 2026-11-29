@@ -137,6 +137,11 @@ jobs:
         # proef één keer en alleen voor nieuwe accounts, Lifetime-bescherming, Stripe-status, Apple-producten en
         # -notificaties, wat de apps tonen), enabled false = entitlements zoals build 180, Stripe-parameters en webhook-events
         run: deno test --allow-read supabase/functions/_shared/premium_test.ts
+      - name: Unittests (build 200, accounts zonder plan)
+        # blokkeert de deploy: de stap met de gedeelde gevallen van docs/no_plan_cases.json (24/40/48 uur, oud account, tussentijds
+        # plan, blijvende mailfout), de taalkeuze (nl alleen bij taal nl of, zonder taal, land NL) en de mails (NL/EN, letterlijke
+        # teksten, geen afmeldlink, link naar de plankeuze)
+        run: deno test --allow-read supabase/functions/no-plan/no_plan_test.ts
       - name: Unittests (Apple-omzet, App Store Connect)
         # blokkeert de deploy: JWT ES256 (zelfgemaakte testsleutel, max. 20 min), URL van het dagrapport, gzip + TSV, het filter
         # op de in-app aankoop, samenvoegen (verkoop/terugbetaling), omrekenen naar EUR, 404 = geen fout; verzonnen regels
@@ -227,6 +232,13 @@ jobs:
         run: |
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
           sudo -u postgres bash supabase/tests/lifetime_test.sh
+      - name: Unittests (build 200, accounts zonder plan - database)
+        # blokkeert de deploy: kandidaten (bevestigd, geen plan, geen test/geband/blokkade), de stap (24/40/48 uur, bestaand
+        # account vanaf existing_from), nooit dubbel claimen, tijdelijke en blijvende mailfout, tussentijds plan, lopende betaling,
+        # verwijderen standaard uit (alleen tellen) en aan, begrenzing per dag, het overzicht voor het beheer en de rechten
+        run: |
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres bash supabase/tests/no_plan_test.sh
       - name: Unittests (build 181, Bingr Premium - database)
         # blokkeert de deploy: standaard uit, bingr_admin_premium_settings op de gedeelde gevallen, de spiegel in account_plans
         # (Lifetime-bescherming: legacy/admin/purchase blijven), sweep, gekochte Lifetime over een abonnement, gast-abonnementen
@@ -1982,6 +1994,55 @@ jobs:
           except urllib.error.HTTPError as e: rows, code = None, e.code
           if code < 300 and isinstance(rows, list) and rows and rows[0].get("n") == 1: print("::notice::Planning bingr-premium-sweep ingesteld")
           else: print(f"::warning::pg_cron niet beschikbaar (HTTP {code}): verlopen Premium-spiegels worden alleen door de functies genegeerd")
+          PY
+      - name: Build 200 - accounts zonder plan (functie no-plan en planning)
+        # docs/ACCOUNT.md, "Build 200: accounts zonder plan". NO_PLAN_ADMIN_SECRET (voor het beheer: voorbeeld en testmail) wordt
+        # één keer aangemaakt; NO_PLAN_CRON_SECRET is per deploy nieuw en zit alleen in de pg_cron-taak bingr-no-plan (elk uur,
+        # minuut 23). Verwijderen staat standaard UIT (app_settings.no_plan.deletion): de ronde telt dan alleen. Het log toont
+        # alleen aantallen per stap; nooit adressen, namen, account-id's of geheimen.
+        if: steps.check.outputs.skip != '1'
+        run: |
+          list=$(supabase secrets list --project-ref "$REF" 2>/dev/null || true)
+          if ! grep -qw NO_PLAN_ADMIN_SECRET <<<"$list"; then
+            supabase secrets set --project-ref "$REF" NO_PLAN_ADMIN_SECRET="$(openssl rand -hex 32)" >/dev/null
+            echo "::notice::NO_PLAN_ADMIN_SECRET aangemaakt (voorbeeld en testmail van accounts zonder plan)"
+          fi
+          SECRET="$(openssl rand -hex 32)"
+          supabase secrets set --project-ref "$REF" NO_PLAN_CRON_SECRET="$SECRET" >/dev/null
+          umask 077; printf '%s' "$SECRET" > "$RUNNER_TEMP/no_plan_cron_secret"
+          supabase functions deploy no-plan --project-ref "$REF" --no-verify-jwt --use-api
+          sleep 3
+          F="https://$REF.supabase.co/functions/v1/no-plan"
+          for h in x-no-plan-secret:cron x-no-plan-admin:admin_preview x-no-plan-admin:admin_test; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$F" -H "Content-Type: application/json" -H "${h%%:*}: fout-geheim-0000000000000000" -d "{\"action\":\"${h##*:}\"}")
+            [ "$code" = 403 ] || { echo "::error::no-plan ${h##*:} met fout geheim gaf HTTP $code (verwacht 403)"; exit 1; }
+          done
+          echo "::notice::no-plan zonder geldig geheim geweigerd (403)"
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          REF = os.environ["REF"]; MGMT = os.environ["SUPABASE_ACCESS_TOKEN"]
+          sec = open(os.path.join(os.environ["RUNNER_TEMP"], "no_plan_cron_secret")).read()
+          cmd = ("select net.http_post(url := 'https://%s.supabase.co/functions/v1/no-plan', "
+                 "headers := jsonb_build_object('Content-Type', 'application/json', 'x-no-plan-secret', '%s'), "
+                 "body := '{\"action\":\"cron\"}'::jsonb, timeout_milliseconds := 150000);") % (REF, sec)
+          def sql(q):
+              r = urllib.request.Request(f"https://api.supabase.com/v1/projects/{REF}/database/query", method="POST",
+                  data=json.dumps({"query": q}).encode(), headers={"Authorization": f"Bearer {MGMT}", "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as resp: return resp.status, json.loads(resp.read() or b"[]")
+              except urllib.error.HTTPError as e: return e.code, None
+          code, rows = sql("select cron.unschedule(jobid) from cron.job where jobname = 'bingr-no-plan';\n"
+                           "select cron.schedule('bingr-no-plan', '23 * * * *', $cmd$ " + cmd + " $cmd$);\n"
+                           "select count(*)::int n from cron.job where jobname = 'bingr-no-plan' and active;")
+          if code < 300 and isinstance(rows, list) and rows and rows[0].get("n") == 1: print("::notice::Planning bingr-no-plan ingesteld (elk uur, minuut 23)")
+          else: print(f"::warning::pg_cron niet beschikbaar (HTTP {code}): accounts zonder plan krijgen geen mails")
+          code, rows = sql("select public.bingr_admin_no_plan_overview() as o")
+          o = (rows[0].get("o") if code < 300 and isinstance(rows, list) and rows else None) or {}
+          if o:
+              c = o.get("stages") or {}; s = o.get("settings") or {}
+              print("::notice::Accounts zonder plan per stap: " + ", ".join(f"{k} {c.get(k, 0)}" for k in ("new", "mail1", "wait_mail2", "mail2", "wait_delete", "delete", "hold", "busy", "failed"))
+                    + f"; mails {'aan' if s.get('mail') else 'uit'}, verwijderen {'AAN' if s.get('deletion') else 'uit (alleen tellen)'}")
+          else: print(f"::warning::overzicht accounts zonder plan niet gelezen (HTTP {code})")
           PY
       - name: Apple-omzet - App Store Connect, functie apple-sales en planning
         # Omzet: Apple (App Store Connect), docs/ACCOUNT.md. GitHub-secrets ISSUER_ID_APPSTORE_CONNECT, KEY_ID_APPSTORE_CONNECT,

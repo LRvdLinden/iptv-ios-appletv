@@ -49,6 +49,10 @@ verify_jwt = false
 [functions.lifetime-notice]
 verify_jwt = false
 
+# build 200: accounts zonder plan (mails en verwijderen); eigen geheimen in de functie (cron en beheer)
+[functions.no-plan]
+verify_jwt = false
+
 [functions.apple-notify]
 verify_jwt = false
 
