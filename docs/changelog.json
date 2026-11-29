@@ -1,5 +1,34 @@
 [
   {
+    "build": 199,
+    "version": "1.1.3",
+    "date": "2026-11-29",
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Verder kijken: een tegel \"Nieuwe aflevering\" speelt nu altijd de nieuwe aflevering af, vanaf het begin en via de server waar de serie vandaan komt, ook als dat niet de open server is. Lukt het niet, dan opent de serie of zoekt Bingr hem op je andere servers, in plaats van dat er niets gebeurt.",
+        "en": "Continue watching: a \"New episode\" tile now always plays the new episode from the start, through the server the series comes from, even when that is not the open server. If that fails, the series opens or Bingr searches your other servers instead of doing nothing."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Alles tonen: een titel van een andere server opent nu net als in Mijn lijst, met zoeken op je andere servers of een duidelijke melding als hij nergens te vinden is.",
+        "en": "See all: a title from another server now opens just like in My List, searching your other servers or showing a clear message if it cannot be found anywhere."
+      }
+    ]
+  },
+  {
     "build": 198,
     "version": "1.1.3",
     "date": "2026-11-29",

@@ -4,6 +4,19 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.3 · Build 199
+_29 november 2026_
+
+### iOS, iPadOS, tvOS en macOS
+
+**Verbeterd**
+
+- Alles tonen: een titel van een andere server opent nu net als in Mijn lijst, met zoeken op je andere servers of een duidelijke melding als hij nergens te vinden is.
+
+**Opgelost**
+
+- Verder kijken: een tegel "Nieuwe aflevering" speelt nu altijd de nieuwe aflevering af, vanaf het begin en via de server waar de serie vandaan komt, ook als dat niet de open server is. Lukt het niet, dan opent de serie of zoekt Bingr hem op je andere servers, in plaats van dat er niets gebeurt.
+
 ## Versie 1.1.3 · Build 198
 _29 november 2026_
 

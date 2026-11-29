@@ -1196,6 +1196,8 @@ struct HomeView: View {
         var newSeriesID: String? = nil
         var newServer: UUID? = nil
         var newEpisodeKey: String? = nil
+        /// Build 199: de serie zelf (ook van een andere server), zodat de tegel de aflevering via die server kan afspelen
+        var newSeries: Series? = nil
         /// Build 196: aantal ongeziene afleveringen na de laatst gekeken aflevering (rode banner)
         var newCount: Int = 0
     }
@@ -1298,11 +1300,23 @@ struct HomeView: View {
     }
 
     private func tapContinue(_ c: ContinueItem) {
-        // build 195: nieuwe aflevering: direct vanaf het begin afspelen
-        if c.newSeriesID != nil {
+        // build 195/199: nieuwe aflevering: altijd die aflevering vanaf het begin afspelen, via de server van de serie;
+        // lukt dat niet, dan de serie openen of zoeken (nooit stil niets)
+        if let sid = c.newSeriesID {
             Task { @MainActor in
-                if let fallback = await ResumePlayer.play(key: c.id, title: c.title, restart: true, source: c.newServer,
-                                                          detail: nil, app: app, playlists: playlists, trakt: trakt) { detail = fallback }
+                let series = c.newSeries ?? lib.series.first { $0.id == sid && ($0.sourceID == nil || $0.sourceID == pid) }
+                switch await ResumePlayer.playNewEpisode(series: series, episodeID: c.id, episodeKey: c.newEpisodeKey,
+                                                         app: app, playlists: playlists, trakt: trakt) {
+                case .played: break
+                case .detail(let d): detail = d
+                case .notFound:
+                    guard let server = Build199.server(ofSeries: c.newServer, active: pid) else { return }
+                    switch await CrossServerOpen.open(key: server.uuidString + "|" + sid, list: .myList) {
+                    case .series(let x): detail = .series(x)
+                    case .prompt(let p): prompt = p
+                    default: break
+                    }
+                }
             }
             return
         }
@@ -1490,7 +1504,8 @@ struct HomeView: View {
                                               artwork: continueCover(title: s.title, movie: nil, series: s, fallback: s.poster),
                                               fraction: 0, updated: known?.updated ?? Date(), isMovie: false,
                                               newSeriesID: s.id, newServer: s.sourceID,
-                                              newEpisodeKey: Build195.key(season: n.season, number: n.number), newCount: count))
+                                              newEpisodeKey: Build195.key(season: n.season, number: n.number), newSeries: s,
+                                              newCount: count))
                 }
             }
             start = end
