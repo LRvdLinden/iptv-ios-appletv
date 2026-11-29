@@ -220,6 +220,41 @@ update public.premium_subscriptions set access_until = now() + interval '20 days
 select pg_temp.ok(not public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1')::text ~ '@', 'access: geen persoonsgegevens');
 select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admin_access(uuid)', 'execute')
   and has_function_privilege('service_role', 'public.bingr_admin_access(uuid)', 'execute'), 'access: alleen service role');
+-- ---------------- build 197: free (oud account, nog gratis) of no_plan (plan nodig, niets) ----------------
+create table if not exists public.account_devices (user_id uuid, platform text);
+delete from public.premium_subscriptions; delete from public.account_plans; delete from public.account_devices;
+-- uit: alles free
+update public.app_settings set value = jsonb_build_object('enabled', false, 'new_from_web', null, 'new_from_apple', null, 'existing_from', '2099-01-01T00:00:00+00:00', 'test_users', '[]'::jsonb) where key = 'premium';
+update auth.users set created_at = now() - interval '200 days' where id = '00000000-0000-4000-8000-0000000000a1';
+update auth.users set created_at = now() - interval '1 day' where id = '00000000-0000-4000-8000-0000000000a2';
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access' = 'free', 'no_plan: premium uit = free');
+-- web aan sinds 10 dagen, Apple uit, bestaande accounts pas 2099: oud account = free (tot existing_from), nieuw = no_plan
+update public.app_settings set value = jsonb_set(jsonb_set(value, '{enabled}', 'true'), '{new_from_web}', to_jsonb(now() - interval '10 days')) where key = 'premium';
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') ->> 'access' = 'free', 'no_plan: oud account blijft free');
+select pg_temp.ok((public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') ->> 'access_until')::timestamptz = '2099-01-01T00:00:00+00:00'::timestamptz, 'no_plan: free krijgt het einde van de gratis toegang');
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access' = 'no_plan', 'no_plan: nieuw account zonder plan');
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access_until' is null, 'no_plan: geen einddatum');
+-- Apple-account: Apple-groep doet nog niet mee, dus niets nodig
+insert into public.account_devices values ('00000000-0000-4000-8000-0000000000a2', 'iPhone');
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access' = 'free', 'no_plan: alleen Apple-apparaat en Apple-groep uit = free');
+insert into public.account_devices values ('00000000-0000-4000-8000-0000000000a2', 'Android');
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access' = 'no_plan', 'no_plan: ook een web/Android-apparaat = no_plan');
+-- nieuw account met abonnement of Lifetime: geen no_plan
+insert into public.account_plans (user_id, plan, source, granted_by) values ('00000000-0000-4000-8000-0000000000a2', 'lifetime', 'admin', 'beheer');
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a2') ->> 'access' = 'gifted_lifetime', 'no_plan: met Lifetime is het geen no_plan');
+delete from public.account_plans;
+-- na existing_from heeft ook het oude account een plan nodig
+update public.app_settings set value = jsonb_set(value, '{existing_from}', to_jsonb(now() - interval '1 minute')) where key = 'premium';
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') ->> 'access' = 'no_plan', 'no_plan: na existing_from ook oude accounts');
+-- existing_from null = oude accounts blijven gratis, zonder einddatum
+update public.app_settings set value = jsonb_set(value, '{existing_from}', 'null'::jsonb) where key = 'premium';
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') @> '{"access": "free"}'::jsonb and public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') ->> 'access_until' is null, 'no_plan: existing_from null = free zonder datum');
+-- testaccount heeft altijd een plan nodig
+update public.app_settings set value = jsonb_set(value, '{test_users}', '["00000000-0000-4000-8000-0000000000a1"]'::jsonb) where key = 'premium';
+select pg_temp.ok(public.bingr_admin_access('00000000-0000-4000-8000-0000000000a1') ->> 'access' = 'no_plan', 'no_plan: testaccount');
+select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admin_plan_required(uuid)', 'execute') and has_function_privilege('service_role', 'public.bingr_admin_plan_required(uuid)', 'execute'), 'no_plan: alleen service role');
+-- terug naar de standaard voor de rest van de tests
+update public.app_settings set value = (select c -> 'defaults' from cases) where key = 'premium';
 -- ---------------- build 193: betaaltrechter ----------------
 select pg_temp.ok(public.bingr_funnel_hit('ios', 'paywall_shown') and public.bingr_funnel_hit('ios', 'paywall_shown') and public.bingr_funnel_hit('web', 'purchase_failed', 'year', 'http_500'), 'trechter: tellen');
 select pg_temp.ok((select n from public.billing_funnel_daily where platform = 'ios' and step = 'paywall_shown') = 2, 'trechter: zelfde stap telt op');
