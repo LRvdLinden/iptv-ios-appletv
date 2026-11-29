@@ -2039,7 +2039,7 @@ jobs:
           code, rows = sql("select public.bingr_admin_no_plan_overview() as o")
           o = (rows[0].get("o") if code < 300 and isinstance(rows, list) and rows else None) or {}
           if o:
-              c = o.get("counts") or {}; s = o.get("settings") or {}
+              c = o.get("stages") or {}; s = o.get("settings") or {}
               print("::notice::Accounts zonder plan per stap: " + ", ".join(f"{k} {c.get(k, 0)}" for k in ("new", "mail1", "wait_mail2", "mail2", "wait_delete", "delete", "hold", "busy", "failed"))
                     + f"; mails {'aan' if s.get('mail') else 'uit'}, verwijderen {'AAN' if s.get('deletion') else 'uit (alleen tellen)'}")
           else: print(f"::warning::overzicht accounts zonder plan niet gelezen (HTTP {code})")

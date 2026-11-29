@@ -105,10 +105,14 @@ select pg_temp.ok(cardinality(public.bingr_no_plan_delete_due(25)) = 0, 'verwijd
 select pg_temp.ok(not public.bingr_no_plan_delete_check('00000000-0000-4000-8000-000000000b01'), 'verwijderen UIT: delete_check weigert');
 select pg_temp.ok((public.bingr_no_plan_run_log(0, 0, 0, 0) ->> 'would_delete')::int = 1 and (public.bingr_no_plan_run_log(0, 0, 0, 0) ->> 'dry_run')::boolean, 'dry-run: telt 1 die verwijderd zou worden');
 select pg_temp.ok((select would_delete from public.no_plan_runs order by id limit 1) = 1 and (select dry_run from public.no_plan_runs order by id limit 1), 'dry-run: ronde gelogd met would_delete');
-select pg_temp.ok((public.bingr_admin_no_plan_overview() -> 'counts' ->> 'delete')::int = 1 and (public.bingr_admin_no_plan_overview() -> 'counts' ->> 'wait_mail2')::int = 2
-                  and (public.bingr_admin_no_plan_overview() -> 'counts' ->> 'failed')::int = 1, 'overzicht: aantallen per stap');
-select pg_temp.ok(public.bingr_admin_no_plan_overview() -> 'users' = 'null'::jsonb, 'overzicht: zonder lijst geen gebruikers');
-select pg_temp.ok(jsonb_array_length(public.bingr_admin_no_plan_overview('delete', 10) -> 'users') = 1 and (public.bingr_admin_no_plan_overview('delete', 10) -> 'users' -> 0 ->> 'stage') = 'delete', 'overzicht: lijst per stap');
+select pg_temp.ok((public.bingr_admin_no_plan_overview() -> 'stages' ->> 'delete')::int = 1 and (public.bingr_admin_no_plan_overview() -> 'stages' ->> 'wait_mail2')::int = 2
+                  and (public.bingr_admin_no_plan_overview() -> 'stages' ->> 'failed')::int = 1, 'overzicht: aantallen per stap');
+select pg_temp.ok((public.bingr_admin_no_plan_overview(5) -> 'counts') = '{"waiting_mail1": 1, "mail1_sent": 3, "mail2_sent": 1, "deletable": 1, "deleted": 0}'::jsonb
+                  and (public.bingr_admin_no_plan_overview() -> 'hours') = '{"mail1": 24, "mail2": 40, "delete": 48}'::jsonb
+                  and (public.bingr_admin_no_plan_overview() ->> 'deletion_enabled')::boolean = false, 'overzicht: counts, hours, deletion_enabled (contract bingr-beheer)');
+select pg_temp.ok(jsonb_array_length(public.bingr_admin_no_plan_overview(5) -> 'recent') = 4 and (public.bingr_admin_no_plan_overview(2) -> 'recent' -> 0 ->> 'stage') in ('mail1', 'mail2')
+                  and jsonb_array_length(public.bingr_admin_no_plan_overview(2) -> 'recent') = 2 and not (public.bingr_admin_no_plan_overview(50))::text ~ '(@|example)', 'overzicht: recent zonder adressen of id''s');
+select pg_temp.ok(jsonb_array_length(public.bingr_admin_no_plan_list('delete', 10) -> 'users') = 1 and (public.bingr_admin_no_plan_list('delete', 10) -> 'users' -> 0 ->> 'stage') = 'delete' and (public.bingr_admin_no_plan_list('delete', 10) ->> 'total')::int = 1, 'lijst per stap');
 select pg_temp.ok((public.bingr_admin_no_plan_set_deletion(true) ->> 'deletion')::boolean, 'aanzetten');
 select pg_temp.ok(public.bingr_no_plan_delete_due(25) = array['00000000-0000-4000-8000-000000000b01'::uuid], 'verwijderen AAN: alleen b');
 select pg_temp.ok(public.bingr_no_plan_delete_check('00000000-0000-4000-8000-000000000b01'), 'delete_check: nog steeds zonder plan');
@@ -153,9 +157,9 @@ select public.bingr_admin_no_plan_set_mail(true);
 select pg_temp.ok(not exists (select 1 from public.no_plan_notices where stage = 'mail2' and sent_at is null and error is null and user_id = '00000000-0000-4000-8000-000000000b01'), 'geen losse claims');
 
 -- ---------------- rechten en privacy ----------------
-select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admin_no_plan_overview(text,int,int)', 'execute')
-  and has_function_privilege('service_role', 'public.bingr_admin_no_plan_overview(text,int,int)', 'execute')
+select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admin_no_plan_overview(int)', 'execute')
+  and has_function_privilege('service_role', 'public.bingr_admin_no_plan_overview(int)', 'execute') and not has_function_privilege('authenticated', 'public.bingr_admin_no_plan_list(text,int,int)', 'execute')
   and not has_function_privilege('anon', 'public.bingr_no_plan_claim(text,int)', 'execute')
   and not has_function_privilege('authenticated', 'public.bingr_admin_no_plan_set_deletion(boolean)', 'execute'), 'rechten: alleen de service role');
 select pg_temp.ok(not has_table_privilege('authenticated', 'public.no_plan_notices', 'select') and not has_table_privilege('anon', 'public.no_plan_runs', 'select'), 'tabellen dicht voor anon en authenticated');
-select pg_temp.ok(not (public.bingr_admin_no_plan_overview() - 'users')::text ~ '@', 'overzicht zonder lijst: geen e-mailadressen');
+select pg_temp.ok(not public.bingr_admin_no_plan_overview()::text ~ '@', 'overzicht: geen e-mailadressen');

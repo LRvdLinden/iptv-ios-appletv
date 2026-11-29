@@ -5950,30 +5950,49 @@ begin
   return jsonb_build_object('dry_run', dry, 'would_delete', w);
 end $$;
 
--- Beheer (functie admin in bingr-beheer, actie no_plan_overview): aantallen per stap, instellingen, recente rondes en
--- (p_limit > 0) de lijst accounts, optioneel van één stap. Alleen de service role; de lijst heeft e-mailadressen en blijft
--- binnen de beveiligde adminfunctie (nooit in een log of in de repo).
-create or replace function public.bingr_admin_no_plan_overview(p_stage text default null, p_limit int default 0, p_offset int default 0)
-returns jsonb
+-- Beheer (functie admin in bingr-beheer, bingr-beheer PR #6): overzicht zonder e-mailadressen of id's.
+--   {deletion_enabled, counts: {waiting_mail1, mail1_sent, mail2_sent, deletable, deleted}, hours: {mail1, mail2, delete},
+--    recent: [{stage: mail1|mail2|deleted, at}], stages: {new, mail1, wait_mail2, mail2, wait_delete, delete, hold, busy, failed},
+--    settings, totals_24h, totals_7d}
+--   waiting_mail1 = nog geen mail 1 (stap new of mail1); mail1_sent / mail2_sent = accounts in het traject met die mail verstuurd;
+--   deletable = stap delete (ook als verwijderen uit staat); deleted = totaal verwijderd (no_plan_runs); recent: laatste p_recent
+--   (1-100, standaard 20) verzonden mails en verwijderingen, nieuwste eerst. Alleen de service role.
+create or replace function public.bingr_admin_no_plan_overview(p_recent int default 20) returns jsonb
 language sql stable security definer set search_path = public, auth as $$
-  with s as materialized (select * from public.bingr_no_plan_state()),
-  lim as (select least(greatest(coalesce(p_limit, 0), 0), 200) as n)
+  with s as materialized (select * from public.bingr_no_plan_state())
   select jsonb_build_object(
-    'settings', public.bingr_no_plan_settings(),
-    'counts', jsonb_build_object('new', 0, 'mail1', 0, 'wait_mail2', 0, 'mail2', 0, 'wait_delete', 0, 'delete', 0, 'hold', 0, 'busy', 0, 'failed', 0)
+    'deletion_enabled', coalesce((public.bingr_no_plan_settings() ->> 'deletion')::boolean, false),
+    'counts', jsonb_build_object(
+      'waiting_mail1', (select count(*) from s where stage in ('new', 'mail1')),
+      'mail1_sent', (select count(*) from s where m1 = 'sent'),
+      'mail2_sent', (select count(*) from s where m2 = 'sent'),
+      'deletable', (select count(*) from s where stage = 'delete'),
+      'deleted', (select coalesce(sum(deleted), 0) from public.no_plan_runs)),
+    'hours', jsonb_build_object('mail1', 24, 'mail2', 40, 'delete', 48),
+    'recent', coalesce((select jsonb_agg(jsonb_build_object('stage', e.stage, 'at', e.at) order by e.at desc)
+        from (select x.stage, x.at from (
+                select n.stage, n.sent_at as at from public.no_plan_notices n where n.sent_at is not null
+                union all
+                select 'deleted', r.at from public.no_plan_runs r, generate_series(1, least(r.deleted, 100)) g where r.deleted > 0) x
+              order by x.at desc limit least(greatest(coalesce(p_recent, 20), 1), 100)) e), '[]'::jsonb),
+    'stages', jsonb_build_object('new', 0, 'mail1', 0, 'wait_mail2', 0, 'mail2', 0, 'wait_delete', 0, 'delete', 0, 'hold', 0, 'busy', 0, 'failed', 0)
               || coalesce((select jsonb_object_agg(x.stage, x.n) from (select stage, count(*) as n from s group by stage) x), '{}'::jsonb),
-    'total', (select count(*) from s),
+    'settings', public.bingr_no_plan_settings(),
     'totals_24h', (select jsonb_build_object('mail1', coalesce(sum(mail1), 0), 'mail2', coalesce(sum(mail2), 0), 'failed', coalesce(sum(failed), 0), 'deleted', coalesce(sum(deleted), 0))
                      from public.no_plan_runs where at > now() - interval '24 hours'),
     'totals_7d', (select jsonb_build_object('mail1', coalesce(sum(mail1), 0), 'mail2', coalesce(sum(mail2), 0), 'failed', coalesce(sum(failed), 0), 'deleted', coalesce(sum(deleted), 0))
-                    from public.no_plan_runs where at > now() - interval '7 days'),
-    'recent', coalesce((select jsonb_agg(jsonb_build_object('at', r.at, 'dry_run', r.dry_run, 'mail1', r.mail1, 'mail2', r.mail2,
-                'failed', r.failed, 'deleted', r.deleted, 'would_delete', r.would_delete) order by r.at desc)
-              from (select * from public.no_plan_runs order by at desc limit 20) r), '[]'::jsonb),
-    'users', case when (select n from lim) = 0 then null else coalesce((select jsonb_agg(jsonb_build_object('id', y.user_id, 'email', y.email,
-                'created_at', y.created_at, 'since', y.since, 'stage', y.stage, 'mail1_at', y.m1_at, 'mail2_at', y.m2_at, 'hold', y.hold) order by y.since, y.user_id)
-              from (select s.*, u.email from s join auth.users u on u.id = s.user_id where p_stage is null or s.stage = p_stage
-                    order by s.since, s.user_id offset greatest(coalesce(p_offset, 0), 0) limit (select n from lim)) y), '[]'::jsonb) end)
+                    from public.no_plan_runs where at > now() - interval '7 days'))
+$$;
+
+-- Lijst accounts per stap (extra, niet in het overzicht): {total, users: [{id, email, created_at, since, stage, mail1_at, mail2_at, hold}]},
+-- p_limit 1-200. Heeft e-mailadressen: alleen binnen de beveiligde adminfunctie, nooit loggen of in de repo.
+create or replace function public.bingr_admin_no_plan_list(p_stage text default null, p_limit int default 50, p_offset int default 0) returns jsonb
+language sql stable security definer set search_path = public, auth as $$
+  with s as materialized (select * from public.bingr_no_plan_state() where p_stage is null or stage = p_stage)
+  select jsonb_build_object('total', (select count(*) from s), 'users', coalesce((select jsonb_agg(jsonb_build_object('id', y.user_id, 'email', y.email,
+      'created_at', y.created_at, 'since', y.since, 'stage', y.stage, 'mail1_at', y.m1_at, 'mail2_at', y.m2_at, 'hold', y.hold) order by y.since, y.user_id)
+    from (select s.*, u.email from s join auth.users u on u.id = s.user_id order by s.since, s.user_id
+          offset greatest(coalesce(p_offset, 0), 0) limit least(greatest(coalesce(p_limit, 50), 1), 200)) y), '[]'::jsonb))
 $$;
 
 -- Verwijderen aan of uit zetten (standaard UIT: dan telt de functie alleen wat er verwijderd zou worden). Terug: de instellingen.
@@ -6004,7 +6023,8 @@ revoke all on function public.bingr_no_plan_mark(text, uuid[], uuid[], text[], u
 revoke all on function public.bingr_no_plan_delete_due(int) from public, anon, authenticated;
 revoke all on function public.bingr_no_plan_delete_check(uuid) from public, anon, authenticated;
 revoke all on function public.bingr_no_plan_run_log(int, int, int, int) from public, anon, authenticated;
-revoke all on function public.bingr_admin_no_plan_overview(text, int, int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_overview(int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_no_plan_list(text, int, int) from public, anon, authenticated;
 revoke all on function public.bingr_admin_no_plan_set_deletion(boolean) from public, anon, authenticated;
 revoke all on function public.bingr_admin_no_plan_set_mail(boolean) from public, anon, authenticated;
 grant execute on function public.bingr_no_plan_settings() to service_role;
@@ -6016,7 +6036,8 @@ grant execute on function public.bingr_no_plan_mark(text, uuid[], uuid[], text[]
 grant execute on function public.bingr_no_plan_delete_due(int) to service_role;
 grant execute on function public.bingr_no_plan_delete_check(uuid) to service_role;
 grant execute on function public.bingr_no_plan_run_log(int, int, int, int) to service_role;
-grant execute on function public.bingr_admin_no_plan_overview(text, int, int) to service_role;
+grant execute on function public.bingr_admin_no_plan_overview(int) to service_role;
+grant execute on function public.bingr_admin_no_plan_list(text, int, int) to service_role;
 grant execute on function public.bingr_admin_no_plan_set_deletion(boolean) to service_role;
 grant execute on function public.bingr_admin_no_plan_set_mail(boolean) to service_role;
 -- <<< unittest no-plan
