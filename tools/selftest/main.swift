@@ -4061,5 +4061,29 @@ do {
 }
 
 
+// MARK: build 199: nieuwe-aflevering-tegel speelt altijd de juiste aflevering
+
+do {
+    func e9(_ id: String, _ s: Int, _ n: Int) -> Build199.Ep { Build199.Ep(id: id, season: s, number: n) }
+    let eps = [e9("a", 1, 1), e9("b", 1, 2), e9("c", 1, 3), e9("d", 2, 1)]
+    eq(Build199.pick(eps, tileID: "c", key: "1-3"), 2, "build 199: id van de tegel wint")
+    eq(Build199.pick(eps, tileID: "zzz", key: "2-1"), 3, "build 199: id weg (ververst): seizoen en nummer uit de sleutel")
+    eq(Build199.pick(eps, tileID: "zzz", key: "3-1"), nil, "build 199: niet te vinden = nil")
+    eq(Build199.pick(eps, tileID: "zzz", key: nil), nil, "build 199: geen sleutel, geen id = nil")
+    eq(Build199.pick(eps, tileID: "zzz", key: "kapot"), nil, "build 199: kapotte sleutel = nil")
+    eq(Build199.decide(seriesFound: true, episodes: eps, tileID: "b", key: "1-2"), .play(index: 1), "build 199: aflevering gevonden = afspelen")
+    eq(Build199.decide(seriesFound: true, episodes: [], tileID: "b", key: "1-2"), .openSeries, "build 199: server geeft niets = serie openen")
+    eq(Build199.decide(seriesFound: true, episodes: eps, tileID: "x", key: "9-9"), .openSeries, "build 199: aflevering mist = serie openen")
+    eq(Build199.decide(seriesFound: false, episodes: eps, tileID: "b", key: "1-2"), .search, "build 199: serie niet gevonden = zoeken, nooit niets")
+    let sx = UUID(), sy = UUID()
+    eq(Build199.server(ofSeries: sx, active: sy), sx, "build 199: server van de serie wint")
+    eq(Build199.server(ofSeries: nil, active: sy), sy, "build 199: geen bron = open server")
+    eq(Build199.server(ofSeries: nil, active: nil), nil, "build 199: niets bekend")
+    check(Build199.isOtherServer(ofSeries: sx, active: sy), "build 199: andere server")
+    check(!Build199.isOtherServer(ofSeries: sy, active: sy), "build 199: dezelfde server")
+    check(!Build199.isOtherServer(ofSeries: nil, active: sy), "build 199: geen bron = open server")
+}
+
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

@@ -81,6 +81,25 @@ private struct ResumeDialog: ViewModifier {
 
 @MainActor
 enum ResumePlayer {
+    enum NewEpisodeResult { case played, detail(DetailTarget), notFound }
+
+    /// Build 199: een tegel "Nieuwe aflevering": speelt de aflevering waarvoor de tegel is gemaakt altijd vanaf het begin af,
+    /// via de server van de serie (zonder de open server te wisselen). Staat de aflevering er niet (meer) of geeft de server
+    /// niets, dan de detailpagina van de serie; is de serie zelf niet te vinden, dan `.notFound` (de aanroeper zoekt of meldt).
+    static func playNewEpisode(series: Series?, episodeID: String, episodeKey: String?,
+                               app: AppState, playlists: PlaylistService, trakt: TraktSync) async -> NewEpisodeResult {
+        guard let s = series else { return .notFound }
+        let eps = await playlists.episodes(for: s)
+        let decision = Build199.decide(seriesFound: true,
+                                       episodes: eps.map { Build199.Ep(id: $0.id, season: $0.season, number: $0.number) },
+                                       tileID: episodeID, key: episodeKey)
+        guard case .play(let i) = decision else { return .detail(.series(s)) }
+        var it = Playables.episode(eps[i], of: s, imdb: trakt.imdb(for: s))
+        it.resumeAt = 0
+        app.play(it)
+        return .played
+    }
+
     /// Speelt een film of aflevering af op basis van de voortgangssleutel. Lukt dat niet, dan de serie/film om te openen.
     static func play(key: String, title: String, restart: Bool, source: UUID? = nil, detail: DetailTarget? = nil,
                      app: AppState, playlists: PlaylistService, trakt: TraktSync) async -> DetailTarget? {

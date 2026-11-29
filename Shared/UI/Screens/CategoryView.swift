@@ -39,6 +39,7 @@ struct CategoryView: View {
     /// Build 179: sortering per categorie per profiel (gesynct)
     @ObservedObject private var sorts = CategorySort179.shared
     @State private var detail: DetailTarget?
+    @State private var prompt: CrossServer.Prompt?   // build 199
     /// P0-fix: gesorteerde titels één keer per sortering, op de achtergrond. Voorheen sorteerde `body` bij elke
     /// verversing (bijv. elke binnenkomende IMDb-score) duizenden titels op de hoofdthread.
     @State private var sorted: [DetailTarget] = []
@@ -84,7 +85,8 @@ struct CategoryView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: tvScaled(18)) {
                     ForEach(sorted) { t in
-                        Button { detail = t } label: { cell(t) }
+                        // build 199: titel van een andere server en nog niet gevonden: eerst zoeken, anders de melding (zoals Mijn lijst)
+                        Button { CrossServerOpen.title(t, list: .myList, onTarget: { detail = $0 }, onPrompt: { prompt = $0 }) } label: { cell(t) }
                             .cardButton()
                     }
                 }
@@ -97,6 +99,7 @@ struct CategoryView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .crossServerPrompt($prompt)
         .task(id: sortRaw) { await resort() }
         #if !os(tvOS)
         .sheet(item: $detail) { DetailView(target: $0).presentationDragIndicator(.visible) }
