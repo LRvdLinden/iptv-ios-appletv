@@ -155,14 +155,7 @@
         ],
         "nl": "Een account dat een plan nodig heeft maar er nog geen heeft, krijgt een herinnering om een plan te kiezen (na 24 uur) en een laatste waarschuwing (na 40 uur). Is er na 48 uur nog steeds geen plan gekozen, dan wordt het account met alles erin verwijderd. Met een abonnement krijg je 3 dagen gratis proberen.",
         "en": "An account that needs a plan but doesn't have one yet gets a reminder to pick a plan (after 24 hours) and a last warning (after 40 hours). If there is still no plan after 48 hours, the account is deleted together with everything in it. With a subscription you get a 3-day free trial."
-      }
-    ]
-  },
-  {
-    "build": 199,
-    "version": "1.1.3",
-    "date": "2026-11-29",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -204,14 +197,7 @@
         ],
         "nl": "Mijn lijst: een film of serie van een andere server dan de open server wordt bij Afspelen in het menu nu eerst van zijn eigen server geladen, in plaats van dat er niets gebeurt.",
         "en": "My List: a movie or series from a server other than the open one now loads from its own server first when you choose Play from the menu, instead of doing nothing."
-      }
-    ]
-  },
-  {
-    "build": 198,
-    "version": "1.1.3",
-    "date": "2026-11-29",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -242,14 +228,7 @@
         ],
         "nl": "Intro overslaan: Bingr vraagt naast TheIntroDB nu ook introdb.app als de intro-tijden van een aflevering daar ontbreken (bijvoorbeeld bij nieuwere series).",
         "en": "Skip intro: besides TheIntroDB, Bingr now also asks introdb.app when the intro times of an episode are missing there (for example for newer series)."
-      }
-    ]
-  },
-  {
-    "build": 197,
-    "version": "1.1.3",
-    "date": "2026-11-29",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -289,14 +268,7 @@
         ],
         "nl": "Instellingen: bovenaan een knop om een recensie te schrijven in de App Store.",
         "en": "Settings: a button at the top to write a review in the App Store."
-      }
-    ]
-  },
-  {
-    "build": 196,
-    "version": "1.1.3",
-    "date": "2026-11-28",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -326,14 +298,7 @@
         ],
         "nl": "Een rode banner \"Nieuwe aflevering(en)\" op de cover in Verder kijken en Mijn lijst.",
         "en": "A red \"New episode(s)\" banner on the cover in Continue Watching and My List."
-      }
-    ]
-  },
-  {
-    "build": 195,
-    "version": "1.1.3",
-    "date": "2026-11-28",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -347,14 +312,7 @@
         ],
         "nl": "Verder kijken: staat een serie in je lijst, heb je hem bij en is er een nieuwe aflevering die je nog niet zag, dan staat die erin als volgende.",
         "en": "Continue Watching: if a series is in your list, you're caught up and there's a new episode you haven't seen, it shows up as the next one."
-      }
-    ]
-  },
-  {
-    "build": 194,
-    "version": "1.1.3",
-    "date": "2026-11-28",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
