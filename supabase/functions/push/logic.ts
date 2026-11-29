@@ -299,7 +299,7 @@ export function checkRegister(b: Record<string, unknown>): RegisterInput | { err
 }
 
 // ---------- doelgroep beheerbericht ----------
-export type Target = { all: true } | { accounts: string[] } | { platforms: string[] };
+export type Target = { all: true } | { accounts: string[] } | { platforms: string[]; below_build?: number };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function checkTarget(t: unknown): Target | null {
   const o = (t && typeof t === "object" && !Array.isArray(t)) ? t as Record<string, unknown> : null;
@@ -311,7 +311,14 @@ export function checkTarget(t: unknown): Target | null {
   }
   if (Array.isArray(o.platforms)) {
     const p = [...new Set(o.platforms.map((x) => String(x).toLowerCase()).filter((x) => CHANNEL_OF[x]))];
-    return p.length ? { platforms: p } : null;
+    if (!p.length) return null;
+    // build 201: optioneel alleen apparaten met een oudere build (app_build < below_build; onbekend telt als 0), voor "Oude builds"
+    if (o.below_build != null) {
+      const b = Number(o.below_build);
+      if (!Number.isInteger(b) || b < 1 || b > 100000) return null;
+      return { platforms: p, below_build: b };
+    }
+    return { platforms: p };
   }
   return null;
 }

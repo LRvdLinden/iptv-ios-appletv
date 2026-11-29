@@ -119,6 +119,10 @@ jobs:
       - name: Unittests (deelpreview)
         # blokkeert de deploy: validatie (type/id/q/y), TMDB-antwoord -> metadata (nl met terugval en, afbeeldingen), limiet
         run: deno test supabase/functions/title-meta/title_meta_test.ts
+      - name: Unittests (verplichte update)
+        # build 201, blokkeert de deploy: platformgroepen (web en Windows niet), invoer, standaard uit, verplicht = aan en build
+        # kleiner dan het minimum, standaardlinks, kapotte instellingen, limiet
+        run: deno test supabase/functions/app-update/app_update_test.ts
       - name: Unittests (beoordelingen en IntroDB)
         # build 179, blokkeert de deploy: validatie, MDBList-antwoord -> bronnen en schalen, TheIntroDB ms -> s, cacheduur
         run: deno test supabase/functions/ratings/ratings_test.ts supabase/functions/introdb/introdb_test.ts
@@ -247,6 +251,12 @@ jobs:
         run: |
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
           sudo -u postgres bash supabase/tests/no_plan_test.sh
+      - name: Unittests (build 201, verplichte update - database)
+        # blokkeert de deploy: standaard uit, per groep zetten zonder de andere aan te raken, validatie (groep, minimum build
+        # 0..100000, alleen https of leeg), mislukte wijziging verandert niets, twee keer draaien en de rechten (alleen service role)
+        run: |
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres bash supabase/tests/app_update_test.sh
       - name: Unittests (build 181, Bingr Premium - database)
         # blokkeert de deploy: standaard uit, bingr_admin_premium_settings op de gedeelde gevallen, de spiegel in account_plans
         # (Lifetime-bescherming: legacy/admin/purchase blijven), sweep, gekochte Lifetime over een abonnement, gast-abonnementen
@@ -1198,6 +1208,25 @@ jobs:
       - name: Edge Function title-meta
         if: steps.check.outputs.skip != '1'
         run: supabase functions deploy title-meta --project-ref "$REF" --no-verify-jwt --use-api
+      - name: Edge Function app-update
+        if: steps.check.outputs.skip != '1'
+        run: |
+          # build 201 (docs/ACCOUNT.md, "Build 201: verplichte update"): openbaar, geen login; standaard UIT in app_settings.app_update
+          supabase functions deploy app-update --project-ref "$REF" --no-verify-jwt --use-api
+          sleep 3
+          F="https://$REF.supabase.co/functions/v1/app-update"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$F" -H "Content-Type: application/json" -d '{"platform":"web","build":1}')
+          [ "$code" = 400 ] || { echo "::error::app-update platform web gaf HTTP $code, verwacht 400"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$F" -H "Content-Type: application/json" -d '{"platform":"ios","build":"x"}')
+          [ "$code" = 400 ] || { echo "::error::app-update rommelinvoer gaf HTTP $code, verwacht 400"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X GET "$F")
+          [ "$code" = 405 ] || { echo "::error::app-update GET gaf HTTP $code, verwacht 405"; exit 1; }
+          curl -s -o /dev/null -D /tmp/auh.txt -X OPTIONS "$F"
+          tr -d '\r' < /tmp/auh.txt | grep -qi '^access-control-allow-origin: \*$' || { echo "::error::app-update: geen CORS"; exit 1; }
+          code=$(curl -s -o /tmp/au.json -w '%{http_code}' -X POST "$F" -H "Content-Type: application/json" -d '{"platform":"android","build":999999}')
+          [ "$code" = 200 ] && python3 -c "import json;j=json.load(open('/tmp/au.json'));assert j['ok'] is True and j['required'] is False" \
+            || { echo "::error::app-update android build 999999 gaf HTTP $code of required=true"; exit 1; }
+          echo "::notice::app-update: 400 bij web en rommel, 405 bij GET, CORS in orde, een hoge build is nooit verplicht"
       - name: Edge Functions ratings en introdb
         if: steps.check.outputs.skip != '1'
         run: |

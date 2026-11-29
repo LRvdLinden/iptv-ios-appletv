@@ -233,12 +233,14 @@ enum PremiumVerify181 {
 struct PremiumPublic181: Codable, Equatable {
     var enabled: Bool
     var trialDays: Int
+    /// build 201: vanaf dit moment moeten ook bestaande gratis accounts een plan kiezen (einde van de gratis toegang)
+    var existingFrom: Date? = nil
 
     static func parse(_ raw: [String: Any]) -> PremiumPublic181? {
         guard let p = raw["premium"] as? [String: Any] else { return nil }
         let on = ((p["enabled"] as? Bool) ?? false) && ((p["apple"] as? Bool) ?? true)
         let trial = (p["trial_days"] as? NSNumber)?.intValue ?? 0
-        return PremiumPublic181(enabled: on, trialDays: on ? max(0, trial) : 0)
+        return PremiumPublic181(enabled: on, trialDays: on ? max(0, trial) : 0, existingFrom: on ? ISODate167.parse(p["existing_from"]) : nil)
     }
 }
 

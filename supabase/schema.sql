@@ -6685,3 +6685,47 @@ do $$ begin
 exception when others then
   raise notice 'pg_cron niet beschikbaar (ratings_cache wordt niet automatisch opgeschoond): %', sqlerrm;
 end $$;
+
+-- Build 201: verplichte update (docs/ACCOUNT.md, sectie "Build 201: verplichte update"). Instelling app_settings.app_update per
+-- platformgroep (apple = ios, ipados, tvos, macos; android = android, androidtv), standaard UIT. De publieke functie app-update
+-- leest ze (service role); het beheer zet ze met bingr_admin_app_update_get / _set. Geen persoonsgegevens.
+-- >>> unittest app-update
+insert into public.app_settings (key, value) values
+  ('app_update', '{"apple": {"enabled": false, "min_build": 0, "url": null}, "android": {"enabled": false, "min_build": 0, "url": null}}'::jsonb)
+on conflict (key) do nothing;
+
+create or replace function public.bingr_admin_app_update_get() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with v as (select coalesce((select value from public.app_settings where key = 'app_update'), '{}'::jsonb) as j)
+  select jsonb_build_object(
+    'apple', jsonb_build_object(
+      'enabled', coalesce((j #>> '{apple,enabled}')::boolean, false),
+      'min_build', coalesce((j #>> '{apple,min_build}')::int, 0),
+      'url', nullif(j #>> '{apple,url}', '')),
+    'android', jsonb_build_object(
+      'enabled', coalesce((j #>> '{android,enabled}')::boolean, false),
+      'min_build', coalesce((j #>> '{android,min_build}')::int, 0),
+      'url', nullif(j #>> '{android,url}', '')))
+  from v
+$$;
+
+create or replace function public.bingr_admin_app_update_set(p_group text, p_enabled boolean, p_min_build int, p_url text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u text := nullif(btrim(coalesce(p_url, '')), '');
+begin
+  if p_group is null or p_group not in ('apple', 'android') then raise exception 'bad_app_update_group' using errcode = '22023'; end if;
+  if p_enabled is null then raise exception 'bad_app_update_enabled' using errcode = '22023'; end if;
+  if p_min_build is null or p_min_build < 0 or p_min_build > 100000 then raise exception 'bad_app_update_min_build' using errcode = '22023'; end if;
+  if u is not null and (length(u) > 500 or u !~ '^https://[^[:space:]]+$') then raise exception 'bad_app_update_url' using errcode = '22023'; end if;
+  insert into public.app_settings (key, value, updated_at)
+    values ('app_update', public.bingr_admin_app_update_get() || jsonb_build_object(p_group,
+      jsonb_build_object('enabled', p_enabled, 'min_build', p_min_build, 'url', u)), now())
+    on conflict (key) do update set value = excluded.value, updated_at = now();
+  return public.bingr_admin_app_update_get();
+end $$;
+
+revoke all on function public.bingr_admin_app_update_get() from public, anon, authenticated;
+revoke all on function public.bingr_admin_app_update_set(text, boolean, int, text) from public, anon, authenticated;
+grant execute on function public.bingr_admin_app_update_get() to service_role;
+grant execute on function public.bingr_admin_app_update_set(text, boolean, int, text) to service_role;
+-- <<< unittest app-update
