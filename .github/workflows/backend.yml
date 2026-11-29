@@ -1416,6 +1416,10 @@ jobs:
           if not uid: print(f"::error::testaccount aanmaken mislukt (HTTP {code}): {str(u)[:200]}"); sys.exit(1)
           fail = []
           try:
+              # build 200: zonder plan weigert de server koppelen en servers opslaan (activation_required): testaccount Lifetime
+              c0, r0 = req("POST", f"{BASE}/rest/v1/account_plans?on_conflict=user_id", {"user_id": uid, "plan": "lifetime", "source": "admin", "granted_by": "ci"},
+                           {**adm, "Prefer": "resolution=merge-duplicates,return=minimal"})
+              if c0 >= 300: fail.append(f"account_plans lifetime: HTTP {c0} {str(r0)[:200]}")
               code, t = req("POST", f"{BASE}/auth/v1/token?grant_type=password", {"email": email, "password": pw}, {"apikey": PUB})
               tok = t.get("access_token")
               if not tok: raise SystemExit(f"inloggen testaccount mislukt (HTTP {code})")
