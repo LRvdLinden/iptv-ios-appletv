@@ -224,3 +224,16 @@ Deno.test("render: escapen, lege editie, korte titels en labels", () => {
   eq(fromLabel("en", it("movie", 1, "2026-11-30")), "from Nov 30 · Movie", "zonder genre: soort");
   eq([monthName("nl", "2027-03"), monthName("en", "2027-03")], ["maart", "March"], "maandnamen");
 });
+
+Deno.test("maandoverzicht: geen CJK in titels, omschrijving of onderwerp (build 200)", async () => {
+  const { hasNonLatin } = await import("./logic.ts");
+  const { shownMonthly, renderMonthly: rm } = await import("./monthly.ts");
+  const mk = (id: number, title: string, extra: Partial<Item> = {}): Item => ({ type: "movie", id, title, year: 2026, date: "2026-12-05", overview: "Nette tekst", poster: `/p${id}.jpg`, backdrop: `/b${id}.jpg`, ...extra });
+  const e = { month: "2026-12", featured: mk(1, "流浪地球"), cinema: [mk(2, "進撃の巨人"), mk(3, "Dune", { overview: "中文简介", genre: "动作" })], streaming: [mk(4, "기생충")], series: [mk(5, "Severance")] };
+  const s = shownMonthly(e);
+  if (s.featured !== null || s.cinema.length !== 1 || s.streaming.length !== 0 || s.series.length !== 1) throw new Error("CJK-titels moeten wegvallen");
+  for (const lang of ["nl", "en"] as const) {
+    const r = rm({ lang, edition: e, unsubscribeUrl: "https://example.test/u" });
+    if (hasNonLatin(r.html) || hasNonLatin(r.text) || hasNonLatin(r.subject)) throw new Error(`${lang}: CJK in de mail`);
+  }
+});

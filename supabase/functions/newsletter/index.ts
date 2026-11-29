@@ -1,5 +1,5 @@
-// Bingr nieuwsbrief (contract docs/NEWSLETTER.md): "wat is nieuw aan films en series", zondag 09:00 en woensdag 18:00
-// Europe/Amsterdam, naar ingeschreven leden. POST /functions/v1/newsletter met JSON {action, …}.
+// Bingr nieuwsbrief (contract docs/NEWSLETTER.md): "wat is nieuw aan films en series", alleen zondag 09:00
+// Europe/Amsterdam (sinds build 200 niet meer op woensdag), naar ingeschreven leden. POST /functions/v1/newsletter met JSON {action, …}.
 //
 // Planning (header x-newsletter-secret = NEWSLETTER_CRON_SECRET, pg_cron elk uur op minuut 0):
 //   cron        {} -> {ok, enabled, due, created?, edition?, sent, failed, retry, left}
@@ -99,7 +99,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- inhoud ----------
 
-// kind: 'weekly' (nieuwsbrief, zo en wo) of 'monthly' (maandoverzicht; content = MonthlyContent, edition_key = "2026-11")
+// kind: 'weekly' (nieuwsbrief, alleen zondag; oude -wed-edities blijven geldig) of 'monthly' (maandoverzicht; content = MonthlyContent, edition_key = "2026-11")
 type EditionRow = { id: number; edition_key: string; kind?: string; created_at: string; content: Content; recipients: number; sent: number; failed: number; finished_at: string | null };
 
 async function recent(excludeKey?: string) {

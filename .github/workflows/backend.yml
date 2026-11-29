@@ -32,7 +32,7 @@ name: Backend
 # Nieuwsbrief (docs/NEWSLETTER.md, functie newsletter): NEWSLETTER_ADMIN_SECRET (voor het beheer) maakt deze workflow één keer
 # zelf aan; NEWSLETTER_CRON_SECRET (optioneel vast) zoals STATUS_CRON_SECRET; BINGR_NEWSLETTER_FROM (optioneel, standaard
 # "Bingr <noreply@bingr.online>"). De pg_cron-taak bingr-newsletter roept elk uur (minuut 0) newsletter/cron aan; de functie
-# verstuurt alleen zo 09:00 en wo 18:00 Amsterdamse tijd en alleen als de nieuwsbrief in het beheer aan staat (standaard uit).
+# verstuurt alleen zo 09:00 Amsterdamse tijd (sinds build 200 niet meer wo 18:00) en alleen als de nieuwsbrief in het beheer aan staat (standaard uit).
 # Welkomstmail (zelfde functie): de pg_cron-taak bingr-welcome roept elke 5 minuten newsletter/welcome_cron aan (los van aan/uit).
 # Eigen mailing uit het beheer (zelfde functie, docs/NEWSLETTER.md): de pg_cron-taak bingr-mailing roept elke 5 minuten (minuut
 # 2, 7, …) newsletter/mailing_cron aan; optioneel GitHub-secret MAILING_PER_HOUR (max. mails per uur, standaard 200).
@@ -106,7 +106,7 @@ jobs:
         # en de meldingen naar de beheer-app (teksten, samenvatten, statusovergangen, watermerken, topic)
         run: deno test supabase/functions/push/push_test.ts supabase/functions/push/beheer_test.ts
       - name: Unittests (nieuwsbrief)
-        # blokkeert de deploy: zo 09:00 / wo 18:00 Europe/Amsterdam (zomer- en wintertijd), editiesleutels, ontdubbelen,
+        # blokkeert de deploy: zo 09:00 Europe/Amsterdam (zomer- en wintertijd), editiesleutels, ontdubbelen,
         # HTML (escapen van TMDB-tekst), universele links, afmeldtoken, TMDB v3/v4
         # en de welkomstmail (opbouw, escapen, aanhef, links, selectie, eerste uitrol)
         # en de eigen mailing uit het beheer (invoer, opmaak/escapen, NL/EN, doelgroep, verzendronde, limiet per uur)
@@ -1031,7 +1031,7 @@ jobs:
       - name: Nieuwsbrief - planning (pg_cron + pg_net)
         if: steps.check.outputs.skip != '1'
         run: |
-          # elk uur op minuut 0 newsletter/cron; de functie rekent zelf naar Europe/Amsterdam (zo 09:00, wo 18:00, en het
+          # elk uur op minuut 0 newsletter/cron; de functie rekent zelf naar Europe/Amsterdam (zo 09:00, en het
           # maandoverzicht op de laatste dag van de maand 18:00: 16:00 UTC in de zomer, 17:00 UTC in de winter)
           python3 - <<'PY' > /tmp/cron.json
           import json, os
@@ -1059,7 +1059,7 @@ jobs:
           except Exception: rows = []
           jobs = {r.get("jobname") for r in rows if isinstance(r, dict) and r.get("active")} if isinstance(rows, list) else set()
           ok = int(sys.argv[1] or 0) < 300 and {"bingr-newsletter", "bingr-welcome", "bingr-mailing"} <= jobs
-          print("::notice::Nieuwsbrief-planning: elk uur op minuut 0 (verstuurt zo 09:00 en wo 18:00 Amsterdam, maandoverzicht laatste dag van de maand 18:00); welkomstmail en eigen mailing elke 5 minuten" if ok
+          print("::notice::Nieuwsbrief-planning: elk uur op minuut 0 (verstuurt zo 09:00 Amsterdam, maandoverzicht laatste dag van de maand 18:00); welkomstmail en eigen mailing elke 5 minuten" if ok
                 else f"::warning::Nieuwsbrief-/welkomstplanning niet gelukt (HTTP {sys.argv[1]})")
           PY
           rm -f /tmp/r.txt
