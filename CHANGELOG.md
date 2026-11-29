@@ -19,6 +19,12 @@ _29 november 2026_
 
 - Live TV-gids, weergave Nu: heeft de gids zelf geen afbeelding bij een programma, dan toont Bingr een passende afbeelding van de serie of film (nooit bij nieuws, weer en sport). Het Nu-programma wordt elke minuut bijgewerkt.
 
+### Server
+
+**Verbeterd**
+
+- Intro overslaan: Bingr vraagt naast TheIntroDB nu ook introdb.app als de intro-tijden van een aflevering daar ontbreken (bijvoorbeeld bij nieuwere series).
+
 ## Versie 1.1.3 · Build 197
 _29 november 2026_
 

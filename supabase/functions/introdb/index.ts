@@ -4,13 +4,15 @@
 //   200 { ok: true, intro: {start,end}|null, recap: {start,end}|null, credits: {start}|null, cached }
 //   200 { ok: false, error: "not_found" | "unavailable" } · 400 bad_request · 401 not_signed_in · 405 · 429 rate_limited
 // Cache: tabel ratings_cache (sleutel introdb:<tmdb>:<seizoen>:<aflevering>), gevonden 30 dagen, niet gevonden 1 dag.
+// Build 198: tweede bron introdb.app (function-secret INTRODB_APP_API, optioneel, alleen als X-API-Key) voor wat TheIntroDB mist.
 // Build 186: zonder tmdb ook POST { title, year?, imdb?, season, episode }: de server zoekt het TMDB-id van de serie
 // (function-secret BINGR_TMDB_API_KEY, nooit in een antwoord of log) en bewaart het in ratings_cache onder
 // introdb-show:<genormaliseerde titel>:<jaar> (gevonden 30 dagen, niet gevonden 1 dag).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
 import {
-  cacheKey, fresh, type Lookup, parseBody, PER_MINUTE, type Result, showId, showKey, showQueries, tmdbAuth, toResult, url, type Want,
+  appUrl, cacheKey, externalImdb, fresh, type Lookup, mergeResults, needsSecond, parseBody, PER_MINUTE, type Result, showId, showKey,
+  showQueries, tmdbAuth, toResult, toResultApp, url, type Want,
 } from "./logic.ts";
 
 const env = (k: string) => Deno.env.get(k);
@@ -74,6 +76,35 @@ async function resolveShow(l: Lookup): Promise<number | null | undefined> {
   return id;
 }
 
+const APP_KEY = env("INTRODB_APP_API") ?? "";   // alleen als X-API-Key; nooit in een antwoord of log
+
+/** Tweede bron: introdb.app per imdb-id van de serie (uit het verzoek, anders via TMDB external_ids). undefined = onbereikbaar. */
+async function secondSource(w: Want): Promise<Result | null | undefined> {
+  let imdb = w.imdb;
+  if (!imdb) {
+    const a = tmdbAuth(TMDB_KEY);
+    if (a.header || a.param) {
+      try {
+        const u = new URL(`${TMDB}/tv/${w.tmdb}/external_ids`);
+        if (a.param) u.searchParams.set("api_key", a.param);
+        const r = await fetch(u, { headers: { Accept: "application/json", ...(a.header ? { Authorization: a.header } : {}) }, signal: AbortSignal.timeout(6000) });
+        if (r.ok) imdb = externalImdb(await r.json()); else await r.body?.cancel();
+      } catch (e) { console.error("introdb external_ids", e instanceof Error ? e.message.slice(0, 40) : "fout"); }
+    }
+  }
+  const target = appUrl(imdb, w.season, w.episode);
+  if (!target) return null;
+  try {
+    const r = await fetch(target, { headers: { Accept: "application/json", ...(APP_KEY ? { "X-API-Key": APP_KEY } : {}) }, signal: AbortSignal.timeout(6000) });
+    if (r.status === 404) { await r.body?.cancel(); return null; }
+    if (!r.ok) { await r.body?.cancel(); throw new Error(`introdbapp_${r.status}`); }
+    return toResultApp(await r.json());
+  } catch (e) {
+    console.error("introdb app", e instanceof Error ? e.message.slice(0, 40) : "fout");
+    return undefined;
+  }
+}
+
 function answer(r: Result | null, cached: boolean): Response {
   return r ? json({ ok: true, ...r, cached }) : json({ ok: false, error: "not_found", cached });
 }
@@ -95,20 +126,31 @@ Deno.serve(async (req) => {
   } else want = asked;
   const key = cacheKey(want);
   const { data: row } = await admin.from("ratings_cache").select("body,fetched_at").eq("key", key).maybeSingle();
-  const cachedResult = (row?.body as { result?: Result | null } | undefined)?.result ?? null;
-  if (row && fresh(row.fetched_at, cachedResult !== null, Date.now())) return answer(cachedResult, true);
-  let result: Result | null;
-  try {
-    const r = await fetch(url(want), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-    if (r.status === 404) { await r.body?.cancel(); result = null; }
-    else if (!r.ok) { await r.body?.cancel(); throw new Error(`introdb_${r.status}`); }
-    else result = toResult(await r.json());
-  } catch (e) {
-    console.error("introdb upstream", e instanceof Error ? e.message.slice(0, 40) : "fout");
-    if (row) return answer(cachedResult, true);
-    return json({ ok: false, error: "unavailable" });
+  const cb = row?.body as { result?: Result | null; app?: boolean } | undefined;
+  const cachedResult = cb?.result ?? null;
+  const isFresh = !!row && fresh(row.fetched_at, cachedResult !== null, Date.now());
+  const tried = cb?.app === true;
+  if (isFresh && !needsSecond(cachedResult, tried)) return answer(cachedResult, true);
+  let result: Result | null = isFresh ? cachedResult : null;
+  if (!isFresh) {
+    try {
+      const r = await fetch(url(want), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+      if (r.status === 404) { await r.body?.cancel(); result = null; }
+      else if (!r.ok) { await r.body?.cancel(); throw new Error(`introdb_${r.status}`); }
+      else result = toResult(await r.json());
+    } catch (e) {
+      console.error("introdb upstream", e instanceof Error ? e.message.slice(0, 40) : "fout");
+      if (row) return answer(cachedResult, true);
+      return json({ ok: false, error: "unavailable" });
+    }
   }
-  const { error } = await admin.from("ratings_cache").upsert({ key, body: { result }, fetched_at: new Date().toISOString() });
+  // build 198: ontbreekt de intro, dan aanvullen uit introdb.app (alleen als die bron bereikbaar was, tellen we hem als geprobeerd)
+  let appTried = isFresh ? tried : false;
+  if (needsSecond(result, appTried)) {
+    const second = await secondSource(want);
+    if (second !== undefined) { result = mergeResults(result, second); appTried = true; }
+  }
+  const { error } = await admin.from("ratings_cache").upsert({ key, body: { result, app: appTried }, fetched_at: new Date().toISOString() });
   if (error) console.error("introdb cache", error.message);
   return answer(result, false);
 });

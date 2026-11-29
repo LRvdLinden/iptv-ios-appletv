@@ -26,6 +26,14 @@
         ],
         "nl": "Live TV-gids, weergave Nu: heeft de gids zelf geen afbeelding bij een programma, dan toont Bingr een passende afbeelding van de serie of film (nooit bij nieuws, weer en sport). Het Nu-programma wordt elke minuut bijgewerkt.",
         "en": "Live TV guide, Now view: when the guide has no image for a program, Bingr shows a matching image of the series or film (never for news, weather and sport). The Now program updates every minute."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Intro overslaan: Bingr vraagt naast TheIntroDB nu ook introdb.app als de intro-tijden van een aflevering daar ontbreken (bijvoorbeeld bij nieuwere series).",
+        "en": "Skip intro: besides TheIntroDB, Bingr now also asks introdb.app when the intro times of an episode are missing there (for example for newer series)."
       }
     ]
   },

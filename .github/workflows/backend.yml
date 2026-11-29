@@ -461,6 +461,7 @@ jobs:
           K_OMDB: ${{ secrets.OMDB_API_KEY }}
           K_TMDB: ${{ secrets.TMDB_API_KEY || secrets.TMDB_ACCESS_TOKEN }}
           K_MDBLIST: ${{ secrets.MDBLIST_API_KEY }}
+          K_INTRODB_APP: ${{ secrets.INTRODB_APP_API }}
         run: |
           : > /tmp/keys.env
           [ -n "$K_TRAKT_ID" ] && echo "BINGR_TRAKT_CLIENT_ID=$K_TRAKT_ID" >> /tmp/keys.env
@@ -470,6 +471,8 @@ jobs:
           [ -n "$K_TMDB" ] && echo "BINGR_TMDB_API_KEY=$K_TMDB" >> /tmp/keys.env
           # build 179: MDBList (functie ratings); ook direct als function-secret MDBLIST_API_KEY te zetten
           [ -n "$K_MDBLIST" ] && echo "MDBLIST_API_KEY=$K_MDBLIST" >> /tmp/keys.env
+          # build 198: introdb.app als tweede bron van de functie introdb (optioneel; alleen als X-API-Key, nooit loggen)
+          [ -n "$K_INTRODB_APP" ] && echo "INTRODB_APP_API=$K_INTRODB_APP" >> /tmp/keys.env
           if [ -s /tmp/keys.env ]; then supabase secrets set --project-ref "$REF" --env-file /tmp/keys.env; echo "::notice::$(wc -l < /tmp/keys.env) app-sleutel(s) op de server gezet"; fi
           rm -f /tmp/keys.env
           # versleutelsleutel voor servers/afspeellijsten: alleen aanmaken als hij nog niet bestaat (nooit vervangen)

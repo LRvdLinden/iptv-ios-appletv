@@ -149,3 +149,57 @@ export function fresh(fetchedAt: string | null | undefined, found: boolean, now:
   const days = found ? CACHE_DAYS : MISS_DAYS;
   return Number.isFinite(t) && now - t >= -3600_000 && now - t < days * 86400_000;
 }
+
+// Build 198: tweede bron, introdb.app (api.introdb.app, GET /segments, lezen zonder sleutel; een sleutel (INTRODB_APP_API) gaat
+// alleen als X-API-Key mee). Zoekt op imdb-id van de serie + seizoen + aflevering (seizoen en aflevering vanaf 1); tijden in
+// seconden (start_sec/end_sec) of milliseconden. Alleen gebruikt voor wat TheIntroDB niet heeft (meestal de intro).
+export const APP_API = "https://api.introdb.app/segments";
+
+/** Adres bij introdb.app, of null (geen imdb-id, seizoen 0 of aflevering 0: daar kent die bron niets van). */
+export function appUrl(imdb: string | null, season: number, episode: number): string | null {
+  if (!imdb || !/^tt\d{7,10}$/.test(imdb) || season < 1 || episode < 1) return null;
+  const u = new URL(APP_API);
+  u.searchParams.set("imdb_id", imdb);
+  u.searchParams.set("season", String(season));
+  u.searchParams.set("episode", String(episode));
+  return u.toString();
+}
+
+function appSeg(v: unknown, needEnd: boolean): Segment | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  const sec = (a: unknown, b: unknown): number | null => {
+    if (typeof a === "number" && Number.isFinite(a) && a >= 0) return Math.round(a * 10) / 10;
+    return typeof b === "number" && Number.isFinite(b) && b >= 0 ? Math.round(b / 100) / 10 : null;
+  };
+  const start = sec(r.start_sec, r.start_ms), end = sec(r.end_sec, r.end_ms);
+  if (start === null) return null;
+  if (!needEnd) return { start };
+  return end !== null && end > start ? { start, end } : null;
+}
+
+/** introdb.app-antwoord → { intro, recap, credits (= outro) }; null als er niets bruikbaars in staat. */
+export function toResultApp(j: unknown): Result | null {
+  if (!j || typeof j !== "object") return null;
+  const o = j as Record<string, unknown>;
+  const r: Result = { intro: appSeg(o.intro, true), recap: appSeg(o.recap, true), credits: appSeg(o.outro, false) };
+  return r.intro || r.recap || r.credits ? r : null;
+}
+
+/** Eerste bron wint; wat daar ontbreekt komt uit de tweede. */
+export function mergeResults(a: Result | null, b: Result | null): Result | null {
+  if (!a) return b;
+  if (!b) return a;
+  return { intro: a.intro ?? b.intro, recap: a.recap ?? b.recap, credits: a.credits ?? b.credits };
+}
+
+/** Moet de tweede bron gevraagd worden? Alleen als de intro ontbreekt en dat nog niet gedaan is. */
+export function needsSecond(r: Result | null, alreadyTried: boolean): boolean {
+  return !alreadyTried && !r?.intro;
+}
+
+/** TMDB /tv/{id}/external_ids → imdb-id van de serie, of null. */
+export function externalImdb(j: unknown): string | null {
+  const v = j && typeof j === "object" ? (j as Record<string, unknown>).imdb_id : null;
+  return typeof v === "string" && /^tt\d{5,10}$/.test(v) ? v : null;
+}

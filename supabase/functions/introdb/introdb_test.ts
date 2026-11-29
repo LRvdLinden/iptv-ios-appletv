@@ -1,5 +1,5 @@
 // Unittests voor de functie introdb: deno test supabase/functions/introdb/introdb_test.ts (zonder netwerk)
-import { cacheKey, cleanTitle, fresh, parseBody, showId, showKey, showQueries, titleYear, toResult, url } from "./logic.ts";
+import { appUrl, cacheKey, cleanTitle, externalImdb, fresh, mergeResults, needsSecond, parseBody, showId, showKey, showQueries, titleYear, toResult, toResultApp, url } from "./logic.ts";
 function assertEquals(a: unknown, b: unknown, msg = "") {
   const x = JSON.stringify(a), y = JSON.stringify(b);
   if (x !== y) throw new Error(`${msg} verwacht ${y}, kreeg ${x}`);
@@ -81,4 +81,39 @@ Deno.test("showKey, showQueries en showId", () => {
   assertEquals(showId({ results: [] }), null);
   assertEquals(showId({ tv_results: [], results: [{ id: 5 }] }), null);
   assertEquals(showId(null), null);
+});
+
+Deno.test("build 198: introdb.app adres en antwoord", () => {
+  assertEquals(appUrl("tt27995113", 2, 3), "https://api.introdb.app/segments?imdb_id=tt27995113&season=2&episode=3");
+  assertEquals(appUrl(null, 1, 1), null);
+  assertEquals(appUrl("x", 1, 1), null);
+  assertEquals(appUrl("tt27995113", 0, 1), null, "seizoen 0 bestaat daar niet");
+  assertEquals(appUrl("tt27995113", 1, 0), null);
+  const j = { imdb_id: "tt27995113", intro: { start_sec: 12.34, end_sec: 70, start_ms: 12340, end_ms: 70000, confidence: 0.9, submission_count: 3 },
+    recap: null, outro: { start_ms: 2400500, end_ms: 2700000 }, post_credits: null };
+  assertEquals(toResultApp(j), { intro: { start: 12.3, end: 70 }, recap: null, credits: { start: 2400.5 } });
+  assertEquals(toResultApp({ intro: null, recap: null, outro: null, no_intro: true }), null);
+  assertEquals(toResultApp({ intro: { start_sec: 50, end_sec: 40 } }), null, "einde voor begin");
+  assertEquals(toResultApp(null), null);
+  assertEquals(toResultApp("x"), null);
+});
+
+Deno.test("build 198: bronnen samenvoegen", () => {
+  const a = { intro: null, recap: null, credits: { start: 2400 } };
+  const b = { intro: { start: 10, end: 60 }, recap: null, credits: { start: 2500 } };
+  assertEquals(mergeResults(a, b), { intro: { start: 10, end: 60 }, recap: null, credits: { start: 2400 } }, "eerste bron wint");
+  assertEquals(mergeResults(null, b), b);
+  assertEquals(mergeResults(a, null), a);
+  assertEquals(mergeResults(null, null), null);
+  assertEquals(needsSecond(null, false), true);
+  assertEquals(needsSecond(a, false), true, "intro ontbreekt");
+  assertEquals(needsSecond(b, false), false, "intro aanwezig");
+  assertEquals(needsSecond(null, true), false, "al geprobeerd");
+});
+
+Deno.test("build 198: externalImdb", () => {
+  assertEquals(externalImdb({ imdb_id: "tt27995113", tvdb_id: 1 }), "tt27995113");
+  assertEquals(externalImdb({ imdb_id: "" }), null);
+  assertEquals(externalImdb({ imdb_id: null }), null);
+  assertEquals(externalImdb(null), null);
 });
