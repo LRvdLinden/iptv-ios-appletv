@@ -427,8 +427,8 @@ final class ImagePipeline: @unchecked Sendable {
 /// Build 200: pilknop (seizoenkeuze, Trailer): grijze pil; op Apple TV bij focus een witte gevulde pil met zwarte tekst die
 /// iets groter wordt (geen rode rand of systeemvak), zoals de andere knoppen.
 struct PillStyle200: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
-    private struct Body: View {
+    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration) }
+    private struct Inner: View {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isFocused) private var focused
         var body: some View {
@@ -446,8 +446,8 @@ struct PillStyle200: ButtonStyle {
 
 /// Build 200: rij in het seizoenmenu op Apple TV: bij focus een witte gevulde pil.
 struct RowPillStyle200: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
-    private struct Body: View {
+    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration) }
+    private struct Inner: View {
         let configuration: ButtonStyleConfiguration
         @Environment(\.isFocused) private var focused
         var body: some View {
