@@ -1491,6 +1491,8 @@ struct HomeView: View {
                     continue
                 }
                 let imdb = trakt.imdb(for: s)
+                // build 200: een nieuwe aflevering bijgekomen → een verouderd vinkje "bekeken" van deze serie weghalen
+                Watched154.updateSeriesFlag(s, imdb: imdb, episodes: eps, allowSet: false)
                 let list = eps.map { Build195.Ep(id: $0.id, season: $0.season, number: $0.number,
                                                 watched: Playables.isWatched($0, imdb: imdb, series: s)) }
                 let count = Build195.newCount(episodes: list)

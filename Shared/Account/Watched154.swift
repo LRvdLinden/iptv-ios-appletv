@@ -71,6 +71,8 @@ enum Watched154 {
     /// Build 154): een verwijdering van bijv. alleen de titelsleutel (andere server, zonder tmdb) wint van een oudere
     /// tmdb-sleutel.
     static func locallyWatched(_ set: Set<String>, own: [String], keys: [String], profile: UUID? = nil) -> Bool {
+        // build 200: dezelfde titel op een andere server zonder (of met een ander) jaar telt ook
+        let keys = keys + Build200.extraKeys(keys, in: set)
         let cands = WatchKeys.candidates(own + keys)
         guard cands.contains(where: { set.contains($0) }) else { return false }
         let store = CloudStore.shared
@@ -95,7 +97,14 @@ enum Watched154 {
     static func isSeriesWatched(_ s: Series, imdb: String?) -> Bool {
         let keys = showKeys(s, imdb: imdb)
         guard !keys.isEmpty else { return false }
-        return locallyWatched(CloudStore.shared.localWatched, own: [], keys: keys) || TraktSync.shared.isWatched(keys: keys)
+        let flag = locallyWatched(CloudStore.shared.localWatched, own: [], keys: keys) || TraktSync.shared.isWatched(keys: keys)
+        // build 200: een nieuwe, onbekeken aflevering (ook op een andere server in Mijn lijst) haalt het vinkje weg
+        return Build200.seriesShownWatched(flag: flag, newCount: flag ? NewEpisodeCounts.shared.count(for: s, active: service?.source?.id) : 0)
+    }
+
+    /// Build 200: sleutels om uit te vinken, ook die van dezelfde titel op een andere server zonder (of met ander) jaar
+    private static func removalKeys(_ set: Set<String>, own: [String], keys: [String]) -> Set<String> {
+        WatchKeys.removal(set, ownIDs: own, keys: keys + Build200.extraKeys(keys, in: set))
     }
 
     /// "seizoen-aflevering" die als inhoudssleutel gezien zijn (lokaal en op Trakt), voor het label "N bekeken"
@@ -133,7 +142,7 @@ enum Watched154 {
             StateSync.shared.watchedTouched(profile: profile)
         } else {
             // de oude id-sleutel en alle inhoudssleutels (ook een titelsleutel met jaar ±1) naar `removed`
-            store.setLocalWatched(keys: Array(WatchKeys.removal(store.watchedSet(profile: profile), ownIDs: [m.id], keys: keys)),
+            store.setLocalWatched(keys: Array(removalKeys(store.watchedSet(profile: profile), own: [m.id], keys: keys)),
                                   false, profile: profile)
         }
     }
@@ -147,7 +156,7 @@ enum Watched154 {
             touch(own + keys, profile: profile)
             StateSync.shared.watchedTouched(profile: profile)
         } else {
-            store.setLocalWatched(keys: Array(WatchKeys.removal(store.watchedSet(profile: profile), ownIDs: own, keys: keys)),
+            store.setLocalWatched(keys: Array(removalKeys(store.watchedSet(profile: profile), own: own, keys: keys)),
                                   false, profile: profile)
         }
         if updateSeries, let s = series ?? self.series(id: e.seriesID) { updateSeriesFlag(s, imdb: imdb, profile: profile) }
@@ -172,7 +181,7 @@ enum Watched154 {
         if watched {
             changed = store.setLocalWatched(keys: own + keys, true, profile: profile)
         } else {
-            changed = store.setLocalWatched(keys: Array(WatchKeys.removal(store.watchedSet(profile: profile), ownIDs: own, keys: keys)),
+            changed = store.setLocalWatched(keys: Array(removalKeys(store.watchedSet(profile: profile), own: own, keys: keys)),
                                             false, profile: profile)
         }
         // de speler bewaart elke paar seconden: alleen bij een echte wijziging alle sleutels een nieuwe tijd
@@ -184,7 +193,7 @@ enum Watched154 {
 
     /// Serie helemaal gezien (alle uitgezonden afleveringen: Trakt `aired_episodes`, anders het aantal op de server)
     /// → `w:s:` erin; daarna een aflevering niet meer gezien → `w:s:` naar `removed`. Zonder geladen afleveringen niets.
-    static func updateSeriesFlag(_ s: Series, imdb: String?, profile: UUID? = nil, episodes: [Episode]? = nil) {
+    static func updateSeriesFlag(_ s: Series, imdb: String?, profile: UUID? = nil, episodes: [Episode]? = nil, allowSet: Bool = true) {
         let forms = showForms(s, imdb: imdb)
         guard !forms.isEmpty else { return }
         guard let ps = service else { return }
@@ -203,13 +212,13 @@ enum Watched154 {
         let complete = WatchKeys.seriesComplete(watched: watchedCount, aired: TraktSync.shared.aired(forms: forms), onServer: eps.count)
         let keys = forms.map { "w:s:" + $0 }
         if complete {
-            if !keys.allSatisfy(set.contains) {
+            if allowSet && !keys.allSatisfy(set.contains) {
                 store.setLocalWatched(keys: keys, true, profile: profile)
                 touch(keys, profile: profile)   // ook w:s: met een nieuwe tijd
                 StateSync.shared.watchedTouched(profile: profile)
             }
         } else if WatchKeys.matches(set, keys: keys) {
-            store.setLocalWatched(keys: Array(WatchKeys.removal(set, ownIDs: [], keys: keys)), false, profile: profile)
+            store.setLocalWatched(keys: Array(removalKeys(set, own: [], keys: keys)), false, profile: profile)
         }
     }
 

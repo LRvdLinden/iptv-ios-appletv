@@ -1,5 +1,34 @@
 [
   {
+    "build": 200,
+    "version": "1.1.3",
+    "date": "2026-11-29",
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Een serie krijgt het vinkje \"bekeken\" niet meer (of niet meer terug) als er een nieuwe, onbekeken aflevering is, ook niet in Mijn lijst. Zodra er een aflevering bijkomt, staat de serie weer als niet bekeken.",
+        "en": "A series no longer shows the \"watched\" tick (or loses it) when there is a new, unwatched episode, also in My List. As soon as an episode is added, the series shows as not watched again."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.",
+        "en": "Watched now applies across all your servers: the same movie or series on another server also counts as watched (and the watched episode count is right), even when the title has no year or a different year there."
+      }
+    ]
+  },
+  {
     "build": 199,
     "version": "1.1.3",
     "date": "2026-11-29",

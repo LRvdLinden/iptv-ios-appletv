@@ -4085,5 +4085,46 @@ do {
 }
 
 
+// MARK: build 200: vinkje "bekeken" en bekeken over servers heen
+
+do {
+    check(Build200.seriesShownWatched(flag: true, newCount: 0), "build 200: vlag aan, niets nieuws = bekeken")
+    check(!Build200.seriesShownWatched(flag: true, newCount: 1), "build 200: vlag aan, 1 nieuwe aflevering = niet bekeken")
+    check(!Build200.seriesShownWatched(flag: true, newCount: 3), "build 200: vlag aan, 3 nieuwe afleveringen = niet bekeken")
+    check(!Build200.seriesShownWatched(flag: false, newCount: 0), "build 200: vlag uit = niet bekeken")
+    check(Build200.flagIsStale(regularWatched: [true, true, false]), "build 200: onbekeken aflevering = vlag verouderd")
+    check(!Build200.flagIsStale(regularWatched: [true, true]), "build 200: alles bekeken = vlag klopt")
+    check(!Build200.flagIsStale(regularWatched: []), "build 200: geen afleveringen bekend = vlag blijft")
+
+    let p = Build200.splitTitleKey("w:e:t:dexter|2025|1-2")
+    eq(p?.head, "w:e:t:dexter", "build 200: kop van afleveringssleutel")
+    eq(p?.year, 2025, "build 200: jaar van afleveringssleutel")
+    eq(p?.tail, "|1-2", "build 200: staart van afleveringssleutel")
+    check(Build200.splitTitleKey("w:m:tmdb:12") == nil, "build 200: tmdb-sleutel is geen titelsleutel")
+    // film: server A heeft jaar, server B niet
+    let setA: Set<String> = ["w:m:t:dune|2021"]
+    eq(Build200.extraKeys(["w:m:t:dune|0"], in: setA), ["w:m:t:dune|2021"], "build 200: zonder jaar vindt de film mét jaar")
+    let setB: Set<String> = ["w:m:t:dune|0"]
+    eq(Build200.extraKeys(["w:m:t:dune|2021"], in: setB), ["w:m:t:dune|0"], "build 200: met jaar vindt de film zonder jaar")
+    eq(Build200.extraKeys(["w:m:t:dunes|0"], in: setA), [], "build 200: andere titel (dunes) matcht niet")
+    eq(Build200.extraKeys(["w:m:t:dune|2021"], in: ["w:m:t:dune|2021"]), [], "build 200: zelfde sleutel geeft niets extra")
+    eq(Build200.extraKeys(["w:m:t:dune|0"], in: []), [], "build 200: lege set")
+    // aflevering: alleen dezelfde aflevering
+    let eset: Set<String> = ["w:e:t:dexter|2025|1-2", "w:e:t:dexter|2025|1-3"]
+    eq(Build200.extraKeys(["w:e:t:dexter|0|1-2"], in: eset), ["w:e:t:dexter|2025|1-2"], "build 200: aflevering zonder jaar vindt dezelfde aflevering")
+    eq(Build200.extraKeys(["w:e:t:dexter|0|2-1"], in: eset), [], "build 200: andere aflevering matcht niet")
+    // serievorm
+    eq(Build200.extraKeys(["w:s:t:dexter|0"], in: ["w:s:t:dexter|2025"]), ["w:s:t:dexter|2025"], "build 200: serievlag zonder jaar")
+
+    // tellen van bekeken afleveringen over servers
+    let known = ["t:dexter|2025", "t:other|0"]
+    eq(Build200.expandForms(["t:dexter|0"], known: known), ["t:dexter|0", "t:dexter|2025"], "build 200: vorm zonder jaar vindt vorm met jaar")
+    eq(Set(Build200.expandForms(["t:dexter|2025"], known: known)), ["t:dexter|2025", "t:dexter|0", "t:dexter|2024", "t:dexter|2026"], "build 200: vorm met jaar: 0 en ±1")
+    eq(Build200.expandForms(["tmdb:5"], known: known), ["tmdb:5"], "build 200: tmdb-vorm blijft zoals hij is")
+    // bestaand gedrag blijft: candidates ongewijzigd
+    eq(WatchKeys.candidates(["w:m:t:dune|2021"]), ["w:m:t:dune|2021", "w:m:t:dune|2020", "w:m:t:dune|2022"], "build 200: candidates ongewijzigd")
+}
+
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
