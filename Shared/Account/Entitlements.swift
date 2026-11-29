@@ -5,8 +5,11 @@ import Combine
 ///
 /// De server is leidend. Ophalen na het inloggen, bij terugkeer naar de voorgrond en met de heartbeat
 /// (en overnemen als `entitlements` in het antwoord van `config` of `heartbeat` staat). Per account bewaard
-/// in UserDefaults, zodat de app offline dezelfde stand toont. Nog nooit opgehaald en geen netwerk:
-/// geen slotjes (Lifetime-gedrag), zodat een fout nooit iets op slot zet.
+/// in UserDefaults, zodat de app offline dezelfde stand toont.
+/// Build 201: een bewaarde of eerder ontvangen stand geldt alleen zolang hij jonger is dan de TTL (gratis of proef
+/// 7 dagen, betaald 30 dagen, nooit voorbij een bekende einddatum; zie `Build201`). Voor een ingelogd account zonder
+/// geldige stand (nooit antwoord, geen cache of verlopen) komt het scherm "Verbinding vereist" in plaats van alles
+/// toestaan. Zonder Supabase-sleutels of zonder account blijft alles zoals het was.
 @MainActor
 final class EntitlementsService: ObservableObject {
     static let shared = EntitlementsService()
@@ -144,7 +147,7 @@ final class EntitlementsService: ObservableObject {
     static let freeLimits = Limits(PlanDefaults157.free)
     static let lifetimeLimits = Limits(PlanDefaults157.lifetime)
 
-    /// nil = (nog) onbekend: alles toegestaan.
+    /// nil = (nog) onbekend. Build 201: voor een ingelogd account is dat niet toegestaan (`needsConnection`).
     @Published private(set) var current: Entitlements?
     /// build 181: de stand komt uit de cache en de server heeft deze sessie nog niet geantwoord (offline)
     @Published private(set) var fromCache = false
@@ -155,6 +158,13 @@ final class EntitlementsService: ObservableObject {
         UserDefaults.standard.object(forKey: themesKey) as? Bool ?? true
     }
 
+    /// build 201: wanneer de server `current` voor het laatst bevestigde (bewaard naast de cache)
+    private var answeredAt: Date?
+    /// build 201: laatste contact met de server (een `entitlements`- of `stream_start`-antwoord), alleen in het geheugen
+    private var lastContact: Date?
+    /// build 201: `stream_start` weigerde door een ontbrekend recht; geldt tot het volgende `entitlements`-antwoord
+    private var forcedConnect = false
+    private var expiryTask: Task<Void, Never>?
     private var task: Task<Void, Never>?
     private var lastFetch: Date = .distantPast
     private var bag = Set<AnyCancellable>()
@@ -167,11 +177,64 @@ final class EntitlementsService: ObservableObject {
     var plan: Plan? { current?.plan }
     var isFree: Bool { current?.plan == .free }
     var limits: Limits { current?.limits ?? Self.lifetimeLimits }
+
+    // MARK: Geldigheid (build 201)
+
+    /// einde van de gratis toegang (`existing_from` uit de publieke config), alleen als de groep Apple meedoet
+    private var freeEnd: Date? {
+        guard let p = LifetimeStore.shared.premiumPublic, p.enabled else { return nil }
+        return p.existingFrom
+    }
+
+    /// Is de stand van de server nog geldig (jonger dan de TTL en niet voorbij een einddatum)?
+    private func accessValid(now: Date = Date()) -> Bool {
+        guard let c = current else { return false }
+        return Build201.isValid(answeredAt: answeredAt, now: now, lifetimePlan: c.plan == .lifetime,
+                                premium: c.premium, freeEnd: freeEnd)
+    }
+
+    /// build 201: ingelogd account zonder geldig toegangsrecht en zonder verse server (scherm "Verbinding vereist").
+    /// Zonder Supabase-sleutels of zonder account: nooit.
+    var needsConnection: Bool {
+        Build201.needsConnection(accountsConfigured: Secrets.accountsConfigured, signedIn: AccountService.shared.isSignedIn,
+                                 hasEntitlements: current != nil, valid: accessValid(), forced: forcedConnect)
+    }
+
+    /// Ingelogd maar zonder (geldig) antwoord: functies zijn niet toegestaan.
+    private var failClosed: Bool { needsConnection }
+
+    /// build 201: mag het afspelen doorgaan nu `stream_start` geen bruikbaar antwoord gaf (`status` nil = netwerkfout
+    /// of time-out; anders een serverfout als 5xx of 401)? Anders: scherm "Verbinding vereist".
+    func streamFallbackAllowed(status: Int?) -> Bool {
+        let ok = Build201.streamStartMayPlay(status: status, accessValid: accessValid(), lastContact: lastContact ?? answeredAt,
+                                             now: Date())
+        if !ok { forcedConnect = true; objectWillChange.send() }
+        return ok
+    }
+
+    /// build 201: de server antwoordde op `stream_start` (ok, limiet of activatie): dat telt als contact.
+    func noteServerContact() { lastContact = Date() }
+
+    /// Timer: op het moment dat de stand verloopt het scherm bijwerken (ook als de app dan open staat).
+    private func scheduleExpiry() {
+        expiryTask?.cancel(); expiryTask = nil
+        guard let c = current,
+              let until = Build201.validUntil(answeredAt: answeredAt, now: Date(), lifetimePlan: c.plan == .lifetime,
+                                              premium: c.premium, freeEnd: freeEnd) else { return }
+        let delay = until.timeIntervalSinceNow
+        guard delay > 0 else { return }
+        let nanos = UInt64(min(delay, 365 * 24 * 3600) * 1_000_000_000)
+        expiryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: nanos)
+            guard !Task.isCancelled else { return }
+            self?.objectWillChange.send()
+        }
+    }
     var upgrade: Upgrade { current?.upgrade ?? Upgrade() }
 
     /// build 167: de overgang naar alleen Lifetime. Nog onbekend = gewoon gebruik (`full`, geen kaart, geen koopknop).
     var lifetimeState: LifetimeState167 {
-        guard let c = current else { return LifetimeState167(isLifetime: true) }
+        guard let c = current else { return LifetimeState167(isLifetime: true) }   // nil: needsConnection gaat voor
         return LifetimeState167(isLifetime: c.plan == .lifetime, access: c.access, lifetimeOnly: c.lifetimeOnly,
                                 iap: c.iap, linkEUApple: c.upgrade.linkEUApple ?? false)
     }
@@ -202,6 +265,7 @@ final class EntitlementsService: ObservableObject {
     }
 
     func allows(_ f: Feature) -> Bool {
+        if failClosed { return false }   // build 201: ingelogd zonder geldig recht
         guard let c = current else { return true }
         switch f {
         case .stats: return c.features.stats
@@ -217,6 +281,7 @@ final class EntitlementsService: ObservableObject {
 
     /// Mag er nog een server bij (bij `count` servers)? Bestaande extra servers blijven bruikbaar.
     func canAddServer(count: Int) -> Bool {
+        if failClosed { return false }   // build 201
         guard let c = current, !c.features.multiServer else { return true }
         guard let max = c.limits.servers else { return true }
         return count < max
@@ -245,6 +310,8 @@ final class EntitlementsService: ObservableObject {
                 } else {
                     self.task?.cancel(); self.task = nil
                     self.lastFetch = .distantPast
+                    self.answeredAt = nil; self.lastContact = nil; self.forcedConnect = false
+                    self.expiryTask?.cancel(); self.expiryTask = nil
                     self.set(nil, store: false)
                     self.fromCache = false
                 }
@@ -265,6 +332,7 @@ final class EntitlementsService: ObservableObject {
         task = t
         await t.value
         task = nil
+        objectWillChange.send()   // build 201: de geldigheid kan intussen verlopen zijn
     }
 
     /// build 97: geforceerd ophalen, behalve als er de laatste `seconds` al een abonnement binnenkwam
@@ -278,6 +346,9 @@ final class EntitlementsService: ObservableObject {
     func apply(_ j: [String: Any]) {
         guard let e = Self.parse(j) else { return }
         lastFetch = Date()
+        answeredAt = lastFetch
+        lastContact = lastFetch
+        forcedConnect = false
         if fromCache { fromCache = false }
         set(e, store: true)
     }
@@ -311,9 +382,14 @@ final class EntitlementsService: ObservableObject {
         if current != e { current = e }
         let themes = e?.features.themes ?? true
         if Self.themesAllowed != themes { UserDefaults.standard.set(themes, forKey: Self.themesKey) }
+        scheduleExpiry()
         guard store, let e, let key = cacheKey, let data = try? JSONEncoder().encode(e) else { return }
         UserDefaults.standard.set(data, forKey: key)
+        if let a = answeredAt { UserDefaults.standard.set(a.timeIntervalSince1970, forKey: answeredKey(key)) }
     }
+
+    /// build 201: bewaard moment van het laatste server-antwoord, naast de cache van dit account
+    private func answeredKey(_ cache: String) -> String { cache.replacingOccurrences(of: "entitlements.cache.", with: "entitlements.answered.") }
 
     private var cacheKey: String? {
         guard let id = AccountService.shared.accountID, !id.isEmpty else { return nil }
@@ -327,6 +403,13 @@ final class EntitlementsService: ObservableObject {
         guard let e = try? JSONDecoder().decode(Entitlements.self, from: data) else {
             UserDefaults.standard.removeObject(forKey: key)
             return
+        }
+        // build 201: wanneer de server dit antwoordde; een stand van een oudere build heeft dat moment niet (de TTL start dan nu)
+        if let t = UserDefaults.standard.object(forKey: answeredKey(key)) as? Double {
+            answeredAt = Date(timeIntervalSince1970: t)
+        } else {
+            answeredAt = Date()
+            UserDefaults.standard.set(answeredAt!.timeIntervalSince1970, forKey: answeredKey(key))
         }
         set(e, store: false)
         fromCache = true

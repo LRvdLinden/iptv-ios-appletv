@@ -4138,5 +4138,93 @@ do {
     eq(Build200.seasonFraction(watched: 9, total: 6), 1, "build 200: balk nooit boven 1")
 }
 
+// build 201: toegangsrecht met geldigheid (TTL), stream_start-coulance, update-popup
+do {
+    let t0 = ISODate167.parse("2026-12-01T12:00:00Z")!
+    func after(_ days: Double) -> Date { t0.addingTimeInterval(days * 86_400) }
+    let sub = Premium181(active: true, source: "apple", plan: .year, expiresAt: after(100), willRenew: true)
+    let subEnding = Premium181(active: true, source: "stripe", plan: .month, expiresAt: after(10), willRenew: false)
+    let trial = Premium181(active: true, source: "apple", plan: .year, expiresAt: after(3), trialUntil: after(3), willRenew: true)
+    let life = Premium181(active: true, source: "lifetime", plan: .lifetime)
+
+    eq(Build201.tier(lifetimePlan: false, premium: nil, now: t0), .free, "201: geen premium = gratis")
+    eq(Build201.tier(lifetimePlan: true, premium: nil, now: t0), .paid, "201: Lifetime-plan = betaald")
+    eq(Build201.tier(lifetimePlan: false, premium: sub, now: t0), .paid, "201: abonnement = betaald")
+    eq(Build201.tier(lifetimePlan: false, premium: trial, now: t0), .free, "201: proef = gratis-TTL")
+    eq(Build201.tier(lifetimePlan: false, premium: life, now: t0), .paid, "201: Premium-Lifetime = betaald")
+
+    // gratis: 7 dagen
+    check(Build201.isValid(answeredAt: t0, now: after(6.9), lifetimePlan: false, premium: nil, freeEnd: nil), "201: gratis na 6,9 dagen geldig")
+    check(!Build201.isValid(answeredAt: t0, now: after(7.1), lifetimePlan: false, premium: nil, freeEnd: nil), "201: gratis na 7,1 dagen verlopen")
+    // betaald: 30 dagen
+    check(Build201.isValid(answeredAt: t0, now: after(29), lifetimePlan: true, premium: nil, freeEnd: nil), "201: Lifetime na 29 dagen geldig")
+    check(!Build201.isValid(answeredAt: t0, now: after(31), lifetimePlan: true, premium: nil, freeEnd: nil), "201: Lifetime na 31 dagen verlopen")
+    // nooit antwoord
+    check(!Build201.isValid(answeredAt: nil, now: t0, lifetimePlan: true, premium: nil, freeEnd: nil), "201: nooit antwoord = ongeldig")
+    // einddatum gratis (existing_from) breekt de TTL af
+    check(!Build201.isValid(answeredAt: t0, now: after(3), lifetimePlan: false, premium: nil, freeEnd: after(2)), "201: voorbij existing_from ongeldig")
+    check(Build201.isValid(answeredAt: t0, now: after(1), lifetimePlan: false, premium: nil, freeEnd: after(2)), "201: voor existing_from nog geldig")
+    // abonnement: einddatum
+    check(!Build201.isValid(answeredAt: t0, now: after(11), lifetimePlan: false, premium: subEnding, freeEnd: nil), "201: opgezegd abonnement voorbij expires_at ongeldig")
+    check(Build201.isValid(answeredAt: t0, now: after(9), lifetimePlan: false, premium: subEnding, freeEnd: nil), "201: opgezegd abonnement voor expires_at geldig")
+    check(Build201.isValid(answeredAt: t0, now: after(29), lifetimePlan: false, premium: sub, freeEnd: nil), "201: verlengend abonnement 29 dagen geldig")
+    check(!Build201.isValid(answeredAt: t0, now: after(31), lifetimePlan: false, premium: sub, freeEnd: nil), "201: verlengend abonnement 31 dagen verlopen")
+    check(Build201.isValid(answeredAt: t0, now: after(5), lifetimePlan: false, premium: trial, freeEnd: nil), "201: proef na 5 dagen: einde + marge, nog geldig")
+    eq(Build201.endDate(premium: sub, freeEnd: after(1)), after(103), "201: einde abonnement = expires_at + marge")
+    eq(Build201.endDate(premium: life, freeEnd: after(1)), nil as Date?, "201: Lifetime heeft geen einde")
+    eq(Build201.endDate(premium: nil, freeEnd: after(1)), after(1), "201: gratis einde = existing_from")
+    eq(Build201.validUntil(answeredAt: t0, tier: .free, end: after(2)), after(2), "201: einddatum eerder dan TTL")
+    eq(Build201.validUntil(answeredAt: t0, tier: .paid, end: nil), after(30), "201: betaald TTL 30 dagen")
+    // klok ver terug gezet
+    check(!Build201.isValid(answeredAt: t0, now: after(-2), lifetimePlan: true, premium: nil, freeEnd: nil), "201: klok terug = ongeldig")
+    check(Build201.isValid(answeredAt: t0, now: t0.addingTimeInterval(-60), lifetimePlan: true, premium: nil, freeEnd: nil), "201: kleine klokafwijking mag")
+
+    // stream_start zonder bruikbaar antwoord
+    check(Build201.streamStartMayPlay(status: nil, accessValid: true, lastContact: nil, now: t0), "201: netwerkfout met geldig recht = spelen")
+    check(!Build201.streamStartMayPlay(status: nil, accessValid: false, lastContact: t0, now: t0), "201: netwerkfout zonder geldig recht = niet")
+    check(Build201.streamStartMayPlay(status: 503, accessValid: true, lastContact: after(-0.5), now: t0), "201: 5xx kort na contact = spelen")
+    check(!Build201.streamStartMayPlay(status: 503, accessValid: true, lastContact: after(-2), now: t0), "201: 5xx lang na contact = niet")
+    check(!Build201.streamStartMayPlay(status: 401, accessValid: true, lastContact: nil, now: t0), "201: 401 zonder bekend contact = niet")
+    check(!Build201.streamStartMayPlay(status: 500, accessValid: false, lastContact: t0, now: t0), "201: 5xx zonder geldig recht = niet")
+
+    // scherm "Verbinding vereist"
+    check(!Build201.needsConnection(accountsConfigured: false, signedIn: true, hasEntitlements: false, valid: false, forced: true), "201: zonder sleutels nooit")
+    check(!Build201.needsConnection(accountsConfigured: true, signedIn: false, hasEntitlements: false, valid: false, forced: false), "201: uitgelogd nooit")
+    check(Build201.needsConnection(accountsConfigured: true, signedIn: true, hasEntitlements: false, valid: false, forced: false), "201: ingelogd zonder antwoord = vereist")
+    check(Build201.needsConnection(accountsConfigured: true, signedIn: true, hasEntitlements: true, valid: false, forced: false), "201: verlopen = vereist")
+    check(Build201.needsConnection(accountsConfigured: true, signedIn: true, hasEntitlements: true, valid: true, forced: true), "201: geforceerd = vereist")
+    check(!Build201.needsConnection(accountsConfigured: true, signedIn: true, hasEntitlements: true, valid: true, forced: false), "201: geldig = gewoon kijken")
+
+    // publieke config: existing_from
+    let pp = PremiumPublic181.parse(["premium": ["enabled": true, "apple": true, "trial_days": 3, "existing_from": "2026-12-01T00:01:00+01:00"]])
+    eq(pp?.existingFrom, ISODate167.parse("2026-12-01T00:01:00+01:00"), "201: existing_from uit de publieke config")
+    eq(PremiumPublic181.parse(["premium": ["enabled": false, "apple": false, "existing_from": "2026-12-01T00:01:00+01:00"]])?.existingFrom, nil as Date?, "201: groep uit = geen existing_from")
+
+    // update-popup
+    func js(_ o: [String: Any]) -> Data? { try? JSONSerialization.data(withJSONObject: o) }
+    let need = Build201.parseUpdate(status: 200, data: js(["ok": true, "required": true, "min_build": 205, "url": "https://apps.apple.com/nl/app/bingr/id1"]))
+    eq(need, Build201.UpdateCheck(required: true, minBuild: 205, url: "https://apps.apple.com/nl/app/bingr/id1"), "201: update verplicht")
+    check(Build201.updateRequired(need, build: 201), "201: build lager dan min_build = verplicht")
+    check(!Build201.updateRequired(need, build: 205), "201: build gelijk aan min_build = niet verplicht")
+    check(!Build201.updateRequired(Build201.parseUpdate(status: 200, data: js(["ok": true, "required": false, "min_build": 100])), build: 90), "201: required false = geen popup")
+    check(Build201.parseUpdate(status: 500, data: js(["ok": true, "required": true])) == nil, "201: 5xx = geen popup")
+    check(Build201.parseUpdate(status: nil, data: nil) == nil, "201: netwerkfout = geen popup")
+    check(Build201.parseUpdate(status: 200, data: Data("geen json".utf8)) == nil, "201: ongeldige JSON = geen popup")
+    check(Build201.parseUpdate(status: 200, data: js(["ok": false, "required": true])) == nil, "201: ok false = geen popup")
+    check(Build201.parseUpdate(status: 200, data: js(["ok": true])) == nil, "201: zonder required = geen popup")
+    check(!Build201.updateRequired(nil, build: 1), "201: nil = geen popup")
+    check(Build201.updateCheckDue(last: nil, now: t0), "201: eerste keer controleren")
+    check(!Build201.updateCheckDue(last: t0, now: t0.addingTimeInterval(1800)), "201: binnen een uur niet opnieuw")
+    check(Build201.updateCheckDue(last: t0, now: t0.addingTimeInterval(3601)), "201: na een uur opnieuw")
+    eq(Build201.updateLink("https://apps.apple.com/nl/app/x/id9").absoluteString, "https://apps.apple.com/nl/app/x/id9", "201: link van de server")
+    eq(Build201.updateLink(nil).absoluteString, Build201.appStoreURL, "201: zonder url de vaste link")
+    eq(Build201.updateLink("https://evil.example/x").absoluteString, Build201.appStoreURL, "201: vreemde host = vaste link")
+    eq(Build201.updateLink("http://apps.apple.com/x").absoluteString, Build201.appStoreURL, "201: http = vaste link")
+    eq(Build201.updatePlatform(tvOS: true, macOS: false, pad: false), "tvos", "201: platform tvos")
+    eq(Build201.updatePlatform(tvOS: false, macOS: true, pad: false), "macos", "201: platform macos")
+    eq(Build201.updatePlatform(tvOS: false, macOS: false, pad: true), "ipados", "201: platform ipados")
+    eq(Build201.updatePlatform(tvOS: false, macOS: false, pad: false), "ios", "201: platform ios")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
