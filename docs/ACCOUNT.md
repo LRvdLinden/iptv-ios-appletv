@@ -3038,3 +3038,54 @@ Nieuw account: 24 / 40 / 48 uur. Een bestaand account dat al langer zonder plan 
 - Voorbeeld en testmail: `no-plan` actie `admin_preview {stage, lang, older?}` -> `{subject, html}` en `admin_test {to, stage, lang: nl|en|both}` met header `x-no-plan-admin` = `NO_PLAN_ADMIN_SECRET` (maakt de workflow één keer zelf aan).
 
 **Tests (blokkeren de deploy).** Deno `supabase/functions/no-plan/no_plan_test.ts` (stap, 24/40/48 uur, oud account, taal, mailteksten); SQL `supabase/tests/no_plan_test.sh` (kandidaten, nooit dubbel, retry, blijvende fout, tussentijds plan, testgebruiker, geband, lopende betaling, verwijderen uit/aan, per dag, rechten).
+
+## Build 201: verplichte update (server, functie `app-update`)
+
+Doel: een blokkerende popup "werk de app bij" in de apps, door Léon aan en uit te zetten in het beheer (tab App-update in
+beheer.bingr.online, de Beheer-app en LRbeheer). Wie een oudere build heeft dan het ingestelde minimum, krijgt hem. De
+schakelaar is **per platformgroep**, omdat Apple pas later in de store staat: `apple` (ios, ipados, tvos, macos) en `android`
+(android, androidtv). Web en Windows krijgen hem niet. **Standaard uit.** Geen changelog-punt.
+
+**Instelling** `app_settings.app_update` (service role; `supabase/schema.sql`, blok `unittest app-update`, idempotent):
+`{"apple": {"enabled": false, "min_build": 0, "url": null}, "android": {"enabled": false, "min_build": 0, "url": null}}`.
+
+**Publieke functie `app-update`** (`supabase/functions/app-update`, `verify_jwt = false`, CORS `*`, geen login):
+- POST `{platform: "ios"|"ipados"|"tvos"|"macos"|"android"|"androidtv", build: <geheel getal>}` (met `apikey` = publishable key)
+  -> 200 `{ok: true, required: bool, min_build: int, url: string|null}`.
+- `required` = de groep staat aan **en** `build < min_build`. `url` = de ingestelde https-link, anders de standaardlink:
+  apple -> `https://apps.apple.com/nl/app/bingr/id6821401598`, android -> `https://bingr.online/apk`. `min_build` wordt ook
+  teruggegeven als de groep uit staat (`required` is dan altijd `false`).
+- Onbekend platform (ook `web`, `windows`), ontbrekende of ongeldige `build` (geen geheel getal 0..1.000.000), geen JSON:
+  400 `{ok: false}`. GET: 405 `{ok: false}`. Meer dan 60 verzoeken per minuut per IP (gehasht met een zout per instantie): 429 `{ok: false}`.
+- Een fout aan de serverkant (instelling niet te lezen) geeft 200 met `required: false`: een storing blokkeert nooit een app.
+- Geen persoonsgegevens: het IP-adres wordt alleen gehasht voor de limiet gebruikt en nergens bewaard of gelogd. De instelling wordt 30 seconden onthouden.
+
+**App-gedrag** (voor de apps in build 201 en nieuwer): bij het openen (en daarna hooguit eens per paar uur) `app-update`
+aanroepen met het eigen platform en de eigen build; bij `required: true` een blokkerende popup met een knop naar `url`;
+bij een fout of netwerkprobleem niets tonen.
+
+**Beheer** (functie `admin` in bingr-beheer, alleen service role):
+- RPC `bingr_admin_app_update_get()` -> de instelling hierboven (ontbrekende waarden aangevuld met de standaard).
+- RPC `bingr_admin_app_update_set(p_group text, p_enabled boolean, p_min_build int, p_url text)` -> de nieuwe instelling. Alleen de
+  genoemde groep verandert. Controle: groep `apple` of `android`, `p_min_build` 0..100000, `p_url` alleen `https://` (max. 500 tekens,
+  zonder spaties) of leeg (= standaardlink); anders fout 22023 (`bad_app_update_group|enabled|min_build|url`).
+- Acties `app_update` en `app_update_set` van `admin` (zie bingr-beheer); elke wijziging komt in `admin_audit`.
+
+**Tests (blokkeren de deploy).** Deno `supabase/functions/app-update/app_update_test.ts`; SQL `supabase/tests/app_update_test.sh`
+(standaard uit, per groep zetten, validatie, twee keer draaien, rechten). Workflow *Backend* deployt de functie en test 400/405/CORS.
+
+### Oudere builds (zonder popup)
+
+Alleen builds met de popup (build 201 en nieuwer) kunnen `app-update` gebruiken. Voor oudere builds is onderzocht wat de server kan:
+- **Mededelingen (`announcements`)**: de tabel heeft alleen titel, tekst (nl/en), einddatum en e-mailvelden; **geen** platform-, build- of link-veld.
+  `device-auth` `announcements` geeft sinds build 117 altijd een lege lijst, en geen Apple-build (Shared/Account/AccountService.swift),
+  Android-build (Root.kt) of webspeler vraagt ze nog op. De in-app mededelingen bestonden van build 62 tot en met 116; de beheeracties
+  om ze te maken zijn weggehaald (build 14 van de Beheer-app). Voor builds vanaf 117 is dit dus geen werkend kanaal, en voor oudere
+  builds hebben mededelingen geen knop en geen doelgroep: **niet gebouwd**.
+- **Pushmeldingen (docs/PUSH.md)** zijn het kanaal dat wel werkt voor oudere builds: een beheerbericht (`admin_send`) heeft een
+  optionele https-`url` waar tikken op de melding uitkomt. Doelgroep sinds build 201 ook `{platforms: [...], below_build: N}` (alleen
+  apparaten met `app_build < N`; onbekend telt als 0; zelfde mechanisme als de releasemelding). Het beheer heeft daarvoor de knop
+  "Oude builds" (sjabloon: platformgroep, N, link naar de App Store of de APK).
+- Grenzen: alleen toestellen die pushmeldingen hebben toegestaan en zich geregistreerd hebben (iPhone, iPad, Mac en Android, vanaf de build
+  waarin push kwam, ruim vóór build 146); tvOS, Android TV, de webspeler zonder toestemming en builds van vóór push zijn **niet** te
+  bereiken. Een melding blokkeert niets: het is een bericht, geen verplichte popup.

@@ -219,6 +219,10 @@ Deno.test("doelgroep beheerbericht", () => {
   eq(checkTarget({ platforms: ["ios", "tvos", "web", "ios"] }), { platforms: ["ios", "web"] });
   eq(checkTarget({ accounts: ["00000000-0000-0000-0000-00000000000A", "nope"] }), { accounts: ["00000000-0000-0000-0000-00000000000a"] });
   eq(checkTarget({ platforms: ["tizen"] }), null);
+  eq(checkTarget({ platforms: ["ios", "macos"], below_build: 201 }), { platforms: ["ios", "macos"], below_build: 201 });
+  eq(checkTarget({ platforms: ["android"], below_build: "150" }), { platforms: ["android"], below_build: 150 });
+  for (const b of [0, -1, 1.5, "x", 100001]) eq(checkTarget({ platforms: ["ios"], below_build: b }), null);
+  eq(checkTarget({ all: true, below_build: 5 }), { all: true });
   eq(checkTarget({}), null);
   eq(checkTarget(null), null);
 });

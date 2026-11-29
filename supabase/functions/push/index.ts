@@ -304,7 +304,8 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       if (error) throw new Error(`admin_send: ${error.message}`);
       const { data: n, error: e2 } = await admin.rpc("bingr_push_enqueue", {
         p_message: m.id, p_all: "all" in target, p_accounts: "accounts" in target ? target.accounts : null,
-        p_platforms: "platforms" in target ? target.platforms : null, p_below_build: null,
+        p_platforms: "platforms" in target ? target.platforms : null,
+        p_below_build: "platforms" in target ? target.below_build ?? null : null,
       });
       if (e2) throw new Error(`enqueue: ${e2.message}`);
       await admin.rpc("bingr_push_refresh", { p_ids: [m.id] });

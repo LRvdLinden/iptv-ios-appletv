@@ -9,6 +9,10 @@ verify_jwt = false
 [functions.status]
 verify_jwt = false
 
+# build 201: moet deze build bijgewerkt worden? Openbaar, geen login (app_settings.app_update, standaard uit)
+[functions.app-update]
+verify_jwt = false
+
 [functions.support]
 verify_jwt = false
 
