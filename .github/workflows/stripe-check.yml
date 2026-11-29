@@ -1,0 +1,34 @@
+name: Stripe-controle (tijdelijk)
+# Tijdelijk en ALLEEN LEZEN: toont of de sleutel live of test is en welke events het webhook-endpoint ontvangt. Geen sleutels of klantgegevens in het log.
+on:
+  push:
+    branches: [tmp-stripe-check]
+    paths: ['.github/stripe-check.txt']
+permissions:
+  contents: read
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Controleren
+        env:
+          STRIPE_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          [ -n "$STRIPE_KEY" ] && echo "::add-mask::$STRIPE_KEY"
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.error
+          K = (os.environ.get("STRIPE_KEY") or "").strip()
+          if not K: print("::notice title=stripe::geen STRIPE_SECRET_KEY"); raise SystemExit
+          def get(p):
+              r = urllib.request.Request("https://api.stripe.com" + p, headers={"Authorization": "Bearer " + K})
+              try: return json.load(urllib.request.urlopen(r, timeout=30))
+              except urllib.error.HTTPError as e: return {"error": e.code}
+          out = ["sleutel=" + ("live" if K.startswith(("sk_live", "rk_live")) else "test" if K.startswith(("sk_test", "rk_test")) else "onbekend")]
+          a = get("/v1/account"); out.append("charges_enabled=%s" % a.get("charges_enabled")); out.append("payouts_enabled=%s" % a.get("payouts_enabled"))
+          w = get("/v1/webhook_endpoints?limit=20")
+          for e in (w.get("data") or []):
+              host = e.get("url", "").split("/")[2] if "//" in e.get("url", "") else "?"
+              out.append("endpoint[%s %s]=%s" % (host, e.get("status"), ",".join(sorted(e.get("enabled_events") or []))))
+          if w.get("error"): out.append("webhooks_http=%s" % w["error"])
+          print("::notice title=stripe::" + "; ".join(out))
+          PY
