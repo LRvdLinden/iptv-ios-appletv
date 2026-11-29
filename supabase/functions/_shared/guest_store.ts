@@ -46,7 +46,7 @@ export async function claimMailed(db: Db, sessionId: string, nowIso = new Date()
   if (error) throw fail("billing_purchases", error);
 }
 
-export type ClaimResult = { ok: boolean; result: "claimed" | "already_yours" | "invalid" | "expired" | "owned_by_other_account" | "revoked" };
+export type ClaimResult = { ok: boolean; result: "claimed" | "already_yours" | "invalid" | "expired" | "owned_by_other_account" | "revoked" | "legacy_closed" };
 /** Claimtoken inwisselen voor dit account (bingr_billing_claim: één keer, 30 dagen, alleen betaalde aankopen). */
 export async function claimToken(db: Db, userId: string, token: string): Promise<ClaimResult> {
   const { data, error } = await db.rpc("bingr_billing_claim", { p_user: userId, p_token_hash: await sha256Hex(token) });

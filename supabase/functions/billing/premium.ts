@@ -7,6 +7,7 @@ import {
   PREMIUM_PLANS, premiumIdempotencyKey, premiumView, portalConfigParams, portalParams, portalReturnUrl, priceParams, PRODUCT_IDS,
   productParams, SUB_PLANS, type SubPlan, subFromStripe, subscriptionCheckoutParams,
 } from "../_shared/premium.ts";
+import { trialGuard } from "../_shared/premium_trial.ts";
 import { type PremiumInfo, premiumInfo, saveAppleSub, saveStripeSub } from "../_shared/premium_store.ts";
 import { type AllSettings, buildEntitlements, loadSettings } from "../_shared/lifetime_store.ts";
 import { APPLE_BUNDLE_ID, appleEnvironment, isAppleTxId } from "../_shared/apple.ts";
@@ -40,7 +41,7 @@ export async function syncStripeSub(db: Db, key: string, s: AllSettings, subId: 
   if (!r.ok) return `stripe_${r.status}`;
   const sub = subFromStripe(r.body, s.premium);
   if (!sub) return "not_ours";
-  const saved = await saveStripeSub(db, s.premium, sub, forUser);
+  const saved = await saveStripeSub(db, s.premium, sub, forUser, undefined, trialGuard(db, key));
   return saved.ok ? `saved_${saved.mirror}` : saved.error;
 }
 
@@ -121,7 +122,7 @@ export async function refresh(db: Db, cfg: BillingConfig, body: Record<string, u
       if (!r.ok) { console.error("billing refresh stripe", stripeError(r)); continue; }
       for (const o of (r.body?.data ?? []) as Record<string, unknown>[]) {
         const sub = subFromStripe(o, s.premium);
-        if (sub && (await saveStripeSub(db, s.premium, sub, uid)).ok) synced++;
+        if (sub && (await saveStripeSub(db, s.premium, sub, uid, undefined, trialGuard(db, cfg.secretKey || null))).ok) synced++;
       }
     }
   }
@@ -129,6 +130,7 @@ export async function refresh(db: Db, cfg: BillingConfig, body: Record<string, u
   return json({ synced, premium: ent.premium, entitlements: ent });
 }
 
+const msToIso = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? new Date(Number(v)).toISOString() : null);
 /**
  * apple_verify voor de drie abonnementen. Geeft null als de transactie geen abonnement is (dan de Lifetime-stroom van
  * build 167). De JWS is al gecontroleerd (payload).
@@ -154,9 +156,13 @@ export async function appleSubscription(db: Db, payload: Record<string, any>, bo
   const r = await saveAppleSub(db, s.premium, {
     originalTransactionId: String(orig), productId: String(payload.productId), plan: k.plan, status, expires_at: k.expires_at, trial: k.trial,
     will_renew: willRenew, grace_until: graceUntil, environment: appleEnvironment(payload.environment),
+    transactionId: String(payload.transactionId), signedAt: msToIso(payload.signedDate), purchasedAt: msToIso(payload.purchaseDate),
+    revokedAt: msToIso(payload.revocationDate),
   }, user.id);
   if (!r.ok) { console.log("billing apple_verify premium", r.error); return json({ error: "owned_by_other_account" }, 409); }
-  if (k.status === "revoked") return json({ error: "transaction_revoked" }, 409);
+  // build 201: een ingetrokken (terugbetaald) abonnement wordt door dezelfde, eerder onderschepte JWS nooit meer actief
+  if (k.status === "revoked" || r.ignored === "revoked") return json({ error: "transaction_revoked" }, 409);
+  if (r.ignored) console.log("billing apple_verify premium genegeerd", r.ignored);
   console.log("billing apple_verify premium", k.plan, r.mirror, appleEnvironment(payload.environment));
   const ent = await buildEntitlements(db, user.id.toLowerCase(), user.created_at, normalizePlatform(body.platform) ?? "ios", s);
   return json({ plan: k.plan, premium: ent.premium, entitlements: ent });

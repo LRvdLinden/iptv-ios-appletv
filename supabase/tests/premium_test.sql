@@ -274,3 +274,128 @@ select pg_temp.ok(not has_function_privilege('anon', 'public.bingr_premium_mirro
 select pg_temp.ok(not has_function_privilege('service_role', 'public.bingr_premium_attach(bigint, uuid)', 'execute'), 'attach intern');
 select pg_temp.ok(has_function_privilege('service_role', 'public.bingr_admin_premium_stats()', 'execute'), 'stats voor service role');
 select pg_temp.ok(not has_table_privilege('authenticated', 'public.premium_subscriptions', 'select'), 'tabel niet voor authenticated');
+
+-- ================= build 201: paywall-gaten (server) =================
+delete from public.premium_subscriptions; delete from public.account_plans; delete from public.billing_purchases;
+delete from public.premium_trial_register; delete from public.premium_trials;
+update public.app_settings set value = (select c -> 'defaults' from cases) where key = 'premium';
+
+-- extra: tijden in de instellingen hebben een expliciete tijdzone (anders leest Postgres ze als UTC)
+select pg_temp.ok((select value ->> 'existing_from' from public.app_settings where key = 'premium') ~ '(Z|[+-][0-9]{2}:[0-9]{2})$', 'seed: existing_from heeft een offset');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_admin_premium_settings('{"new_from_web": "2026-11-21T12:00:00"}'::jsonb)$q$), 'tijdzone: zonder offset geweigerd');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_admin_premium_settings('{"new_from_apple": "2026-12-05"}'::jsonb)$q$), 'tijdzone: alleen een datum geweigerd');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_admin_premium_settings('{"existing_from": "2026-12-01 00:01"}'::jsonb)$q$), 'tijdzone: spatie zonder offset geweigerd');
+select pg_temp.ok(not pg_temp.fails($q$select public.bingr_admin_premium_settings('{"new_from_web": "2026-11-21T12:00:00+01:00"}'::jsonb)$q$), 'tijdzone: +01:00 goed');
+select pg_temp.ok(not pg_temp.fails($q$select public.bingr_admin_premium_settings('{"new_from_apple": "2026-12-05T00:00:00Z"}'::jsonb)$q$), 'tijdzone: Z goed');
+select pg_temp.ok(not pg_temp.fails($q$select public.bingr_admin_premium_settings('{"new_from_apple": null}'::jsonb)$q$), 'tijdzone: null goed');
+-- een oude, al opgeslagen waarde zonder offset blokkeert andere wijzigingen niet (alleen wat nu wordt meegegeven telt)
+update public.app_settings set value = jsonb_set(value, '{existing_from}', '"2026-12-01T00:01:00"') where key = 'premium';
+select pg_temp.ok(not pg_temp.fails($q$select public.bingr_admin_premium_settings('{"trial_days": 2}'::jsonb)$q$), 'tijdzone: oude waarde blokkeert niets');
+update public.app_settings set value = (select c -> 'defaults' from cases) where key = 'premium';
+
+-- gat 4: proefregister
+insert into auth.users (id, email, email_confirmed_at, created_at) values
+  ('00000000-0000-4000-8000-0000000002a1', 'Jan.Jansen+proef@Gmail.com', now(), now()),
+  ('00000000-0000-4000-8000-0000000002a2', 'jansen@example.invalid', now(), now()),
+  ('00000000-0000-4000-8000-0000000002a3', 'nooit-proef@example.invalid', now(), now());
+select pg_temp.ok(public.bingr_trial_email_hash('Jan.Jansen+proef@Gmail.com') = public.bingr_trial_email_hash('janjansen@googlemail.com'), 'proef: Gmail zonder punten en +tag');
+select pg_temp.ok(public.bingr_trial_email_hash('a+x@example.invalid') = public.bingr_trial_email_hash('A@example.invalid')
+  and public.bingr_trial_email_hash('a.b@example.invalid') <> public.bingr_trial_email_hash('ab@example.invalid'), 'proef: +tag weg, punten alleen bij Gmail');
+select pg_temp.ok(public.bingr_trial_email_hash('geen-adres') is null and public.bingr_trial_email_hash(null) is null and public.bingr_trial_email_hash('+x@a.nl') is null, 'proef: ongeldig adres = geen hash');
+select pg_temp.ok((select count(*) from public.premium_trial_register) = 0, 'proef: aanmaken van accounts schrijft niets');
+select pg_temp.ok(public.bingr_premium_trial_seen('00000000-0000-4000-8000-0000000002a1') = false, 'proef: nog niet gezien');
+-- een gestarte proef komt in het register (trigger) en blijft na het verwijderen van het account
+insert into public.premium_subscriptions (user_id, provider, plan, status, stripe_subscription_id, access_until, expires_at, trial_until)
+values ('00000000-0000-4000-8000-0000000002a1', 'stripe', 'year', 'trialing', 'sub_trial1', now() + interval '2 days', now() + interval '2 days', now() + interval '2 days');
+insert into public.premium_trials (user_id, provider, subscription_id)
+values ('00000000-0000-4000-8000-0000000002a1', 'stripe', (select id from public.premium_subscriptions where stripe_subscription_id = 'sub_trial1'));
+select pg_temp.ok((select count(*) from public.premium_trial_register) = 1 and (select stripe_subscription_id from public.premium_trial_register) = 'sub_trial1', 'proef: register na een gestarte proef');
+select pg_temp.ok(public.bingr_premium_trial_seen('00000000-0000-4000-8000-0000000002a1'), 'proef: account ziet zijn eigen proef');
+select pg_temp.ok(not public.bingr_premium_trial_seen('00000000-0000-4000-8000-0000000002a3'), 'proef: ander adres niet');
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a1', null, null, 'sub_trial1') = 'same', 'proef: dezelfde proef blijft goed (idempotent)');
+delete from auth.users where id = '00000000-0000-4000-8000-0000000002a1';
+select pg_temp.ok((select count(*) from public.premium_trials) = 0, 'proef: premium_trials gaat mee met het account');
+select pg_temp.ok((select count(*) from public.premium_trial_register) = 1, 'proef: register blijft na verwijderen');
+-- opnieuw aanmelden met een variant van hetzelfde adres: geen proef
+insert into auth.users (id, email, email_confirmed_at, created_at) values ('00000000-0000-4000-8000-0000000002a4', 'janjansen@gmail.com', now(), now());
+select pg_temp.ok(public.bingr_premium_trial_seen('00000000-0000-4000-8000-0000000002a4'), 'proef: opnieuw aanmelden = proef al gehad');
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a4', null, null, 'sub_trial2') = 'repeat', 'proef: tweede proef zelfde adres = repeat');
+select pg_temp.ok((select count(*) from public.premium_trial_register) = 1, 'proef: repeat registreert niets');
+-- gast met hetzelfde adres
+select pg_temp.ok(public.bingr_premium_trial_check(null, 'JanJansen+x@gmail.com', null, 'sub_trial3') = 'repeat', 'proef: gast met hetzelfde adres = repeat');
+-- ander adres: nieuw, met kaart; daarna dezelfde kaart met weer een ander adres = repeat
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a3', null, 'FPcard123456', 'sub_trial4') = 'new', 'proef: nieuw adres = new');
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a2', null, 'FPcard123456', 'sub_trial5') = 'repeat', 'proef: zelfde kaart, ander adres = repeat');
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a2', null, 'FPandere99999', 'sub_trial6') = 'new', 'proef: andere kaart en adres = new');
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a3', null, 'FPcard123456', 'sub_trial4') = 'same', 'proef: zelfde abonnement = same');
+select pg_temp.ok(public.bingr_premium_trial_check(null, null, null, 'geen-sub') = 'invalid', 'proef: ongeldig abonnement-id');
+-- een gast-abonnement (event zonder adres) dat later zijn adres krijgt dat al bekend is = repeat
+select pg_temp.ok(public.bingr_premium_trial_check(null, null, 'FPgast0000001', 'sub_trial7') = 'new', 'proef: gast zonder adres = new (alleen kaart)');
+select pg_temp.ok(public.bingr_premium_trial_check(null, 'jan.jansen@gmail.com', null, 'sub_trial7') = 'repeat', 'proef: adres later bekend en al gebruikt = repeat');
+-- verwijderen van een account zonder proef schrijft niets
+insert into auth.users (id, email, email_confirmed_at, created_at) values ('00000000-0000-4000-8000-0000000002a5', 'no-plan-weg@example.invalid', now(), now() - interval '3 days');
+delete from auth.users where id = '00000000-0000-4000-8000-0000000002a5';
+select pg_temp.ok(not exists (select 1 from public.premium_trial_register where email_hash = public.bingr_trial_email_hash('no-plan-weg@example.invalid')), 'proef: verwijderd account zonder proef = geen registratie');
+-- bewaren: alleen hashes, geen adressen; 24 maanden
+select pg_temp.ok((select string_agg(r::text, '') from public.premium_trial_register r) !~* '(@|example)', 'proef: register zonder e-mailadressen');
+update public.premium_trial_register set started_at = now() - interval '25 months' where stripe_subscription_id = 'sub_trial1';
+select public.bingr_premium_sweep();
+select pg_temp.ok(not exists (select 1 from public.premium_trial_register where stripe_subscription_id = 'sub_trial1'), 'proef: na 24 maanden opgeruimd');
+select pg_temp.ok(not has_table_privilege('authenticated', 'public.premium_trial_register', 'select') and not has_function_privilege('authenticated', 'public.bingr_premium_trial_check(uuid, text, text, text)', 'execute')
+  and has_function_privilege('service_role', 'public.bingr_premium_trial_seen(uuid)', 'execute'), 'proef: alleen service role');
+-- bestaande proeven worden bij een nieuwe deploy overgenomen (herhaalbare backfill)
+delete from public.premium_trial_register;
+insert into public.premium_subscriptions (user_id, provider, plan, status, stripe_subscription_id, access_until)
+values ('00000000-0000-4000-8000-0000000002a3', 'stripe', 'month', 'active', 'sub_oud', now() + interval '3 days');
+insert into public.premium_trials (user_id, provider, subscription_id) values ('00000000-0000-4000-8000-0000000002a3', 'stripe', (select id from public.premium_subscriptions where stripe_subscription_id = 'sub_oud'));
+delete from public.premium_trial_register;
+insert into public.premium_trial_register (email_hash, stripe_subscription_id, provider, started_at)
+select public.bingr_trial_email_hash(u.email), s.stripe_subscription_id, t.provider, t.started_at
+  from public.premium_trials t join auth.users u on u.id = t.user_id left join public.premium_subscriptions s on s.id = t.subscription_id
+ where public.bingr_trial_email_hash(u.email) is not null on conflict do nothing;
+select pg_temp.ok(public.bingr_premium_trial_check('00000000-0000-4000-8000-0000000002a3', null, 'FPnieuw0000001', 'sub_oud') = 'same', 'proef: lopende proef van vóór de deploy blijft goed');
+
+-- gat 1: gast-Lifetime (oud, € 4,99) van na de Premium-overgang wordt niet gekoppeld; van ervoor wel
+delete from public.premium_subscriptions; delete from public.account_plans; delete from public.billing_purchases;
+insert into auth.users (id, email, email_confirmed_at, created_at) values
+  ('00000000-0000-4000-8000-0000000003a1', 'oudgast@example.invalid', now(), now() - interval '90 days'),
+  ('00000000-0000-4000-8000-0000000003a2', 'nieuwgast@example.invalid', now(), now() - interval '1 hour'),
+  ('00000000-0000-4000-8000-0000000003a3', 'nieuwgast2@example.invalid', now(), now() - interval '1 hour');
+select public.bingr_admin_premium_settings(jsonb_build_object('enabled', true, 'new_from_web', to_char(now() - interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')));
+insert into public.billing_purchases (user_id, stripe_session_id, amount, currency, status, paid_at, claim_token_hash, claim_expires_at, claim_email_hash, plan) values
+  (null, 'cs_g_voor', 499, 'eur', 'paid', now() - interval '2 days', repeat('a', 64), now() + interval '20 days', public.bingr_email_hash('oudgast@example.invalid'), 'lifetime'),
+  (null, 'cs_g_na', 499, 'eur', 'paid', now() - interval '3 hours', repeat('b', 64), now() + interval '20 days', public.bingr_email_hash('nieuwgast@example.invalid'), 'lifetime'),
+  (null, 'cs_g_na2', 499, 'eur', 'paid', now() - interval '3 hours', repeat('c', 64), now() + interval '20 days', null, 'lifetime'),
+  (null, 'cs_g_49', 4999, 'eur', 'paid', now() - interval '3 hours', repeat('d', 64), now() + interval '20 days', public.bingr_email_hash('nieuwgast2@example.invalid'), 'lifetime49'),
+  (null, 'cs_g_voor_nieuw', 499, 'eur', 'paid', now() - interval '2 days', repeat('e', 64), now() + interval '20 days', null, 'lifetime');
+select pg_temp.ok(public.bingr_billing_legacy_closed((select id from public.billing_purchases where stripe_session_id = 'cs_g_na')), 'gast: aankoop na de overgang = dicht');
+select pg_temp.ok(not public.bingr_billing_legacy_closed((select id from public.billing_purchases where stripe_session_id = 'cs_g_voor')), 'gast: aankoop vóór de overgang = open');
+select pg_temp.ok(not public.bingr_billing_legacy_closed((select id from public.billing_purchases where stripe_session_id = 'cs_g_49')), 'gast: Premium Lifetime nooit dicht');
+-- per token
+select pg_temp.ok(public.bingr_billing_claim('00000000-0000-4000-8000-0000000003a2', repeat('c', 64)) ->> 'result' = 'legacy_closed', 'gast: token van na de overgang op een nieuw account = legacy_closed');
+select pg_temp.ok(public.bingr_billing_claim('00000000-0000-4000-8000-0000000003a1', repeat('c', 64)) ->> 'result' = 'legacy_closed', 'gast: ook op een oud account = legacy_closed');
+select pg_temp.ok(not exists (select 1 from public.account_plans where user_id in ('00000000-0000-4000-8000-0000000003a1', '00000000-0000-4000-8000-0000000003a2')), 'gast: niets gekoppeld');
+select pg_temp.ok((select user_id is null and status = 'paid' from public.billing_purchases where stripe_session_id = 'cs_g_na2'), 'gast: aankoop blijft ongeclaimd (beheer kan hem koppelen)');
+-- per e-mailadres (bevestigd)
+select pg_temp.ok((public.bingr_billing_claim_email('00000000-0000-4000-8000-0000000003a2') ->> 'claimed')::int = 0, 'gast: e-mailclaim van na de overgang = 0');
+select pg_temp.ok((public.bingr_billing_claim_hash(public.bingr_email_hash('nieuwgast@example.invalid')) ->> 'claimed')::int = 0, 'gast: webhook-claim van na de overgang = 0');
+-- de aankoop van ervoor blijft claimbaar (oud account via e-mail, een nieuw account via het token)
+select pg_temp.ok((public.bingr_billing_claim_email('00000000-0000-4000-8000-0000000003a1') ->> 'claimed')::int = 1, 'gast: aankoop van vóór de overgang claimbaar via e-mail');
+select pg_temp.ok((select source from public.account_plans where user_id = '00000000-0000-4000-8000-0000000003a1') = 'purchase', 'gast: Lifetime gekoppeld');
+select pg_temp.ok(public.bingr_billing_claim('00000000-0000-4000-8000-0000000003a2', repeat('e', 64)) ->> 'result' = 'claimed', 'gast: aankoop van vóór de overgang claimbaar door een nieuw account (eerst betalen, dan account)');
+select pg_temp.ok((public.bingr_billing_claim_email('00000000-0000-4000-8000-0000000003a3') ->> 'claimed')::int = 1, 'gast: Premium Lifetime € 49,99 altijd claimbaar');
+-- handmatig koppelen door het beheer blijft kunnen
+select pg_temp.ok((public.bingr_admin_purchase_assign((select id from public.billing_purchases where stripe_session_id = 'cs_g_na2'), '00000000-0000-4000-8000-0000000003a3')) ->> 'result' = 'assigned', 'gast: beheer kan hem toch koppelen');
+-- Premium uit: de oude regels (alles zoals voor build 201)
+update public.billing_purchases set user_id = null, claimed_at = null where stripe_session_id = 'cs_g_na';
+select public.bingr_admin_premium_settings('{"enabled": false}'::jsonb);
+select pg_temp.ok(not public.bingr_billing_legacy_closed((select id from public.billing_purchases where stripe_session_id = 'cs_g_na')), 'gast: Premium uit = open');
+select pg_temp.ok(public.bingr_billing_claim('00000000-0000-4000-8000-0000000003a2', repeat('b', 64)) ->> 'result' = 'claimed', 'gast: Premium uit = claimbaar zoals voorheen');
+update public.app_settings set value = (select c -> 'defaults' from cases) where key = 'premium';
+select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_billing_legacy_closed(bigint)', 'execute') and not has_function_privilege('authenticated', 'public.bingr_billing_claim(uuid, text)', 'execute'), 'gast: rechten');
+
+-- gat 2: Apple-kolommen en backfill
+select pg_temp.ok((select count(*) from information_schema.columns where table_name = 'premium_subscriptions' and column_name in ('apple_signed_at', 'apple_last_transaction_id', 'revoked_at')) = 3, 'apple: kolommen voor volgorde en intrekken');
+insert into public.premium_subscriptions (provider, plan, status, apple_original_transaction_id, updated_at) values ('apple', 'year', 'revoked', '1000000000000099', now() - interval '3 days');
+update public.premium_subscriptions set revoked_at = updated_at where status = 'revoked' and revoked_at is null;
+select pg_temp.ok((select revoked_at is not null from public.premium_subscriptions where apple_original_transaction_id = '1000000000000099'), 'apple: revoked_at gevuld voor bestaande rijen');

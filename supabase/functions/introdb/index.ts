@@ -10,6 +10,8 @@
 // introdb-show:<genormaliseerde titel>:<jaar> (gevonden 30 dagen, niet gevonden 1 dag).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
+import { planRequiredForRequest } from "../_shared/access.ts";
+import { ACTIVATION_REQUIRED } from "../_shared/lifetime.ts";
 import {
   appUrl, cacheKey, externalImdb, fresh, type Lookup, mergeResults, needsSecond, parseBody, PER_MINUTE, type Result, showId, showKey,
   showQueries, tmdbAuth, toResult, toResultApp, url, type Want,
@@ -114,6 +116,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const user = await authed(req);
   if (user instanceof Response) return user;
+  // build 201: een account dat nog een plan moet kiezen (activation_required) gebruikt deze dienst niet
+  if (await planRequiredForRequest(admin, req, user)) return json({ ...ACTIVATION_REQUIRED, premium: true }, 403);
   const asked = parseBody(await req.json().catch(() => null));
   if (!asked) return json({ error: "bad_request" }, 400);
   if (await limited(user.id)) return json({ error: "rate_limited" }, 429);

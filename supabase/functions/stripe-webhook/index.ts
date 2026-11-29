@@ -14,6 +14,9 @@
 //   spiegel in account_plans), invoice.paid (premium_payments + kosten), invoice.payment_failed (past_due, vangnet),
 //   charge.refunded van een abonnementsbetaling (premium_payments.refunded_amount). Lifetime € 49,99 (metadata.plan
 //   lifetime49) gaat als Lifetime; een lopend Stripe-abonnement van dat account wordt dan opgezegd aan het eind van de periode.
+// Build 201 (paywall-gaten): een VOLLEDIGE terugbetaling of een chargeback van een abonnementsbetaling trekt het abonnement in
+//   (status revoked, spiegel bijgewerkt, bij Stripe opgezegd met DELETE subscriptions/<id>; een gedeeltelijke terugbetaling blijft
+//   alleen een bedrag); een proef waarvan het e-mailadres of de kaart al eerder een proef had, wordt opgezegd (trial_repeat_canceled).
 // Logs: alleen eventtype, resultaat en tellingen; nooit e-mailadressen, namen, bedragen per klant of het secret.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
@@ -22,12 +25,13 @@ import {
 import { eventDone, eventSeen, failed, grant, needsDetails, pending, recordRefunds, revoke, saveDetails } from "../_shared/billing_store.ts";
 import { stripe, stripeError } from "../_shared/stripe.ts";
 import { promotionCodeOf } from "../_shared/lifetime.ts";
+import { trialGuard } from "../_shared/premium_trial.ts";
 import { loadSettings, markRedeemed } from "../_shared/lifetime_store.ts";
 import { claimMailed, grantGuest } from "../_shared/guest_store.ts";
 import { renderClaimMail } from "../_shared/claim_mail.ts";
 import { mailErrorCode, smtpConfigured, smtpFrom, transport } from "../_shared/mail.ts";
 import { decidePremium, paymentFromInvoice, type PremiumDecision, subFromStripe } from "../_shared/premium.ts";
-import { claimMailedSub, markPastDue, refundPayment, savePayment, savePaymentDetails, saveStripeSub, setClaimEmail } from "../_shared/premium_store.ts";
+import { claimMailedSub, markPastDue, refundPayment, revokePremiumPayment, savePayment, savePaymentDetails, saveStripeSub, setClaimEmail } from "../_shared/premium_store.ts";
 
 
 // Claimmail na een gastaankoop (best effort: een fout laat de webhook slagen; het claimen kan ook via /upgrade/klaar/
@@ -138,8 +142,13 @@ Deno.serve(async (req) => {
       }
       case "refund": {
         const rec = await recordRefunds(admin, d.paymentIntent, await refundsOf(cfg.secretKey, d.chargeId, d.amountRefunded));
-        // build 181: terugbetaling van een abonnementsbetaling (het abonnement zelf loopt door tot Stripe het opzegt)
-        if (!rec.found) { result = await refundPayment(admin, d.paymentIntent, d.amountRefunded) ? "premium_refund" : "unknown_payment"; break; }
+        // build 181: terugbetaling van een abonnementsbetaling; build 201: een volledige terugbetaling trekt het abonnement in
+        // (direct opzeggen bij Stripe, status revoked); een gedeeltelijke terugbetaling blijft alleen een bedrag
+        if (!rec.found) {
+          if (!await refundPayment(admin, d.paymentIntent, d.amountRefunded)) { result = "unknown_payment"; break; }
+          result = d.full ? await revokePremium(cfg.secretKey, d.paymentIntent, "premium_refund_revoked") : "premium_refund";
+          break;
+        }
         if (!d.full) { result = "partial_refund"; break; }
         const r = await revoke(admin, d.paymentIntent, "refunded");
         result = r.downgraded ? "refunded_free" : `refunded_${r.reason ?? "kept"}`;
@@ -154,7 +163,14 @@ Deno.serve(async (req) => {
       case "failed": await failed(admin, d.sessionId); break;
       case "revoke": {
         if (d.dispute) await recordRefunds(admin, d.paymentIntent, [d.dispute]);
-        const r = await revoke(admin, d.paymentIntent, d.status); result = !r.found ? "unknown_payment" : r.downgraded ? `${d.status}_free` : `${d.status}_${r.reason ?? "kept"}`; break; }
+        const r = await revoke(admin, d.paymentIntent, d.status);
+        if (!r.found) {
+          // build 201: chargeback op een abonnementsbetaling: bedrag vastleggen en het abonnement intrekken
+          if (!await refundPayment(admin, d.paymentIntent, d.dispute?.amount ?? 0)) { result = "unknown_payment"; break; }
+          result = await revokePremium(cfg.secretKey, d.paymentIntent, "premium_disputed_revoked");
+          break;
+        }
+        result = !r.found ? "unknown_payment" : r.downgraded ? `${d.status}_free` : `${d.status}_${r.reason ?? "kept"}`; break; }
       case "ignore": result = `ignore_${d.reason}`; break;
     }
     if (d.kind !== "ignore") await eventDone(admin, event.id, type, result);
@@ -179,8 +195,10 @@ async function handlePremium(pd: PremiumDecision, key: string): Promise<string> 
       if (!sub) return "not_ours";
       if (!sub.userId && pd.userId) sub.userId = pd.userId;
       if (!sub.claimToken && pd.claimToken) sub.claimToken = pd.claimToken;
-      const saved = await saveStripeSub(admin, s.premium, sub);
+      // build 201: een herhaalde proef (adres of kaart al eerder gezien) wordt opgezegd en krijgt geen toegang
+      const saved = await saveStripeSub(admin, s.premium, sub, undefined, undefined, trialGuard(admin, key || null, { email: sub.userId ? null : pd.email ?? null }));
       if (!saved.ok) return saved.error;
+      if (saved.trialRepeat) return "trial_repeat_canceled";
       let result = `sub_${sub.status}_${saved.mirror}`;
       if (!saved.userId && pd.claimToken && pd.email) {
         await setClaimEmail(admin, sub.stripe_subscription_id, pd.email);
@@ -194,8 +212,8 @@ async function handlePremium(pd: PremiumDecision, key: string): Promise<string> 
     case "sub_update": {
       const sub = subFromStripe(pd.sub, s.premium);
       if (!sub) return "not_ours";
-      const saved = await saveStripeSub(admin, s.premium, sub);
-      return saved.ok ? `sub_${sub.status}_${saved.mirror}` : saved.error;
+      const saved = await saveStripeSub(admin, s.premium, sub, undefined, undefined, trialGuard(admin, key || null));
+      return saved.ok ? (saved.trialRepeat ? "trial_repeat_canceled" : `sub_${sub.status}_${saved.mirror}`) : saved.error;
     }
     case "invoice_paid": {
       const p = paymentFromInvoice(pd.invoice);
@@ -213,6 +231,18 @@ async function handlePremium(pd: PremiumDecision, key: string): Promise<string> 
     }
     case "invoice_failed": return `past_due_${await markPastDue(admin, s.premium, pd.subscriptionId)}`;
   }
+}
+/**
+ * Build 201: abonnement bij een volledige terugbetaling of chargeback intrekken. Lokaal eerst (revoked, geen toegang, spiegel),
+ * daarna het abonnement bij Stripe opzeggen (DELETE subscriptions/<id> = annuleren; klant- en betaalgegevens blijven). Stripe
+ * zegt "al opgezegd" met 404 resource_missing: ook goed. Een andere fout gooit, zodat Stripe het event opnieuw stuurt (idempotent).
+ */
+async function revokePremium(key: string, paymentIntent: string, label: string): Promise<string> {
+  return await revokePremiumPayment(admin, paymentIntent, label, key ? async (id) => {
+    const x = await stripe(key, "DELETE", `subscriptions/${id}`, [], { timeoutMs: 8000 });
+    if (!x.ok && x.status !== 404) console.error("stripe-webhook cancel", stripeError(x));
+    return { ok: x.ok, status: x.status };
+  } : null);
 }
 /** API-versie basil: de PaymentIntent van een factuur staat in invoice_payments. */
 async function paymentIntentOf(key: string, invoiceId: string): Promise<string | null> {

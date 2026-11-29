@@ -55,6 +55,10 @@ import { type Allow, allowFromSources, failLog, hostAllowed, mediaLike, overQuot
 import { PinnedError, pinnedFetch } from "./pinned.ts";
 import { capStream } from "./stream.ts";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
+import { activationRequiredFor } from "../_shared/access.ts";
+import { type AllSettings, loadSettings } from "../_shared/lifetime_store.ts";
+import { ACTIVATION_REQUIRED } from "../_shared/lifetime.ts";
+import { featureLocked } from "../_shared/plans.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -349,6 +353,33 @@ async function planOf(userId: string): Promise<"free" | "lifetime"> {
   planCache.set(userId, { plan, until: Date.now() + (error ? 30_000 : 300_000) });
   return plan;
 }
+// build 201: een account dat (nog) een plan moet kiezen (activation_required, zelfde regel als stream_start in device-auth, platform
+// web) mag de proxy niet gebruiken; ook OpenSubtitles is er alleen voor Lifetime-niveau (features.opensubtitles). Max. 5 min in het
+// geheugen voor "mag" en 30 s voor "geweigerd" (een nieuw plan werkt dus snel); een storing laat het toe, zoals bij stream_start.
+let settingsCache: { at: number; v: AllSettings } | null = null;
+async function settingsNow(): Promise<AllSettings | null> {
+  if (settingsCache && Date.now() - settingsCache.at < 60_000) return settingsCache.v;
+  try { const v = await loadSettings(admin); settingsCache = { at: Date.now(), v }; return v; }
+  catch (e) { console.error("web-proxy settings", e instanceof Error ? e.message.slice(0, 60) : "fout"); return settingsCache?.v ?? null; }
+}
+const gateCache = new Map<string, { block: boolean; until: number }>();
+async function planRequired(userId: string): Promise<boolean> {
+  const hit = gateCache.get(userId);
+  if (hit && hit.until > Date.now()) return hit.block;
+  let block = false, ttl = 30_000;
+  try {
+    const s = await settingsNow();
+    if (s) {
+      const { data } = await admin.auth.admin.getUserById(userId);
+      block = await activationRequiredFor(admin, s, { id: userId, created_at: (data?.user as { created_at?: string } | undefined)?.created_at }, "web");
+      ttl = block ? 30_000 : 300_000;
+    }
+  } catch (e) { console.error("web-proxy gate", e instanceof Error ? e.message.slice(0, 60) : "fout"); }
+  if (gateCache.size > 5000) gateCache.clear();
+  gateCache.set(userId, { block, until: Date.now() + ttl });
+  return block;
+}
+const planBlock = (req: Request) => jsonFor(req)({ ...ACTIVATION_REQUIRED, premium: true }, 403);
 type Usage = { req: number; bytes: number; at: number; used: { requests_hour: number; bytes_day: number } | null };
 const usage = new Map<string, Usage>();
 const FLUSH_REQ = 25, FLUSH_BYTES = 64 * 1024 * 1024, FLUSH_MS = 15_000;
@@ -759,6 +790,7 @@ Deno.serve(async (req) => {
       const bs = await banState(user);
       if (bs === "banned") return json(BANNED_BODY, 401);
       if (bs === "gone") return json({ error: "bad_token" }, 401);
+      if (await planRequired(user)) return planBlock(req);
       const range = req.headers.get("Range");
       if (range && !/^bytes=\d*-\d*(,\s*\d*-\d*)*$/.test(range)) return json({ error: "bad_range" }, 400);
       const s = q.get("s") ?? "";
@@ -780,12 +812,16 @@ Deno.serve(async (req) => {
     if (body.action === "token") {
       const user = await userFor(req);
       if (user instanceof Response) return user;
+      if (await planRequired(user)) return planBlock(req);
       return json(await makeToken(user));
     }
 
     if (body.action === "os" || body.action === "osfile") {
       const ou = await userFor(req);
       if (ou instanceof Response) return ou;
+      if (await planRequired(ou)) return planBlock(req);
+      // build 201: OpenSubtitles (met de serversleutel van Bingr) alleen voor Lifetime-niveau, zoals features.opensubtitles
+      if (await planOf(ou) !== "lifetime") return json(featureLocked("opensubtitles", "free"), 403);
       if (osLimited(ou)) return json({ error: "rate_limited" }, 429);
       return body.action === "os" ? await osApi(req, body) : await osFile(req, String(body.url ?? ""));
     }
@@ -795,6 +831,7 @@ Deno.serve(async (req) => {
     if (body.action === "probe") {
       const pu = await userFor(req);
       if (pu instanceof Response) return pu;
+      if (await planRequired(pu)) return planBlock(req);
       return await probe(req, target, pu);
     }
     const range = body.range == null || body.range === "" ? null : String(body.range);
@@ -802,6 +839,7 @@ Deno.serve(async (req) => {
 
     const user = await userFor(req);
     if (user instanceof Response) return user;
+    if (await planRequired(user)) return planBlock(req);
     return await proxy(req, { target, range, user, trusted: false, get: false });
   } catch (e) {
     console.error("web-proxy", e instanceof Error ? e.message : e);
