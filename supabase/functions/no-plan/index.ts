@@ -2,8 +2,8 @@
 // nodig heeft (bingr_admin_access = no_plan) maar geen Lifetime of abonnement heeft, krijgt mail 1 (24 uur na het moment
 // waarop het een plan nodig kreeg), mail 2 (40 uur, minstens 16 uur na mail 1) en wordt na 48 uur (minstens 8 uur na mail 2)
 // verwijderd. De keuze van de stap en wie in aanmerking komt staat in de database (bingr_no_plan_state, supabase/schema.sql);
-// deze functie verstuurt en verwijdert. Verwijderen staat standaard UIT (app_settings.no_plan.deletion): dan telt de functie
-// alleen wat er verwijderd zou worden. Elke ronde controleert alles opnieuw, ook vlak voor het verwijderen.
+// deze functie verstuurt en verwijdert. Verwijderen staat standaard AAN (automatisch, afspraak van Léon 29-11-2026) (app_settings.no_plan.deletion; uit = dan telt de functie
+// alleen wat er verwijderd zou worden). Elke ronde controleert alles opnieuw, ook vlak voor het verwijderen.
 //
 // POST /functions/v1/no-plan met JSON {action, …}:
 //   cron {}  (header x-no-plan-secret = NO_PLAN_CRON_SECRET; pg_cron bingr-no-plan, elk uur)

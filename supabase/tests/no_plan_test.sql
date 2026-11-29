@@ -23,7 +23,7 @@ begin
 end $$;
 
 -- ---------------- instellingen: standaard verwijderen UIT ----------------
-select pg_temp.ok((select value from public.app_settings where key = 'no_plan') = '{"mail": true, "deletion": false, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb, 'standaard: mail aan, verwijderen uit');
+select pg_temp.ok((select value from public.app_settings where key = 'no_plan') = '{"mail": true, "deletion": true, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb, 'standaard: mail aan, verwijderen uit');
 
 -- ---------------- accounts ----------------
 create table if not exists public.account_devices (user_id uuid, platform text);
@@ -101,6 +101,7 @@ select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4
 update auth.users set created_at = now() - interval '49 hours' where id = '00000000-0000-4000-8000-000000000b01';
 update public.no_plan_notices set sent_at = now() - interval '9 hours' where user_id = '00000000-0000-4000-8000-000000000b01' and stage = 'mail2';
 select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b01')) = 'delete', 'b: 8 uur na mail 2 = verwijderen');
+select public.bingr_admin_no_plan_set_deletion(false);
 select pg_temp.ok(cardinality(public.bingr_no_plan_delete_due(25)) = 0, 'verwijderen UIT: delete_due is leeg');
 select pg_temp.ok(not public.bingr_no_plan_delete_check('00000000-0000-4000-8000-000000000b01'), 'verwijderen UIT: delete_check weigert');
 select pg_temp.ok((public.bingr_no_plan_run_log(0, 0, 0, 0) ->> 'would_delete')::int = 1 and (public.bingr_no_plan_run_log(0, 0, 0, 0) ->> 'dry_run')::boolean, 'dry-run: telt 1 die verwijderd zou worden');

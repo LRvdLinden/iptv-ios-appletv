@@ -5749,11 +5749,11 @@ create trigger bingr_premium_claim_on_confirm after insert or update of email_co
 --   of een lopend abonnement (ook niet als dat tussentijds komt: elke ronde wordt alles opnieuw gecontroleerd, ook vlak
 --   voor het verwijderen). Een account met een lopende betaling (incomplete abonnement of pending aankoop, < 48 uur) wordt
 --   niet verwijderd. Een mail die blijvend mislukt (adres bestaat niet) stopt het account: zonder mail nooit verwijderen.
---   Instellingen app_settings.no_plan: mail (aan), deletion (UIT: alleen tellen), per_run 50, per_day 600, delete_per_run 25.
+--   Instellingen app_settings.no_plan: mail (aan), deletion (AAN: automatisch na 48 uur; uitzetten = alleen tellen), per_run 50, per_day 600, delete_per_run 25.
 --   no_plan_notices: één rij per account en stap (uniek: nooit dubbel); alleen de service role; geen adressen of namen.
 -- >>> unittest no-plan
 insert into public.app_settings (key, value) values
-  ('no_plan', '{"mail": true, "deletion": false, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb)
+  ('no_plan', '{"mail": true, "deletion": true, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb)
 on conflict (key) do nothing;
 
 create table if not exists public.no_plan_notices (
@@ -5785,7 +5785,7 @@ create index if not exists no_plan_runs_at_idx on public.no_plan_runs (at desc);
 
 create or replace function public.bingr_no_plan_settings() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select '{"mail": true, "deletion": false, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb
+  select '{"mail": true, "deletion": true, "per_run": 50, "per_day": 600, "delete_per_run": 25}'::jsonb
          || coalesce((select value from public.app_settings where key = 'no_plan'), '{}'::jsonb)
 $$;
 
