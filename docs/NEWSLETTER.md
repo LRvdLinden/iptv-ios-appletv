@@ -1,7 +1,7 @@
 # Nieuwsbrief (contract)
 
 Een e-mail "wat is nieuw aan films en series" in de huisstijl van Bingr (zwart, rood `#E50914`, het woord BINGR met de
-rode streep, geen app-icoon), op **zondag 09:00** en **woensdag 18:00** Nederlandse tijd (`Europe/Amsterdam`, ook bij
+rode streep, geen app-icoon), op **zondag 09:00** Nederlandse tijd (één keer per week; tot build 199 ook woensdag 18:00) (`Europe/Amsterdam`, ook bij
 zomer- en wintertijd), naar ingeschreven leden. Alles loopt via de Edge Function `newsletter`
 (`supabase/functions/newsletter`, workflow *Backend*). **Standaard staat de nieuwsbrief uit**; het beheer zet hem aan.
 
@@ -259,7 +259,7 @@ SMTP, huisstijl en afzender (`Bingr <noreply@bingr.online>`, geen Reply-To) als 
      via `https://bingr.online/apk`, Samsung TV binnenkort
   5. hulp → `https://support.bingr.online`
 
-  Daaronder de nieuwsbrief ("twee keer per week (zondag en woensdag) … uitschrijven met één klik onderaan elke nieuwsbrief")
+  Daaronder de nieuwsbrief ("één keer per week (op zondag) … uitschrijven met één klik onderaan elke nieuwsbrief")
   met een directe uitschrijflink (`https://bingr.online/unsubscribe/?k=news&t=<t>`, hetzelfde afmeldtoken als de
   nieuwsbrief), de vaste zin "Bingr levert zelf geen zenders, films of series. Je kijkt wat je eigen bron aanbiedt." en de
   voettekst (reden, bingr.online, support, privacy). Nooit de naam of link van een aanbieder, geen prijzen.

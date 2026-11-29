@@ -5,7 +5,7 @@
 // Planning, selectie en opmaak zijn puur (geen database), zodat alles met `deno test` te controleren is (monthly_test.ts).
 import { esc, footerHtml, footerText, greeting, greetingText, layout } from "../_shared/layout.ts";
 import {
-  amsterdam, type GenreMap, GRACE_HOURS, interleave, type Item, type Kind, type Lang, ref, REGION, SHOW, titleUrl, TMDB_LANG, toItem,
+  amsterdam, cleanItem, type GenreMap, GRACE_HOURS, interleave, type Item, type Kind, type Lang, ref, REGION, SHOW, titleUrl, TMDB_LANG, toItem,
   withGenre,
 } from "./logic.ts";
 import { featuredHtml, grid, sectionIntro, sectionTitle, scoreText, shortDate, shortTitle, TEXT, TITLE_MAX } from "./render.ts";
@@ -136,6 +136,8 @@ export function buildMonthly(l: MonthlyLists, key: string): MonthlyEdition {
 
 /** Wat de mail toont (HTML, tekst, voorbeeld en testmail): per sectie max. 6 (3 × 2), geen titel twee keer, op datum. */
 export function shownMonthly(e: MonthlyEdition): MonthlyEdition {
+  const ok = (l: Item[] | undefined) => (l ?? []).map(cleanItem).filter((x): x is Item => !!x);
+  e = { ...e, featured: e.featured ? cleanItem(e.featured) : null, cinema: ok(e.cinema), streaming: ok(e.streaming), series: ok(e.series) };
   const used = new Set<string>(e.featured ? [ref(e.featured)] : []);
   const take = (list: Item[] | undefined) => {
     const out: Item[] = [];
@@ -268,7 +270,7 @@ export type MonthlyRenderOpts = { lang: Lang; edition: MonthlyEdition; firstName
 
 export function monthlySubject(lang: Lang, e: MonthlyEdition, preview = false) {
   const m = monthName(lang, e.month);
-  return (preview ? "[Voorbeeld] " : "") + (e.featured ? MTEXT[lang].subject(e.featured.title, m) : MTEXT[lang].subjectNone(m));
+  return (preview ? "[Voorbeeld] " : "") + (e.featured && cleanItem(e.featured) ? MTEXT[lang].subject(e.featured.title, m) : MTEXT[lang].subjectNone(m));
 }
 
 /** De hele mail: {subject, html, text}. Uitgelicht (liggend), dan bioscoop, streaming en series in rasters van 3 × 2. */

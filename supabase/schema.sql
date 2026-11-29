@@ -2737,7 +2737,7 @@ alter table public.admin_push_state enable row level security;
 revoke all on public.admin_push_state from anon, authenticated;
 
 -- ---- Nieuwsbrief (functie newsletter, docs/NEWSLETTER.md) ----
--- Zondag 09:00 en woensdag 18:00 (Europe/Amsterdam) "wat is nieuw aan films en series" naar ingeschreven leden.
+-- Zondag 09:00 (Europe/Amsterdam, één keer per week; tot build 199 ook woensdag 18:00) "wat is nieuw aan films en series" naar ingeschreven leden.
 -- Ingeschreven = bevestigd e-mailadres, niet geblokkeerd, geen email_opt_out en geen newsletter_opt_out. Nieuwe accounts
 -- zijn automatisch ingeschreven (geen rij in account_email_prefs = ingeschreven). Het beheer (bingr-beheer) leest en zet
 -- account_email_prefs.newsletter_opt_out rechtstreeks.

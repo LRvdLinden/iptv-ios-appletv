@@ -5,7 +5,7 @@
 // twee keer in de mail (logic.ts shownEdition; HTML, platte tekst, beheer-voorbeeld en testmail gelijk). Elke poster en titel linkt naar de universele link bingr.online/titel/ (opent
 // de app als die er is, anders de deelpagina met "Open in Bingr"). Geen trackers of persoonsgegevens in links.
 import { esc, FONT, footerHtml, footerText, greeting, greetingText, layout, RED } from "../_shared/layout.ts";
-import { type Edition, img, type Item, type Lang, SHOW, shownEdition, titleUrl } from "./logic.ts";
+import { cleanItem, type Edition, img, type Item, type Lang, SHOW, shownEdition, titleUrl } from "./logic.ts";
 
 const IMDB_YELLOW = "#F5C518";
 
@@ -155,7 +155,8 @@ function top10Html(lang: Lang, e: Edition): string[] {
 export type RenderOpts = { lang: Lang; edition: Edition; firstName?: string; unsubscribeUrl: string; year?: number; preview?: boolean };
 
 export function subjectOf(lang: Lang, e: Edition, preview = false) {
-  const s = e.featured ? TEXT[lang].subject(e.featured.title) : TEXT[lang].subjectNone;
+  const f = e.featured ? cleanItem(e.featured) : null;
+  const s = f ? TEXT[lang].subject(f.title) : TEXT[lang].subjectNone;
   return (preview ? "[Voorbeeld] " : "") + s;
 }
 
