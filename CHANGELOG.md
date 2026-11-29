@@ -30,6 +30,24 @@ _29 november 2026_
 
 - Apple TV: de seizoenknop en de Trailer-knop worden bij focus een witte gevulde pil die iets groter wordt, zonder rode rand; de seizoenkeuze opent als menu onder de knop.
 
+### Android en Website
+
+**Verbeterd**
+
+- Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering ("Afspelen S2:E5") en opent de seizoenkeuze als onderste blad.
+
+### Android, Android TV, Windows en Website
+
+**Verbeterd**
+
+- Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.
+- Serie-detailpagina opgeruimd: één voortgang naast de seizoenknop ("4 van 6 bekeken") met één dunne balk in plaats van twee, het percentage van de hele serie als kleine grijze regel, en een seizoenkeuze met per seizoen de status (Alles bekeken, N van M bekeken, Nog niet gekeken).
+
+**Opgelost**
+
+- Een serie krijgt het vinkje "bekeken" niet meer (of niet meer terug) als er een nieuwe, onbekeken aflevering is. Zodra er een aflevering bijkomt, staat de serie weer als niet bekeken en komt de teller "N bekeken" terug.
+- Alle teksten van de nieuwste builds staan nu in alle talen van Bingr (Arabisch, Chinees, Duits, Frans, Italiaans, Nederlands, Pools, Portugees, Spaans, Turks en Engels), ook de foutmeldingen, het afspeelvenster en de meldingen bij andere servers.
+
 ## Versie 1.1.3 · Build 199
 _29 november 2026_
 

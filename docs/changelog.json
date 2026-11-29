@@ -54,6 +54,67 @@
         ],
         "nl": "Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering (\"Afspelen S2:E5\") en opent de seizoenkeuze als onderste blad.",
         "en": "On a narrow screen the Play button shows the next episode (\"Play S2:E5\") and the season picker opens as a bottom sheet."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Een serie krijgt het vinkje \"bekeken\" niet meer (of niet meer terug) als er een nieuwe, onbekeken aflevering is. Zodra er een aflevering bijkomt, staat de serie weer als niet bekeken en komt de teller \"N bekeken\" terug.",
+        "en": "A series no longer shows the \"watched\" tick (or loses it) when there is a new, unwatched episode. As soon as an episode is added, the series shows as not watched again and the \"N watched\" count returns."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.",
+        "en": "Watched now applies across all your servers: the same movie or series on another server also counts as watched (and the watched episode count is right), even when the title has no year or a different year there."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Serie-detailpagina opgeruimd: één voortgang naast de seizoenknop (\"4 van 6 bekeken\") met één dunne balk in plaats van twee, het percentage van de hele serie als kleine grijze regel, en een seizoenkeuze met per seizoen de status (Alles bekeken, N van M bekeken, Nog niet gekeken).",
+        "en": "Series detail page tidied up: one progress next to the season button (\"4 of 6 watched\") with one thin bar instead of two, the percentage of the whole series as a small grey line, and a season picker that shows each season's status (All watched, N of M watched, Not watched yet)."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "androidtv"
+        ],
+        "nl": "Android TV: de seizoenknop en de Trailer-knop worden bij focus een witte gevulde pil die iets groter wordt, zonder rode rand; de seizoenkeuze opent als menu onder de knop.",
+        "en": "Android TV: the season button and the Trailer button turn into a white filled pill that grows slightly on focus, without a red border; the season picker opens as a menu under the button."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "android",
+          "web"
+        ],
+        "nl": "Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering (\"Afspelen S2:E5\") en opent de seizoenkeuze als onderste blad.",
+        "en": "On a narrow screen the Play button shows the next episode (\"Play S2:E5\") and the season picker opens as a bottom sheet."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Alle teksten van de nieuwste builds staan nu in alle talen van Bingr (Arabisch, Chinees, Duits, Frans, Italiaans, Nederlands, Pools, Portugees, Spaans, Turks en Engels), ook de foutmeldingen, het afspeelvenster en de meldingen bij andere servers.",
+        "en": "All texts of the latest builds are now available in every language Bingr supports (Arabic, Chinese, Dutch, English, French, German, Italian, Polish, Portuguese, Spanish and Turkish), including error messages, the player and the messages about other servers."
       }
     ]
   },
