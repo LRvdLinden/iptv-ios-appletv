@@ -25,6 +25,35 @@
         ],
         "nl": "Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.",
         "en": "Watched now applies across all your servers: the same movie or series on another server also counts as watched (and the watched episode count is right), even when the title has no year or a different year there."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Serie-detailpagina opgeruimd: één voortgang naast de seizoenknop (\"4 van 6 bekeken\") met één dunne balk in plaats van twee, het percentage van de hele serie als kleine grijze regel, en een seizoenkeuze die per seizoen laat zien of het alles bekeken, deels bekeken of nog niet gekeken is.",
+        "en": "Series detail page tidied up: one progress next to the season button (\"4 of 6 watched\") with a single thin bar instead of two, the percentage of the whole series as a small grey line, and a season picker that shows per season whether it is fully watched, partly watched or not watched yet."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos"
+        ],
+        "nl": "Apple TV: de seizoenknop en de Trailer-knop worden bij focus een witte gevulde pil die iets groter wordt, zonder rode rand; de seizoenkeuze opent als menu onder de knop.",
+        "en": "Apple TV: the season and Trailer buttons become a white filled pill that grows slightly when focused, without a red border; the season picker opens as a menu under the button."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "macos"
+        ],
+        "nl": "Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering (\"Afspelen S2:E5\") en opent de seizoenkeuze als onderste blad.",
+        "en": "On a narrow screen the Play button shows the next episode (\"Play S2:E5\") and the season picker opens as a bottom sheet."
       }
     ]
   },

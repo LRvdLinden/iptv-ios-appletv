@@ -7,15 +7,28 @@ Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**
 ## Versie 1.1.3 · Build 200
 _29 november 2026_
 
+### iOS, iPadOS en macOS
+
+**Verbeterd**
+
+- Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering ("Afspelen S2:E5") en opent de seizoenkeuze als onderste blad.
+
 ### iOS, iPadOS, tvOS en macOS
 
 **Verbeterd**
 
 - Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.
+- Serie-detailpagina opgeruimd: één voortgang naast de seizoenknop ("4 van 6 bekeken") met één dunne balk in plaats van twee, het percentage van de hele serie als kleine grijze regel, en een seizoenkeuze die per seizoen laat zien of het alles bekeken, deels bekeken of nog niet gekeken is.
 
 **Opgelost**
 
 - Een serie krijgt het vinkje "bekeken" niet meer (of niet meer terug) als er een nieuwe, onbekeken aflevering is, ook niet in Mijn lijst. Zodra er een aflevering bijkomt, staat de serie weer als niet bekeken.
+
+### tvOS
+
+**Verbeterd**
+
+- Apple TV: de seizoenknop en de Trailer-knop worden bij focus een witte gevulde pil die iets groter wordt, zonder rode rand; de seizoenkeuze opent als menu onder de knop.
 
 ## Versie 1.1.3 · Build 199
 _29 november 2026_

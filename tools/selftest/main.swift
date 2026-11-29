@@ -4126,5 +4126,17 @@ do {
 }
 
 
+// build 200: serie-detailpagina, status per seizoen en voortgang
+do {
+    eq(Build200.seasonStatus(watched: 6, total: 6), .complete, "build 200: alles bekeken")
+    eq(Build200.seasonStatus(watched: 4, total: 6), .partial(watched: 4, total: 6), "build 200: 4 van 6 bekeken")
+    eq(Build200.seasonStatus(watched: 0, total: 6), .notStarted, "build 200: nog niet gekeken")
+    eq(Build200.seasonStatus(watched: 0, total: 0), .notStarted, "build 200: leeg seizoen = nog niet gekeken")
+    eq(Build200.seasonStatus(watched: 7, total: 6), .complete, "build 200: meer bekeken dan afleveringen = alles bekeken")
+    check(abs(Build200.seasonFraction(watched: 4, total: 6) - 4.0 / 6.0) < 0.0001, "build 200: balk 4 van 6")
+    eq(Build200.seasonFraction(watched: 0, total: 0), 0, "build 200: balk zonder afleveringen")
+    eq(Build200.seasonFraction(watched: 9, total: 6), 1, "build 200: balk nooit boven 1")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

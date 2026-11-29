@@ -67,4 +67,25 @@ enum Build200 {
         }
         return out
     }
+
+    // MARK: serie-detailpagina: seizoenstatus en voortgang
+
+    /// Status van een seizoen in de seizoenkeuze
+    enum SeasonStatus: Equatable {
+        case notStarted
+        case partial(watched: Int, total: Int)
+        case complete
+    }
+
+    /// Status uit het aantal bekeken en het aantal afleveringen van een seizoen (zonder afleveringen: nog niet gekeken)
+    static func seasonStatus(watched: Int, total: Int) -> SeasonStatus {
+        guard total > 0, watched > 0 else { return .notStarted }
+        return watched >= total ? .complete : .partial(watched: watched, total: total)
+    }
+
+    /// Vulling van de ene voortgangsbalk (0...1)
+    static func seasonFraction(watched: Int, total: Int) -> Double {
+        guard total > 0 else { return 0 }
+        return min(max(Double(watched) / Double(total), 0), 1)
+    }
 }

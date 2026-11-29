@@ -422,3 +422,40 @@ final class ImagePipeline: @unchecked Sendable {
         return CGImageSourceCreateThumbnailAtIndex(src, 0, opts)
     }
 }
+
+
+/// Build 200: pilknop (seizoenkeuze, Trailer): grijze pil; op Apple TV bij focus een witte gevulde pil met zwarte tekst die
+/// iets groter wordt (geen rode rand of systeemvak), zoals de andere knoppen.
+struct PillStyle200: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
+    private struct Body: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, tvScaled(18)).padding(.vertical, tvScaled(11))
+                .foregroundStyle(focused ? Color.black : Color.white)
+                .background(focused ? Color.white : Color.white.opacity(0.12), in: Capsule())
+                .scaleEffect(configuration.isPressed ? 0.97 : (focused ? 1.06 : 1))
+                .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 14, y: 8)
+                .animation(.spring(response: 0.28, dampingFraction: 0.78), value: focused)
+                .contentShape(Capsule())
+        }
+    }
+}
+
+/// Build 200: rij in het seizoenmenu op Apple TV: bij focus een witte gevulde pil.
+struct RowPillStyle200: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
+    private struct Body: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, tvScaled(16)).padding(.vertical, tvScaled(12))
+                .foregroundStyle(focused ? Color.black : Color.white)
+                .background(focused ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+                .animation(.easeOut(duration: 0.15), value: focused)
+        }
+    }
+}

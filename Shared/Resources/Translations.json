@@ -1428,7 +1428,12 @@
   "Menu": "القائمة",
   "Grid": "شبكة",
   "Go to": "انتقل إلى",
-  "Display": "العرض"
+  "Display": "العرض",
+  "%d of %d watched": "تمت مشاهدة %d من %d",
+  "%d of %d watched · season %d": "تمت مشاهدة %d من %d · الموسم %d",
+  "All watched": "تمت مشاهدة الكل",
+  "Not watched yet": "لم تتم المشاهدة بعد",
+  "Choose season": "اختر الموسم"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -1720,7 +1725,7 @@
   "Picture in Picture": "Bild-in-Bild",
   "Picture in Picture isn't available for this stream.": "Bild-in-Bild ist für diesen Stream nicht verfügbar.",
   "Play": "Abspielen",
-  "Play S%d:E%d": "S%d:F%d abspielen",
+  "Play S%d:E%d": "S%d:E%d abspielen",
   "Play Season %d: Episode %d": "Staffel %d: Folge %d abspielen",
   "Player": "Player",
   "Player engine": "Player-Engine",
@@ -2859,7 +2864,12 @@
   "Menu": "Menü",
   "Grid": "Raster",
   "Go to": "Gehe zu",
-  "Display": "Darstellung"
+  "Display": "Darstellung",
+  "%d of %d watched": "%d von %d gesehen",
+  "%d of %d watched · season %d": "%d von %d gesehen · Staffel %d",
+  "All watched": "Alles gesehen",
+  "Not watched yet": "Noch nicht gesehen",
+  "Choose season": "Staffel wählen"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4290,7 +4300,12 @@
   "Menu": "Menú",
   "Grid": "Cuadrícula",
   "Go to": "Ir a",
-  "Display": "Vista"
+  "Display": "Vista",
+  "%d of %d watched": "%d de %d vistos",
+  "%d of %d watched · season %d": "%d de %d vistos · temporada %d",
+  "All watched": "Todo visto",
+  "Not watched yet": "Aún sin ver",
+  "Choose season": "Elegir temporada"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -4582,7 +4597,7 @@
   "Picture in Picture": "Image dans l’image",
   "Picture in Picture isn't available for this stream.": "L’image dans l’image n’est pas disponible pour ce flux.",
   "Play": "Lecture",
-  "Play S%d:E%d": "Lire S%d:É%d",
+  "Play S%d:E%d": "Lire S%d:E%d",
   "Play Season %d: Episode %d": "Lire saison %d : épisode %d",
   "Player": "Lecteur",
   "Player engine": "Moteur de lecture",
@@ -5721,7 +5736,12 @@
   "Menu": "Menu",
   "Grid": "Grille",
   "Go to": "Aller à",
-  "Display": "Affichage"
+  "Display": "Affichage",
+  "%d of %d watched": "%d sur %d vus",
+  "%d of %d watched · season %d": "%d sur %d vus · saison %d",
+  "All watched": "Tout vu",
+  "Not watched yet": "Pas encore regardé",
+  "Choose season": "Choisir la saison"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7152,7 +7172,12 @@
   "Menu": "Menu",
   "Grid": "Griglia",
   "Go to": "Vai a",
-  "Display": "Visualizzazione"
+  "Display": "Visualizzazione",
+  "%d of %d watched": "%d di %d visti",
+  "%d of %d watched · season %d": "%d di %d visti · stagione %d",
+  "All watched": "Tutto visto",
+  "Not watched yet": "Non ancora visto",
+  "Choose season": "Scegli la stagione"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -7444,7 +7469,7 @@
   "Picture in Picture": "Beeld-in-beeld",
   "Picture in Picture isn't available for this stream.": "Beeld-in-beeld is niet beschikbaar voor deze stream.",
   "Play": "Afspelen",
-  "Play S%d:E%d": "Afspelen S%d:A%d",
+  "Play S%d:E%d": "Afspelen S%d:E%d",
   "Play Season %d: Episode %d": "Speel seizoen %d: aflevering %d",
   "Player": "Speler",
   "Player engine": "Speler-engine",
@@ -8583,7 +8608,12 @@
   "Menu": "Menu",
   "Grid": "Raster",
   "Go to": "Ga naar",
-  "Display": "Weergave"
+  "Display": "Weergave",
+  "%d of %d watched": "%d van %d bekeken",
+  "%d of %d watched · season %d": "%d van %d bekeken · seizoen %d",
+  "All watched": "Alles bekeken",
+  "Not watched yet": "Nog niet gekeken",
+  "Choose season": "Seizoen kiezen"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10014,7 +10044,12 @@
   "Menu": "Menu",
   "Grid": "Siatka",
   "Go to": "Przejdź do",
-  "Display": "Widok"
+  "Display": "Widok",
+  "%d of %d watched": "%d z %d obejrzano",
+  "%d of %d watched · season %d": "%d z %d obejrzano · sezon %d",
+  "All watched": "Wszystko obejrzane",
+  "Not watched yet": "Jeszcze nie oglądano",
+  "Choose season": "Wybierz sezon"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11445,7 +11480,12 @@
   "Menu": "Menu",
   "Grid": "Grelha",
   "Go to": "Ir para",
-  "Display": "Visualização"
+  "Display": "Visualização",
+  "%d of %d watched": "%d de %d assistidos",
+  "%d of %d watched · season %d": "%d de %d assistidos · temporada %d",
+  "All watched": "Tudo assistido",
+  "Not watched yet": "Ainda não assistido",
+  "Choose season": "Escolher temporada"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -11737,7 +11777,7 @@
   "Picture in Picture": "Resim içinde Resim",
   "Picture in Picture isn't available for this stream.": "Bu yayın için Resim içinde Resim kullanılamıyor.",
   "Play": "Oynat",
-  "Play S%d:E%d": "Oynat S%d:B%d",
+  "Play S%d:E%d": "S%d:B%d oynat",
   "Play Season %d: Episode %d": "Sezon %d: Bölüm %d oynat",
   "Player": "Oynatıcı",
   "Player engine": "Oynatıcı motoru",
@@ -12876,7 +12916,12 @@
   "Menu": "Menü",
   "Grid": "Izgara",
   "Go to": "Git",
-  "Display": "Görünüm"
+  "Display": "Görünüm",
+  "%d of %d watched": "%d / %d izlendi",
+  "%d of %d watched · season %d": "%d / %d izlendi · sezon %d",
+  "All watched": "Hepsi izlendi",
+  "Not watched yet": "Henüz izlenmedi",
+  "Choose season": "Sezon seç"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -13168,7 +13213,7 @@
   "Picture in Picture": "画中画",
   "Picture in Picture isn't available for this stream.": "此流不支持画中画。",
   "Play": "播放",
-  "Play S%d:E%d": "播放 第%d季第%d集",
+  "Play S%d:E%d": "播放 S%d:E%d",
   "Play Season %d: Episode %d": "播放 第 %d 季：第 %d 集",
   "Player": "播放器",
   "Player engine": "播放引擎",
@@ -14307,6 +14352,11 @@
   "Menu": "菜单",
   "Grid": "网格",
   "Go to": "前往",
-  "Display": "显示"
+  "Display": "显示",
+  "%d of %d watched": "已看 %d/%d",
+  "%d of %d watched · season %d": "已看 %d/%d · 第 %d 季",
+  "All watched": "全部已看",
+  "Not watched yet": "尚未观看",
+  "Choose season": "选择季"
  }
 }

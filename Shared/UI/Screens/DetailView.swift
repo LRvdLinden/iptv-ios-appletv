@@ -21,6 +21,11 @@ struct DetailView: View {
     @State private var d: TitleDetails?
     @State private var episodes: [Episode] = []
     @State private var season = 1
+    /// build 200: seizoenkeuze met status (tv: menu onder de knop, telefoon/iPad/Mac: onderste blad)
+    @State private var seasonMenuOpen = false
+    #if os(tvOS)
+    @FocusState private var seasonFocus: Int?
+    #endif
     @State private var seasonInfo: [String: TitleDetails.EpisodeInfo] = [:]
     @State private var loading = true
     /// build 191: gekozen tabblad (Afleveringen / Meer zoals dit / Trailers)
@@ -169,7 +174,7 @@ struct DetailView: View {
                         } else if loading {
                             ProgressView().tint(.white).frame(maxWidth: .infinity)
                         }
-                        if !(d?.genres.isEmpty ?? true) || d?.director != nil { creditsBlock }
+                        if !(d?.genres.isEmpty ?? true) || d?.director != nil || (!compactLayout && seriesPercentText != nil) { creditsBlock }
                         // build 111: titel uit TMDB (Binnenkort op Bingr / Nieuw op Bingr): niet in je afspeellijst en
                         // de datum (build 112: bronvermelding staat in Instellingen → Over)
                         if let note = DiscoverStore.detailNote(for: target.id) {
@@ -447,6 +452,7 @@ struct DetailView: View {
                 Text(seasons.count == 1 ? L("1 season") : L("%d seasons", seasons.count))
             } else if let rt = d?.runtime { Text(rt) }
             if isWatchedTitle { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.green) }
+            if compactLayout, let t = seriesPercentText { Text(t).foregroundStyle(Theme.secondary) }   // build 200
             // build 59: taal van deze versie ("Taal: Italiaans")
             if let lt = language?.detailText {
                 Text(L("Language: %@", lt)).multilineTextAlignment(alignLeadingOnTV == .center ? .center : .leading)
@@ -992,6 +998,8 @@ struct DetailView: View {
         case .movie: return (resumeFraction ?? 0) > 0.02 ? L("Resume") : L("Play")
         case .series:
             guard let n = nextEpisode else { return L("Play") }
+            // build 200: op de telefoon de korte vorm ("Afspelen S2:E5")
+            if compactLayout { return L("Play S%d:E%d", n.season, n.number) }
             return L("Play Season %d: Episode %d", n.season, n.number)
         }
     }
@@ -1009,7 +1017,17 @@ struct DetailView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let g = d?.genres, !g.isEmpty { creditLine(L("Genres"), g.joined(separator: ", ")) }
             if let dir = d?.director { creditLine(L("Director"), dir) }
+            // build 200: het serie-percentage alleen als kleine grijze regel (op de telefoon staat het onder de titel)
+            if !compactLayout, let t = seriesPercentText {
+                Text(t).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+            }
         }
+    }
+
+    /// "83% van de serie bekeken" (nil zonder voortgang of voor een film)
+    private var seriesPercentText: String? {
+        guard !isMovie, let f = watchedFraction(episodes), f > 0 else { return nil }
+        return L("%d%% of the series watched", percent(f))
     }
 
     private func creditLine(_ k: String, _ v: String) -> some View {
@@ -1025,57 +1043,13 @@ struct DetailView: View {
     @ViewBuilder private func episodesSection(_ s: Series) -> some View {
         VStack(alignment: .leading, spacing: tvScaled(14)) {
             sectionTitle(L("Episodes"))
-            // hoeveel van de serie je al gezien hebt (build 53)
-            if let f = watchedFraction(episodes), f > 0 {
-                progressLine(L("%d%% of the series watched", percent(f)), f)
-            }
-            HStack(spacing: 12) {
-                if seasons.count > 1 {
-                    Menu {
-                        ForEach(seasons, id: \.self) { n in Button(seasonLabel(n)) { season = n } }
-                    } label: { seasonPill(chevron: true) }
-                } else if !seasons.isEmpty {
-                    seasonPill(chevron: false)
-                }
-                if hasSeasonTrailer, let t = seasonTrailers[season] {
-                    Button { openTrailer(t) } label: {
-                        Label(L("Trailer season %d", season), systemImage: "play.rectangle")
-                            .font(.system(size: tvScaled(14), weight: .semibold))
-                            .lineLimit(1).minimumScaleFactor(0.75)
-                            .padding(.horizontal, 14).padding(.vertical, 10)
-                            .background(Color.white.opacity(0.12), in: Capsule())
-                            .foregroundStyle(.white)
-                    }
-                    .plainTVButton()
-                }
-                Spacer()
-                let list = episodes.filter { $0.season == season }
-                if !list.isEmpty {
-                    let all = list.allSatisfy { Playables.isWatched($0, imdb: imdb, series: seriesTarget) }
-                    Button {
-                        // build 154: ook de inhoudssleutels (gezien op alle servers) en daarna "serie gezien"
-                        for e in list { Watched154.setEpisode(e, series: seriesTarget, imdb: imdb, !all, updateSeries: false) }
-                        if let s = seriesTarget {
-                            Watched154.updateSeriesFlag(s, imdb: imdb, episodes: episodes)
-                            if trakt.isLoggedIn, let first = list.first {
-                                let show = Playables.episode(first, of: s, imdb: imdb)
-                                Task { await trakt.setWatched(show: show, imdb: imdb, episodes: list, !all) }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: all ? "checkmark.circle.fill" : "checkmark.circle")
-                            .font(.system(size: tvScaled(22))).foregroundStyle(all ? Theme.red : Theme.secondary)
-                    }
-                    .plainTVButton()
-                }
-            }
-            .padding(.horizontal, Theme.edge)
+            // build 200: één voortgang (dit seizoen) naast de knoppen; het serie-percentage staat bij Genres/onder de titel
+            seasonHeader200
+                .padding(.horizontal, Theme.edge)
+                .zIndex(1)
 
             if loading && episodes.isEmpty { ProgressView().tint(.white).frame(maxWidth: .infinity) }
             let list = episodes.filter { $0.season == season }
-            if seasons.count > 1, let f = watchedFraction(list), f > 0 {
-                progressLine(L("Season %d · %d%% watched", season, percent(f)), f)
-            }
             let current = currentEpisodeID(in: list)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1109,6 +1083,8 @@ struct DetailView: View {
                 }
             }
             #if os(tvOS)
+            .disabled(seasonMenuOpen)
+            .opacity(seasonMenuOpen ? 0.35 : 1)
             .onChange(of: focusedEpisode) { old, new in
                 // eerste keer de rij in: naar de huidige aflevering, niet de dichtstbijzijnde kaart
                 guard !episodeFocusRedirected, old == nil, let new else { return }
@@ -1130,29 +1106,185 @@ struct DetailView: View {
         }
     }
 
-    /// Dunne voortgangsbalk met tekst ("42% van de serie bekeken").
-    private func progressLine(_ text: String, _ f: Double) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(text).font(.system(size: tvScaled(13), weight: .medium)).foregroundStyle(Theme.secondary)
-            Capsule().fill(Color.white.opacity(0.18)).frame(height: tvScaled(3))
-                .overlay(alignment: .leading) {
-                    GeometryReader { g in Capsule().fill(Theme.red).frame(width: g.size.width * min(max(f, 0), 1)) }
-                }
-                .frame(maxWidth: tvScaled(420))
-        }
-        .padding(.horizontal, Theme.edge)
-        .accessibilityElement(children: .combine)
+    // MARK: build 200: seizoenknop, status per seizoen en één voortgang
+
+    private func seasonCounts(_ n: Int) -> (watched: Int, total: Int) {
+        let list = episodes.filter { $0.season == n }
+        return (list.filter { Playables.isWatched($0, imdb: imdb, series: seriesTarget) }.count, list.count)
     }
 
-    private func seasonPill(chevron: Bool) -> some View {
-        HStack(spacing: 6) {
-            Text(L("Season %d", season)).font(.system(size: tvScaled(16), weight: .semibold))
-            if chevron { Image(systemName: "chevron.down").font(.system(size: tvScaled(11), weight: .bold)) }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(Color.white.opacity(0.12), in: Capsule())
-        .foregroundStyle(.white)
+    /// "4 van 6 bekeken" (met " · seizoen 2" erachter als er meer seizoenen zijn)
+    private func summaryText(withSeason: Bool) -> String {
+        let c = seasonCounts(season)
+        return withSeason ? L("%d of %d watched · season %d", c.watched, c.total, season) : L("%d of %d watched", c.watched, c.total)
     }
+
+    private func thinBar(_ f: Double) -> some View {
+        Capsule().fill(Color.white.opacity(0.18)).frame(height: tvScaled(4))
+            .overlay(alignment: .leading) {
+                GeometryReader { g in Capsule().fill(Theme.red).frame(width: g.size.width * min(max(f, 0), 1)) }
+            }
+    }
+
+    @ViewBuilder private var seasonHeader200: some View {
+        let c = seasonCounts(season)
+        let showSummary = c.total > 0
+        if compactLayout {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    seasonButton200
+                    Spacer(minLength: 8)
+                    if showSummary {
+                        Text(summaryText(withSeason: false)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    markSeasonButton
+                }
+                if showSummary { thinBar(Build200.seasonFraction(watched: c.watched, total: c.total)) }
+            }
+        } else {
+            HStack(spacing: 12) {
+                seasonButton200
+                if hasSeasonTrailer, let t = seasonTrailers[season] {
+                    Button { openTrailer(t) } label: {
+                        Label(L("Trailer season %d", season), systemImage: "play.rectangle")
+                            .font(.system(size: tvScaled(14), weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(PillStyle200())
+                }
+                Spacer(minLength: 12)
+                if showSummary {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text(summaryText(withSeason: seasons.count > 1))
+                            .font(.system(size: tvScaled(14), weight: .semibold)).foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        thinBar(Build200.seasonFraction(watched: c.watched, total: c.total))
+                            .frame(width: tvScaled(300))
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                markSeasonButton
+            }
+            #if os(tvOS)
+            .overlay(alignment: .topLeading) {
+                if seasonMenuOpen { seasonDropdownTV.offset(y: tvScaled(64)) }
+            }
+            #endif
+        }
+    }
+
+    /// Seizoenknop: op tvOS een witte gevulde pil bij focus (geen rode rand); elders opent hij het onderste blad
+    @ViewBuilder private var seasonButton200: some View {
+        if !seasons.isEmpty {
+            let button = Button {
+                guard seasons.count > 1 else { return }
+                seasonMenuOpen.toggle()
+                #if os(tvOS)
+                if seasonMenuOpen { seasonFocus = season }
+                #endif
+            } label: {
+                HStack(spacing: 6) {
+                    Text(L("Season %d", season)).font(.system(size: tvScaled(16), weight: .semibold))
+                    if seasons.count > 1 { Image(systemName: "chevron.down").font(.system(size: tvScaled(11), weight: .bold)) }
+                }
+            }
+            .buttonStyle(PillStyle200())
+            .accessibilityLabel(L("Choose season"))
+            .accessibilityValue(L("Season %d", season))
+            #if os(tvOS)
+            button
+            #else
+            button.sheet(isPresented: $seasonMenuOpen) { seasonSheet200 }
+            #endif
+        }
+    }
+
+    /// Hele seizoen als bekeken markeren (zoals eerst)
+    @ViewBuilder private var markSeasonButton: some View {
+        let list = episodes.filter { $0.season == season }
+        if !list.isEmpty {
+            let all = list.allSatisfy { Playables.isWatched($0, imdb: imdb, series: seriesTarget) }
+            Button {
+                // build 154: ook de inhoudssleutels (gezien op alle servers) en daarna "serie gezien"
+                for e in list { Watched154.setEpisode(e, series: seriesTarget, imdb: imdb, !all, updateSeries: false) }
+                if let s = seriesTarget {
+                    Watched154.updateSeriesFlag(s, imdb: imdb, episodes: episodes)
+                    if trakt.isLoggedIn, let first = list.first {
+                        let show = Playables.episode(first, of: s, imdb: imdb)
+                        Task { await trakt.setWatched(show: show, imdb: imdb, episodes: list, !all) }
+                    }
+                }
+            } label: {
+                Image(systemName: all ? "checkmark.circle.fill" : "checkmark.circle")
+                    .font(.system(size: tvScaled(22))).foregroundStyle(all ? Theme.red : Theme.secondary)
+            }
+            .plainTVButton()
+            .accessibilityLabel(all ? L("Mark as unwatched") : L("Mark as watched"))
+        }
+    }
+
+    /// Rij van de seizoenkeuze: seizoen links, rechts de status
+    private func seasonRow200(_ n: Int) -> some View {
+        let c = seasonCounts(n)
+        let status = Build200.seasonStatus(watched: c.watched, total: c.total)
+        return HStack(spacing: 10) {
+            Text(L("Season %d", n)).font(.system(size: tvScaled(17), weight: .bold))
+            Spacer(minLength: 16)
+            switch status {
+            case .complete:
+                Text(L("All watched")).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+                Image(systemName: "checkmark").font(.system(size: tvScaled(14), weight: .bold))
+            case .partial(let w, let t):
+                Text(L("%d of %d watched", w, t)).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+            case .notStarted:
+                Text(L("Not watched yet")).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(n == season ? .isSelected : [])
+    }
+
+    #if os(tvOS)
+    /// Apple TV: menu onder de knop; de focus is een witte gevulde pil
+    private var seasonDropdownTV: some View {
+        VStack(spacing: 4) {
+            ForEach(seasons, id: \.self) { n in
+                Button { season = n; seasonMenuOpen = false } label: { seasonRow200(n) }
+                    .buttonStyle(RowPillStyle200())
+                    .focused($seasonFocus, equals: n)
+            }
+        }
+        .padding(14)
+        .frame(width: tvScaled(420))
+        .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.08)))
+        .focusSection()
+        .onExitCommand { seasonMenuOpen = false }
+    }
+    #else
+    /// Telefoon, iPad en Mac: onderste blad met een rij per seizoen
+    private var seasonSheet200: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(seasons, id: \.self) { n in
+                    Button { season = n; seasonMenuOpen = false } label: {
+                        seasonRow200(n).padding(.vertical, 16)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    if n != seasons.last { Divider().overlay(Color.white.opacity(0.12)) }
+                }
+            }
+            .padding(.horizontal, 20).padding(.top, 8)
+        }
+        .background(Color(white: 0.1).ignoresSafeArea())
+        .presentationDetents([.height(CGFloat(min(seasons.count, 6)) * 60 + 70), .large])
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+    }
+    #endif
 
     // MARK: kijkvoortgang (build 53)
 
@@ -1174,11 +1306,6 @@ struct DetailView: View {
         if f > 0 && p == 0 { return 1 }
         if f < 1 && p == 100 { return 99 }
         return p
-    }
-
-    private func seasonLabel(_ n: Int) -> String {
-        guard let f = watchedFraction(episodes.filter { $0.season == n }), f > 0 else { return L("Season %d", n) }
-        return L("Season %d · %d%% watched", n, percent(f))
     }
 
     /// De aflevering waar je bent in deze lijst: de half gekeken of volgende onbekeken.
