@@ -1725,7 +1725,7 @@ do {
 
     // titels van echte servers: lege, alleen tekens, haakjes zonder inhoud, alleen een jaartal
     let odd = ["", " ", "(", ")", "()", "[]", "[", "]", "(2021)", "[2021]", "|", "||", "|||NL|||", "- 2021", ":", "NL:", "NL: ",
-               "┃NL┃", "x)", "(x", "((2021))", "Dune (", "Dune (20211)", "Dune (2021", "🎬", "👨‍👩‍👧 (2020)", "\u{0301}", "  -  ",
+               "┃NL┃", "x)", "(x", "((2021))", "Dune (", "Dune (20211)", "Dune (2021", "\u{1F3AC}", "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} (2020)", "\u{0301}", "  -  ",
                "NL - ", "[4K] ", "| 2021", "Movie | ", "A|B|C|D|E|F|G|H", String(repeating: "|", count: 40)]
     for t in odd {
         let c = TitleRules154.clean(t)
@@ -3707,9 +3707,9 @@ do {
     check(Build194.showsCategory(activeHasCatchup: true, otherCount: 0), "build 194: categorie bij terugkijken op de open server")
     check(Build194.showsCategory(activeHasCatchup: false, otherCount: 2), "build 194: categorie bij terugkijken op een andere server")
     check(!Build194.showsCategory(activeHasCatchup: false, otherCount: 0), "build 194: geen categorie zonder terugkijken")
-    eq(Build194.validSelection("⏪", catchupKey: "⏪", shows: false, allKey: "*"), "*", "build 194: weg = terug naar Alle zenders")
-    eq(Build194.validSelection("⏪", catchupKey: "⏪", shows: true, allKey: "*"), "⏪", "build 194: blijft gekozen")
-    eq(Build194.validSelection("Sport", catchupKey: "⏪", shows: false, allKey: "*"), "Sport", "build 194: andere groep blijft")
+    eq(Build194.validSelection("\u{2301}catchup", catchupKey: "\u{2301}catchup", shows: false, allKey: "*"), "*", "build 194: weg = terug naar Alle zenders")
+    eq(Build194.validSelection("\u{2301}catchup", catchupKey: "\u{2301}catchup", shows: true, allKey: "*"), "\u{2301}catchup", "build 194: blijft gekozen")
+    eq(Build194.validSelection("Sport", catchupKey: "\u{2301}catchup", shows: false, allKey: "*"), "Sport", "build 194: andere groep blijft")
 }
 
 
@@ -3945,6 +3945,62 @@ do {
     let failedStamp = Build196.stampAfterFailure(now: t0)
     check(!Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(599)), "build 196: mislukt: binnen 10 minuten niet opnieuw")
     check(Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(600)), "build 196: mislukt: na 10 minuten opnieuw")
+}
+
+
+// MARK: Build 197: geen emoji en de recensie-link (Shared/Account/Build197.swift)
+do {
+    eq(Build197.writeReviewURLString, "https://apps.apple.com/nl/app/id6821401598?action=write-review", "build 197: recensie-URL")
+    let u = Build197.writeReviewURL
+    eq(u.host, "apps.apple.com", "build 197: host")
+    eq(u.scheme, "https", "build 197: https")
+    eq(u.path, "/nl/app/id6821401598", "build 197: pad met app-id")
+    eq(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.name, "action", "build 197: query action")
+    eq(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, "write-review", "build 197: write-review")
+    check(Build197.containsEmoji("\u{1F3AC}"), "build 197: filmklapper is een emoji")
+    check(Build197.containsEmoji("\u{1F1F3}\u{1F1F1}"), "build 197: vlag is een emoji")
+    check(Build197.containsEmoji("\u{23EA}"), "build 197: snel terug is een emoji")
+    check(Build197.containsEmoji("\u{26A1}"), "build 197: bliksem is een emoji")
+    check(Build197.containsEmoji("a\u{2764}\u{FE0F}"), "build 197: hartje met variatiekeuze is een emoji")
+    check(!Build197.containsEmoji("Nederlands \u{2605} \u{2713} \u{25CF} \u{2192} \u{2194} \u{25B6} \u{25F7}"), "build 197: typografische tekens zijn geen emoji")
+    check(!Build197.containsEmoji("Terugkijken"), "build 197: gewone tekst")
+
+    // avatar-iconen: nieuwe keuzes `sym:<naam>`, oude emoji blijven leesbaar als symbool
+    eq(Build197.symbolID("star"), "sym:star", "build 197: icoon-id")
+    eq(Build197.avatarSymbol("sym:film"), "film", "build 197: sym: wordt de symboolnaam")
+    eq(Build197.avatarSymbol("popcorn"), "popcorn", "build 197: kale symboolnaam blijft")
+    eq(Build197.avatarSymbol("waveform.path.ecg"), "waveform.path.ecg", "build 197: symbool met punten blijft")
+    eq(Build197.avatarSymbol("kid03"), "kid03", "build 197: figuur kidNN blijft")
+    eq(Build197.avatarSymbol("\u{1F3AC}"), "film", "build 197: oude emoji filmklapper wordt film")
+    eq(Build197.avatarSymbol("\u{2764}\u{FE0F}"), "heart", "build 197: hartje met variatiekeuze wordt heart")
+    eq(Build197.avatarSymbol("\u{1F9FF}"), "person", "build 197: onbekende emoji wordt person")
+    eq(Build197.avatarSymbol(""), "person", "build 197: leeg wordt person")
+    eq(Build197.avatarSymbol(nil), "person", "build 197: nil wordt person")
+    eq(Build197.avatarSymbol("sym:"), "person", "build 197: lege sym: wordt person")
+    eq(Build197.symbolForEmoji("abc"), nil, "build 197: gewone tekst is geen emoji")
+
+    // programma-afbeelding
+    eq(Build197.programImageURL("https://img.example.com/a.jpg")?.host, "img.example.com", "build 197: https-afbeelding")
+    check(Build197.programImageURL("http://img.example.com/a.jpg") != nil, "build 197: http-afbeelding")
+    check(Build197.programImageURL("  https://img.example.com/a.jpg \n") != nil, "build 197: spaties eromheen")
+    check(Build197.programImageURL("file:///etc/passwd") == nil, "build 197: geen file-link")
+    check(Build197.programImageURL("javascript:alert(1)") == nil, "build 197: geen javascript-link")
+    check(Build197.programImageURL("") == nil, "build 197: lege link")
+    check(Build197.programImageURL(nil) == nil, "build 197: geen link")
+    check(Build197.programImageURL("https://") == nil, "build 197: link zonder host")
+    check(Build197.programImageURL("https://a.example/" + String(repeating: "x", count: 700)) == nil, "build 197: te lange link")
+    let t0 = 1_800_000_000.0
+    check(Build197.keepsImage(start: t0, end: t0 + 3600, now: t0 + 600), "build 197: lopend programma houdt afbeelding")
+    check(Build197.keepsImage(start: t0 - 80000, end: t0 - 76400, now: t0), "build 197: gisteren houdt afbeelding")
+    check(!Build197.keepsImage(start: t0 - 5 * 86400, end: t0 - 5 * 86400 + 3600, now: t0), "build 197: 5 dagen terug geen afbeelding")
+    check(!Build197.keepsImage(start: t0 + 3 * 86400, end: t0 + 3 * 86400 + 3600, now: t0), "build 197: 3 dagen vooruit geen afbeelding")
+
+    // tint van de terugvaltegel: vast per naam, tussen 0 en 1, niet voor alle zenders gelijk
+    let hues = ["NPO 1", "RTL 4", "Veronica", "SBS6", "Net5", "Discovery", "Eurosport 1", "Kade 24"].map { Build197.tintHue($0) }
+    check(hues.allSatisfy { $0 >= 0 && $0 < 1 }, "build 197: tint tussen 0 en 1")
+    check(Set(hues).count >= 6, "build 197: verschillende tinten per zender")
+    eq(Build197.tintHue("NPO 1"), Build197.tintHue("npo 1"), "build 197: tint hoofdletterongevoelig")
+    eq(Build197.tintHue("RTL 4"), Build197.tintHue("RTL 4"), "build 197: tint vast")
 }
 
 

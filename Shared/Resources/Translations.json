@@ -1422,7 +1422,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "أدخل كلمة مرور حساب Bingr. بعدها تتم إزالة رمز PIN لهذا الملف. ثم اختر رمز PIN جديدًا في الإعدادات.",
   "New episode %@": "حلقة جديدة %@",
   "New episode": "حلقة جديدة",
-  "New episodes": "حلقات جديدة"
+  "New episodes": "حلقات جديدة",
+  "Write a review": "اكتب تقييماً",
+  "Opens the App Store": "يفتح App Store",
+  "Menu": "القائمة",
+  "Grid": "شبكة",
+  "Go to": "انتقل إلى",
+  "Display": "العرض"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2847,7 +2853,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Gib das Passwort deines Bingr-Kontos ein. Danach wird die PIN dieses Profils entfernt. Wähle danach in den Einstellungen eine neue PIN.",
   "New episode %@": "Neue Folge %@",
   "New episode": "Neue Folge",
-  "New episodes": "Neue Folgen"
+  "New episodes": "Neue Folgen",
+  "Write a review": "Eine Rezension schreiben",
+  "Opens the App Store": "Öffnet den App Store",
+  "Menu": "Menü",
+  "Grid": "Raster",
+  "Go to": "Gehe zu",
+  "Display": "Darstellung"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4272,7 +4284,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Introduce la contraseña de tu cuenta de Bingr. Después se quita el PIN de este perfil. Elige un PIN nuevo en Ajustes.",
   "New episode %@": "Nuevo episodio %@",
   "New episode": "Nuevo episodio",
-  "New episodes": "Nuevos episodios"
+  "New episodes": "Nuevos episodios",
+  "Write a review": "Escribir una reseña",
+  "Opens the App Store": "Abre la App Store",
+  "Menu": "Menú",
+  "Grid": "Cuadrícula",
+  "Go to": "Ir a",
+  "Display": "Vista"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5697,7 +5715,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Saisis le mot de passe de ton compte Bingr. Le code PIN de ce profil est ensuite supprimé. Choisis ensuite un nouveau code dans Réglages.",
   "New episode %@": "Nouvel épisode %@",
   "New episode": "Nouvel épisode",
-  "New episodes": "Nouveaux épisodes"
+  "New episodes": "Nouveaux épisodes",
+  "Write a review": "Écrire un avis",
+  "Opens the App Store": "Ouvre l'App Store",
+  "Menu": "Menu",
+  "Grid": "Grille",
+  "Go to": "Aller à",
+  "Display": "Affichage"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7122,7 +7146,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Inserisci la password del tuo account Bingr. Poi il PIN di questo profilo viene rimosso. Scegli un nuovo PIN in Impostazioni.",
   "New episode %@": "Nuovo episodio %@",
   "New episode": "Nuovo episodio",
-  "New episodes": "Nuovi episodi"
+  "New episodes": "Nuovi episodi",
+  "Write a review": "Scrivi una recensione",
+  "Opens the App Store": "Apre l'App Store",
+  "Menu": "Menu",
+  "Grid": "Griglia",
+  "Go to": "Vai a",
+  "Display": "Visualizzazione"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8547,7 +8577,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Vul het wachtwoord van je Bingr-account in. Daarna wordt de pincode van dit profiel verwijderd. Kies daarna een nieuwe pincode in Instellingen.",
   "New episode %@": "Nieuwe aflevering %@",
   "New episode": "Nieuwe aflevering",
-  "New episodes": "Nieuwe afleveringen"
+  "New episodes": "Nieuwe afleveringen",
+  "Write a review": "Schrijf een recensie",
+  "Opens the App Store": "Opent de App Store",
+  "Menu": "Menu",
+  "Grid": "Raster",
+  "Go to": "Ga naar",
+  "Display": "Weergave"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -9972,7 +10008,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Wpisz hasło do konta Bingr. Potem PIN tego profilu zostanie usunięty. Wybierz nowy PIN w Ustawieniach.",
   "New episode %@": "Nowy odcinek %@",
   "New episode": "Nowy odcinek",
-  "New episodes": "Nowe odcinki"
+  "New episodes": "Nowe odcinki",
+  "Write a review": "Napisz recenzję",
+  "Opens the App Store": "Otwiera App Store",
+  "Menu": "Menu",
+  "Grid": "Siatka",
+  "Go to": "Przejdź do",
+  "Display": "Widok"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11397,7 +11439,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Introduz a palavra-passe da tua conta Bingr. Depois o PIN deste perfil é removido. Escolhe um novo PIN nas Definições.",
   "New episode %@": "Novo episódio %@",
   "New episode": "Novo episódio",
-  "New episodes": "Novos episódios"
+  "New episodes": "Novos episódios",
+  "Write a review": "Escrever uma avaliação",
+  "Opens the App Store": "Abre a App Store",
+  "Menu": "Menu",
+  "Grid": "Grelha",
+  "Go to": "Ir para",
+  "Display": "Visualização"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -12822,7 +12870,13 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "Bingr hesabının parolasını gir. Ardından bu profilin PIN'i kaldırılır. Sonra Ayarlar'dan yeni bir PIN seç.",
   "New episode %@": "Yeni bölüm %@",
   "New episode": "Yeni bölüm",
-  "New episodes": "Yeni bölümler"
+  "New episodes": "Yeni bölümler",
+  "Write a review": "Yorum yaz",
+  "Opens the App Store": "App Store'u açar",
+  "Menu": "Menü",
+  "Grid": "Izgara",
+  "Go to": "Git",
+  "Display": "Görünüm"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14247,6 +14301,12 @@
   "Enter the password of your Bingr account. The PIN of this profile is then removed. Choose a new PIN in Settings.": "输入你的 Bingr 账户密码。随后此资料的 PIN 将被移除。请在“设置”中选择新的 PIN。",
   "New episode %@": "新一集 %@",
   "New episode": "新一集",
-  "New episodes": "新剧集"
+  "New episodes": "新剧集",
+  "Write a review": "撰写评论",
+  "Opens the App Store": "打开 App Store",
+  "Menu": "菜单",
+  "Grid": "网格",
+  "Go to": "前往",
+  "Display": "显示"
  }
 }

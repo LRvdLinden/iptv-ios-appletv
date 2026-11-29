@@ -35,8 +35,11 @@ struct LiveTVView: View {
     /// Build 146: einde van het laatste programma in de gids (nil = geen gids) en of de melding weggeklikt is
     @State private var guideEnd: Date?
     @State private var guideNoticeClosed = false
-    /// Build 166 (Apple TV): de categoriekeuze van de gids open
-    @State private var pickingGroup = false
+    /// Build 197: het menu achter de ronde menuknop (alle platforms), het zoekveld en een actie die na het sluiten van
+    /// het menu start (Radio, Multiview: niet tegelijk met het sluiten van het menu presenteren)
+    @State private var menuOpen = false
+    @State private var searchOpen = false
+    @State private var menuAction: (() -> Void)?
     /// Build 194: zijn er zenders met terugkijken (open server of een andere) en die van de andere servers
     @State private var hasCatchup = false
     @State private var catchupForeign: [Channel] = []
@@ -46,9 +49,9 @@ struct LiveTVView: View {
     @MainActor static var startMode: Mode { Screenshots.isActive && Screenshots.screen == "live" ? .list : .grid }
     struct ProgramTarget: Identifiable { var id: String { channel.id + p.id }; let channel: Channel; let p: EPGProgram }
 
-    static let favKey = "★", recentKey = "◷", allKey = "*", eventsKey = "⚡", collectionPrefix = "▤"
+    static let favKey = "★", recentKey = "◷", allKey = "*", eventsKey = "\u{2301}events", collectionPrefix = "▤"
     /// Build 194: alle zenders waarvan je kunt terugkijken (over alle servers)
-    static let catchupKey = "⏪"
+    static let catchupKey = "\u{2301}catchup"
     private var lib: Library { playlists.library }
     private var pid: UUID { playlists.source?.id ?? UUID() }
 
@@ -75,13 +78,13 @@ struct LiveTVView: View {
 
     private func title(_ g: String) -> String {
         switch g {
-        case Self.favKey: return "★ " + L("Favorites")
-        case Self.recentKey: return "◷ " + L("Recent")
+        case Self.favKey: return L("Favorites")
+        case Self.recentKey: return L("Recent")
         case Self.allKey: return L("All channels")
-        case Self.eventsKey: return "⚡ " + L("Events")
-        case Self.catchupKey: return "⏪ " + L("Catch-up")
+        case Self.eventsKey: return L("Events")
+        case Self.catchupKey: return L("Catch-up")
         default:
-            if let c = collection(for: g) { return "▤ " + c.name }
+            if let c = collection(for: g) { return c.name }
             return g
         }
     }
@@ -238,22 +241,9 @@ struct LiveTVView: View {
                 #endif
                 .crossServerPrompt($prompt)
                 .parentGate171()   // build 171: zender verbergen in een kinderprofiel = ouderpincode
-                // build 166: op de Apple TV staan Lijst/Tv-gids en Multiview als knoppen met tekst in het scherm zelf
+                // build 197: Lijst/Raster, Radio en Multiview zitten in het menu in de kopregel; hier alleen het profielmenu
                 #if !os(tvOS)
                 .toolbar {
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button { withAnimation { mode = mode == .list ? .grid : .list } } label: {
-                            Label(mode == .list ? L("TV guide") : L("List"),
-                                  systemImage: mode == .list ? "calendar.day.timeline.left" : "list.bullet")
-                        }
-                        Button { app.openMultiview(start: Array(visibleChannels.prefix(1)), candidates: visibleChannels) } label: {
-                            Label("Multiview", systemImage: "square.grid.2x2")
-                        }
-                        .disabled(lib.channels.isEmpty)
-                        if hasRadio {
-                            Button { showRadio = true } label: { Label(L("Radio"), systemImage: "radio") }
-                        }
-                    }
                     // build 72: ook hier het profielmenu achter de avatar
                     ToolbarItem(placement: .primaryAction) {
                         ProfileMenuButton { ProfileAvatar(size: 28) }
@@ -271,13 +261,13 @@ struct LiveTVView: View {
         .sheet(isPresented: $showRadio) { RadioView() }
         #endif
         .task(id: playlists.libraryVersion) { hasRadio = !lib.radioChannels.isEmpty }
-        #if os(tvOS)
-        .sheet(isPresented: $pickingGroup) {
-            TVCategoryPicker(groups: groups, selected: searching ? nil : group, title: { pickerTitle($0) }) { g in
-                group = g; filterText = ""; pickingGroup = false
+        // build 197: Radio en Multiview starten pas als het menu dicht is
+        .onChange(of: menuOpen) { _, open in
+            if !open, let a = menuAction {
+                menuAction = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { a() }
             }
         }
-        #endif
         .task(id: playlists.libraryVersion) {
             let v = playlists.libraryVersion
             guard groupsVersion != v else { return }   // al klaar: niet bij elke terugkeer naar Live TV
@@ -323,7 +313,7 @@ struct LiveTVView: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             if mode == .grid {
-                // build 166: de gids over de hele breedte; categorie, zoeken en Lijst in de regel met de dagpillen
+                // build 197: de gids over de hele breedte; menu- en zoekknop en de dagen in de kopregel
                 channelArea
             } else {
                 tvListLayout
@@ -331,77 +321,16 @@ struct LiveTVView: View {
         }
         #else
         VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(groups, id: \.self) { g in
-                        Button { withAnimation { group = g; filterText = "" } } label: {
-                            Text(title(g)).font(.system(size: 13, weight: .semibold))
-                                .padding(.horizontal, 14).padding(.vertical, 7)
-                                .foregroundStyle(group == g && !searching ? .black : .white)
-                                .background(group == g && !searching ? Color.white : Theme.elevated, in: Capsule())
-                        }
-                    }
-                }.padding(.horizontal, 16).padding(.vertical, 10)
-            }
+            // in de gids zit de kopregel in de gids zelf (naast de dagen); in de lijst staat hij hier
+            if mode == .list { guideHeaderRow }
             channelArea
         }
-        #if os(macOS)
-        .searchable(text: $filterText, placement: .toolbar, prompt: L("Search channel or program"))
-        #else
-        .searchable(text: $filterText, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search channel or program"))
-        #endif
         #endif
     }
 
-    #if os(tvOS)
-    /// Apple TV, lijstweergave: de zijkolom met zoeken en categorieën zoals voorheen, met bovenaan Tv-gids en Multiview
-    private var tvListLayout: some View {
-        HStack(alignment: .top, spacing: 40) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        modeButton
-                        multiviewButton
-                        if hasRadio { radioButton }
-                    }
-                    .padding(.bottom, 10)
-                    HStack(spacing: 12) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(Theme.secondary)
-                        TextField(L("Search channel"), text: $filterText)
-                            .font(.system(size: 26))
-                    }
-                    if searching {
-                        Button { filterText = "" } label: {
-                            Label(L("Clear search"), systemImage: "xmark.circle.fill")
-                                .font(.system(size: 22, weight: .medium)).foregroundStyle(Theme.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .plainTVButton()
-                    }
-                    Divider().padding(.vertical, 6)
-                    ForEach(groups, id: \.self) { g in
-                        Button { group = g; filterText = "" } label: {
-                            HStack(spacing: 12) {
-                                Capsule().fill(group == g && !searching ? Theme.red : .clear).frame(width: 5, height: 30)
-                                Text(title(g)).font(.system(size: 26, weight: .medium))
-                                    .foregroundStyle(group == g ? .white : Theme.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .plainTVButton()
-                    }
-                }.padding(.vertical, 20)
-            }
-            .frame(width: 420)
-            channelArea
-        }
-        .padding(.horizontal, 60)
-    }
+    // MARK: Build 197: kopregel, menu en zoeken
 
-    /// Naam in de categoriekeuze: vaste lijsten zoals in de zijkolom, categorieën van de server opgeschoond
+    /// Naam in het menu en de categoriekeuze: vaste lijsten zoals voorheen, categorieën van de server opgeschoond
     private func pickerTitle(_ g: String) -> String {
         switch g {
         case Self.favKey, Self.recentKey, Self.allKey, Self.eventsKey, Self.catchupKey: return title(g)
@@ -412,69 +341,80 @@ struct LiveTVView: View {
         }
     }
 
-    /// Een knop in de regel boven de gids: icoon en tekst op een donkere pil (tv-lift bij focus)
-    private func tvPill(_ icon: String, _ text: String, chevron: Bool = false, on: Bool = false) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 24, weight: .semibold))
-            Text(text).font(.system(size: 26, weight: .semibold)).lineLimit(1)
-            if chevron { Image(systemName: "chevron.down").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.secondary) }
+    /// Icoon van een categorie in het menu (geen emoji): vaste lijsten en collecties; categorieën van de server zonder
+    private func groupIcon(_ g: String) -> String? {
+        switch g {
+        case Self.allKey: return "tv"
+        case Self.favKey: return "star"
+        case Self.recentKey: return "clock"
+        case Self.catchupKey: return "clock.arrow.circlepath"
+        case Self.eventsKey: return "bolt"
+        default: return collection(for: g) != nil ? "rectangle.stack" : nil
         }
-        .foregroundStyle(on ? Color.black : .white)
-        .padding(.horizontal, 26).frame(height: tvScaled(40))
-        .background(on ? Color.white : Color(hex: 0x1C1C1C), in: Capsule())
     }
 
-    /// Links in de regel: Categorie (met de gekozen naam) en Zoeken (het zenderzoekveld)
-    private var tvGuideLeading: some View {
-        HStack(spacing: 18) {
-            Button { pickingGroup = true } label: {
-                tvPill("line.3.horizontal.decrease", searching ? L("Category") : pickerTitle(group), chevron: true)
-                    .frame(maxWidth: 380)
+    /// Links in de kopregel: de ronde menuknop (schuifjes) en de ronde zoekknop
+    private var guideHeader: some View {
+        HStack(spacing: tvScaled(10)) {
+            GuideRoundButton197(symbol: "slider.horizontal.3", label: L("Menu")) { menuOpen = true }
+                #if os(tvOS)
+                .sheet(isPresented: $menuOpen) { guideMenu }
+                #else
+                .popover(isPresented: $menuOpen) { guideMenu }
+                #endif
+            GuideSearch197(text: $filterText, open: $searchOpen)
+        }
+    }
+
+    /// De kopregel boven de lijst (in de gids staat hij in de gids zelf)
+    private var guideHeaderRow: some View {
+        guideHeader
+            .padding(.horizontal, tvScaled(16)).padding(.vertical, tvScaled(8))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var guideMenu: some View {
+        GuideMenu197(groups: groups.map { GuideMenuItem197(id: $0, title: pickerTitle($0), icon: groupIcon($0)) },
+                     selected: searching ? nil : group,
+                     currentTitle: searching ? L("Category") : pickerTitle(group),
+                     currentIcon: searching ? "magnifyingglass" : groupIcon(group),
+                     gridOn: mode == .grid,
+                     hasRadio: hasRadio,
+                     multiviewEnabled: !lib.channels.isEmpty,
+                     pickGroup: { g in group = g; filterText = ""; searchOpen = false },
+                     setGrid: { on in withAnimation { mode = on ? .grid : .list } },
+                     openRadio: { menuAction = { showRadio = true } },
+                     openMultiview: { menuAction = { app.openMultiview(start: Array(visibleChannels.prefix(1)), candidates: visibleChannels) } })
+    }
+
+    #if os(tvOS)
+    /// Apple TV, lijstweergave: de kopregel met menu en zoeken, daaronder de zijkolom met de categorieën en de lijst
+    private var tvListLayout: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            guideHeader.padding(.horizontal, 60).focusSection()
+            HStack(alignment: .top, spacing: 40) {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(groups, id: \.self) { g in
+                            Button { group = g; filterText = ""; searchOpen = false } label: {
+                                HStack(spacing: 12) {
+                                    Capsule().fill(group == g && !searching ? Theme.red : .clear).frame(width: 5, height: 30)
+                                    Text(title(g)).font(.system(size: 26, weight: .medium))
+                                        .foregroundStyle(group == g ? .white : Theme.secondary)
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .plainTVButton()
+                        }
+                    }.padding(.vertical, 20)
+                }
+                .frame(width: 420)
+                channelArea
             }
-            .plainTVButton()
-            .accessibilityLabel(L("Category") + ": " + pickerTitle(group))
-            // het bestaande zenderzoekveld: OK opent het tv-toetsenbord, zoeken gaat door alle zenders
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.secondary)
-                TextField(L("Search"), text: $filterText)
-                    .font(.system(size: 24))
-                    .frame(width: searching ? 300 : 190)
-            }
-            if searching {
-                Button { filterText = "" } label: { tvPill("xmark", L("Clear search")) }
-                    .plainTVButton()
-            }
+            .padding(.horizontal, 60)
         }
-    }
-
-    /// Rechts in de regel: Lijst (de wisselknop) en Multiview, met duidelijk icoon en tekst
-    private var tvGuideTrailing: some View {
-        HStack(spacing: 18) {
-            if hasRadio { radioButton }
-            multiviewButton
-            modeButton
-        }
-    }
-
-    /// Build 171: scherm Radio (alleen geluid)
-    private var radioButton: some View {
-        Button { showRadio = true } label: { tvPill("radio", L("Radio")) }
-            .plainTVButton()
-    }
-
-    private var modeButton: some View {
-        Button { withAnimation { mode = mode == .list ? .grid : .list } } label: {
-            tvPill(mode == .list ? "calendar.day.timeline.left" : "list.bullet", mode == .list ? L("TV guide") : L("List"))
-        }
-        .plainTVButton()
-    }
-
-    private var multiviewButton: some View {
-        Button { app.openMultiview(start: Array(visibleChannels.prefix(1)), candidates: visibleChannels) } label: {
-            tvPill("square.grid.2x2", "Multiview")
-        }
-        .plainTVButton()
-        .disabled(lib.channels.isEmpty)
     }
     #endif
 
@@ -529,30 +469,21 @@ struct LiveTVView: View {
             // build 165: de gids is nu het startscherm; geen lege gids tijdens het samenstellen, en bij zoeken,
             // Favorieten of een lege groep dezelfde melding als in de lijst
             VStack(alignment: .leading, spacing: 0) {
+                // build 197: ook zonder zenders de kopregel met menu en zoeken (anders kom je er niet meer uit)
                 #if os(tvOS)
-                // build 166: ook zonder zenders de regel met Categorie, Zoeken en Lijst (anders kom je er niet meer uit)
-                HStack(spacing: 18) {
-                    tvGuideLeading
-                    Spacer(minLength: 0)
-                    tvGuideTrailing
-                }
-                .focusSection()
+                guideHeaderRow.focusSection()
+                #else
+                guideHeaderRow
                 #endif
                 emptyMessage
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else if mode == .grid {
-            // build 164: nieuwe gids met het live voorbeeld in de gids zelf (geen zwevend venster meer)
-            #if os(tvOS)
+            // build 164: nieuwe gids met het live voorbeeld in de gids zelf
             GuideGridView(channels: visibleChannels,
                           onPlay: { c in play(c) },
                           onProgram: { c, p in program = ProgramTarget(channel: c, p: p) },
-                          tvLeading: AnyView(tvGuideLeading), tvTrailing: AnyView(tvGuideTrailing))
-            #else
-            GuideGridView(channels: visibleChannels,
-                          onPlay: { c in play(c) },
-                          onProgram: { c, p in program = ProgramTarget(channel: c, p: p) })
-            #endif
+                          leading: AnyView(guideHeader))
         } else {
             #if os(tvOS)
             HStack(alignment: .top, spacing: 40) {
@@ -922,48 +853,3 @@ struct GuideSheet: View {
         }
     }
 }
-
-#if os(tvOS)
-/// Build 166: de categoriekeuze van de tv-gids op de Apple TV: Alle zenders, Favorieten, Recent, Evenementen,
-/// collecties en de categorieën van de server (opgeschoond; verborgen categorieën staan al niet in de lijst).
-private struct TVCategoryPicker: View {
-    let groups: [String]
-    let selected: String?
-    let title: (String) -> String
-    let pick: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(L("Category")).font(.system(size: 40, weight: .heavy))
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(groups, id: \.self) { g in
-                            Button { pick(g) } label: {
-                                HStack(spacing: 16) {
-                                    Text(title(g)).font(.system(size: 28, weight: g == selected ? .bold : .medium)).lineLimit(1)
-                                    Spacer(minLength: 0)
-                                    if g == selected { Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)) }
-                                }
-                                .foregroundStyle(g == selected ? .white : Theme.secondary)
-                                .padding(.horizontal, 24).padding(.vertical, 14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(g == selected ? Color(hex: 0x262626) : .clear, in: RoundedRectangle(cornerRadius: 12))
-                                .contentShape(Rectangle())
-                            }
-                            .plainTVButton()
-                            .id(g)
-                        }
-                    }
-                    .padding(.vertical, 10).padding(.horizontal, 12)
-                }
-                .onAppear { if let s = selected { proxy.scrollTo(s, anchor: .center) } }
-            }
-        }
-        .frame(maxWidth: 900)
-        .padding(.vertical, 40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: 0x0D0D0D).ignoresSafeArea())
-    }
-}
-#endif

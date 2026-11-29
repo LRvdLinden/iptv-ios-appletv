@@ -4,7 +4,9 @@ import Foundation
 final class XMLTVParser: NSObject, XMLParserDelegate {
     private var programs: [String: [EPGProgram]] = [:]
     private var current: (channel: String, start: Date, end: Date)?
-    private var title = "", desc = "", text = "", element = ""
+    private var title = "", desc = "", icon = "", text = "", element = ""
+    /// Build 197: gelijke afbeeldingslinks delen één string (series hebben vaak één afbeelding voor alle afleveringen)
+    private var interned: [String: String] = [:]
     private let window: ClosedRange<Date>
     /// Build 178: per gids-id hoeveel dagen terug (zenders met terugkijken tot hun termijn), anders `defaultBack`
     private var back: [String: Int] = [:]
@@ -53,7 +55,9 @@ final class XMLTVParser: NSObject, XMLParserDelegate {
                 qualifiedName: String?, attributes a: [String: String] = [:]) {
         element = name; text = ""
         if name == "programme", let ch = a["channel"], let s = Self.date(a["start"]), let e = Self.date(a["stop"]) {
-            current = (ch, s, e); title = ""; desc = ""
+            current = (ch, s, e); title = ""; desc = ""; icon = ""
+        } else if name == "icon", current != nil, icon.isEmpty, let src = a["src"] {
+            icon = src   // build 197: de afbeelding van het programma
         }
     }
 
@@ -67,8 +71,14 @@ final class XMLTVParser: NSObject, XMLParserDelegate {
             if let c = current, c.end >= window.lowerBound, c.start <= window.upperBound,
                Build178.keep(start: c.start.timeIntervalSince1970, end: c.end.timeIntervalSince1970, now: now,
                              back: max(defaultBack, min(back[c.channel] ?? 0, Build178.maxBack)), ahead: ahead) {
+                var image: String?
+                if Build197.keepsImage(start: c.start.timeIntervalSince1970, end: c.end.timeIntervalSince1970, now: now),
+                   let u = Build197.programImageURL(icon) {
+                    let k = u.absoluteString
+                    if let shared = interned[k] { image = shared } else { interned[k] = k; image = k }
+                }
                 programs[c.channel, default: []].append(
-                    EPGProgram(channelID: c.channel, title: title, description: desc.isEmpty ? nil : desc, start: c.start, end: c.end))
+                    EPGProgram(channelID: c.channel, title: title, description: desc.isEmpty ? nil : desc, start: c.start, end: c.end, image: image))
             }
             current = nil
         default: break

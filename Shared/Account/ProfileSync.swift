@@ -730,12 +730,8 @@ final class ProfileSync {
     private static func avatar(_ v: Any?, seed: String) -> PlaylistAvatar {
         let count = PlaylistAvatar.palettes.count
         let fallbackColor = seed.utf8.reduce(0) { ($0 &* 31 &+ Int($1)) & 0xFFFFFF } % count
-        func symbol(_ s: String?) -> String {
-            guard let s, !s.isEmpty,
-                  s.unicodeScalars.allSatisfy({ $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == ".") })
-            else { return "person" }
-            return s
-        }
+        // build 197: `sym:<naam>`, een kale symboolnaam of een oude emoji (wordt een symbool; het emoji-veld blijft in de gegevens)
+        func symbol(_ s: String?) -> String { Build197.avatarSymbol(s) }
         if let d = v as? [String: Any] {
             let c = (d["colorIndex"] as? NSNumber)?.intValue ?? (d["color"] as? NSNumber)?.intValue ?? fallbackColor
             let s = (d["symbol"] as? String) ?? (d["figure"] as? String) ?? (d["illustration"] as? String)

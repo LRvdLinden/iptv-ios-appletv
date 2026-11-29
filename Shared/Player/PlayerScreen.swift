@@ -1306,7 +1306,7 @@ struct PlayerScreen: View {
                   !player.userPickedSubtitle else { return }
             let file = try await subs.download(best)
             guard player.item.id == it.id, !player.hasExternalSubtitle, !player.userPickedSubtitle else { return }
-            player.addSubtitle(file: file, name: "\(TrackPreferences.flag(best.language)) \(best.release)", language: best.language)
+            player.addSubtitle(file: file, name: "\(TrackPreferences.tag(best.language)) · \(best.release)", language: best.language)
             flash(L("Subtitles: %@ (OpenSubtitles)", TrackPreferences.name(lang)))
         } catch {
             // build 91: fouten tonen (één keer per titel: de automatische ondertitels lopen maar één keer per titel)
