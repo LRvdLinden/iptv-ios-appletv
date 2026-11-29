@@ -2,8 +2,9 @@
 // zolang oude apps die nodig hebben). Gebruikt door device-auth (get_profiles/put_profiles, watch_stats, onderhoud) en
 // push (profielnamen bij herinneringen). Logica in profiles.ts; contract in docs/ACCOUNT.md ("Build 146").
 import { seal, unseal } from "./sealed.ts";
+import { effectivePlanRow } from "./premium.ts";
 import {
-  cleanProfiles, legacyMode, type LegacyMode, liveCount, mergeProfiles, needsMirror, PROFILES_MAX_BYTES, sameList,
+  cleanProfiles, legacyMode, limitPlainKids, type LegacyMode, liveCount, mergeProfiles, needsMirror, PROFILES_MAX_BYTES, sameList,
 } from "./profiles.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -26,6 +27,15 @@ export async function currentMode(db: Db): Promise<LegacyMode> {
 }
 export const resetModeCache = () => { modeCache = null; };
 
+/** Heeft dit account Lifetime-niveau (zoals effectivePlanRow)? Bij een fout: ja (dan wordt er niets weggehaald). */
+async function hasLifetime(db: Db, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.from("account_plans").select("plan,source,premium_until").eq("user_id", userId).maybeSingle();
+    if (error) return true;
+    return effectivePlanRow(data ?? null)?.plan === "lifetime";
+  } catch { return true; }
+}
+
 /** De profielen van een account (versleutelde lijst samengevoegd met wat oude apps in de leesbare kopie schreven). */
 export async function readProfiles(db: Db, userId: string): Promise<{ list: Obj[]; row: ProfilesRow | null; sealedList: Obj[] }> {
   const { data: row, error } = await db.from("account_data").select(COLS).eq("user_id", userId).maybeSingle();
@@ -36,7 +46,9 @@ export async function readProfiles(db: Db, userId: string): Promise<{ list: Obj[
     const o = await unseal(row.sealed).catch(() => { throw new Error("decrypt_failed"); });
     sealedList = cleanProfiles(o?.profiles) ?? [];
   }
-  const plain = row.plain_cleared ? [] : cleanProfiles(row.profiles) ?? [];
+  let plain = row.plain_cleared ? [] : cleanProfiles(row.profiles) ?? [];
+  // build 201: kinderprofielen horen bij Lifetime; wat een gratis account rechtstreeks in de kopie zette, telt niet
+  if (plain.some((p) => p?.kids === true)) plain = limitPlainKids(plain, sealedList, !!row.sealed, await hasLifetime(db, userId));
   return { list: plain.length ? mergeProfiles(sealedList, plain) : sealedList, row: row as ProfilesRow, sealedList };
 }
 

@@ -50,6 +50,10 @@
 //               zijn eerste sandbox-aankoop; het antwoord heeft dan ook sandbox: "temporary"|"expired" en sandbox_until.
 //   funnel      (POST, zonder inloggen, {step, platform, build, product?, error?}) -> altijd 200 {ok:true} (ongeldig:
 //               {ok:false}); anonieme dagtelling van de betaalstappen (_shared/funnel.ts, tabel billing_funnel_daily)
+// Build 201 (paywall-gaten, docs/ACCOUNT.md "Build 201"): checkout guest zonder plan -> 400 plan_required zodra Premium voor web en
+//   Android meedoet; claim -> 409 legacy_offer_closed voor een oude gast-Lifetime van na de overgang; apple_verify weigert het
+//   oude Apple-Lifetime-product na de overgang (400 bad_transaction, reason legacy_product_closed) en zet een ingetrokken
+//   abonnement niet terug (409 transaction_revoked).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
 import { clientIp } from "../_shared/ip.ts";
@@ -68,7 +72,7 @@ import { claimByEmail, claimToken, grantGuest } from "../_shared/guest_store.ts"
 import { codesGenerate, codesStats } from "../_shared/lifetime_codes.ts";
 import { sameSecret } from "../newsletter/logic.ts";
 import { funnelEvent } from "../_shared/funnel.ts";
-import { effectivePlanRow, isTestUser, normalizePremium, publicPremium } from "../_shared/premium.ts";
+import { appleLegacyRefusal, guestLegacyAllowed, effectivePlanRow, isTestUser, normalizePremium, publicPremium } from "../_shared/premium.ts";
 const normalizePremiumNull = () => normalizePremium(null);
 import { claimSubToken } from "../_shared/premium_store.ts";
 import { appleSubscription, isPremiumPlan, portal, premiumCheckout, premiumSetup, premiumState, refresh, syncStripeSub } from "./premium.ts";
@@ -207,6 +211,11 @@ Deno.serve(async (req) => {
       if (!cfg.secretKey) { console.log("billing checkout guest: billing_unavailable"); return json({ error: "billing_unavailable" }, 503); }
       if (body.waiver !== true) return json({ error: "waiver_required" }, 400);
       if (await rateLimited(`billing:ip:${clientIp(req)}`, 30, 600)) return json({ error: "rate_limited" }, 429);
+      // build 201: de oude gast-Lifetime (€ 4,99, zonder plan) bestaat alleen nog zolang Premium voor web en Android niet meedoet;
+      // daarna 400 plan_required (een gast kiest een plan, of logt in: een bestaand account houdt zijn eigen legacy_offer)
+      try {
+        if (!guestLegacyAllowed((await loadSettings(admin)).premium)) return json({ error: "plan_required" }, 400);
+      } catch (e) { console.error("billing checkout guest premium", e instanceof Error ? e.message.slice(0, 60) : "fout"); return json({ error: "unavailable" }, 503); }
       const lang = normalizeLang(body.lang), token = newClaimToken();
       const r = await stripe(cfg.secretKey, "POST", "checkout/sessions",
         guestCheckoutParams({ lang, automaticTax: cfg.automaticTax, waiverAt: new Date().toISOString(), claimToken: token }),
@@ -354,6 +363,8 @@ Deno.serve(async (req) => {
         if (c.result === "invalid") return json({ error: "claim_invalid" }, 400);
         if (c.result === "expired") return json({ error: "claim_expired" }, 400);
         if (c.result === "revoked") return json({ error: "claim_invalid", reason: "revoked" }, 400);
+        // build 201: een gastaankoop van de oude Lifetime (€ 4,99) van ná de Premium-overgang wordt niet meer gekoppeld
+        if (c.result === "legacy_closed") return json({ error: "legacy_offer_closed" }, 409);
         if (c.result === "owned_by_other_account") return json({ error: "owned_by_other_account" }, 409);
       }
       const byMail = await claimByEmail(admin, uid);
@@ -375,6 +386,16 @@ Deno.serve(async (req) => {
       if (!t.ok) {
         console.log("billing apple_verify", t.error);
         return t.error === "revoked" ? json({ error: "transaction_revoked" }, 409) : json({ error: "bad_transaction", reason: t.error }, 400);
+      }
+      // build 201: het oude Apple-Lifetime-product (€ 4,99) is server-side dicht zodra Premium voor de Apple-groep meedoet (of voor
+      // een nieuw web-/Android-account); een aankoop van vóór die overgang blijft geldig
+      if (t.tx.plan === "lifetime") {
+        try {
+          if (appleLegacyRefusal((await loadSettings(admin)).premium, { purchasedAt: t.tx.purchasedAt, createdAt: user.created_at })) {
+            console.log("billing apple_verify", "legacy_product_closed");
+            return json({ error: "bad_transaction", reason: "legacy_product_closed" }, 400);
+          }
+        } catch (e) { console.error("billing apple_verify legacy settings", e instanceof Error ? e.message.slice(0, 60) : "fout"); }
       }
       // build 193: sandbox (TestFlight, App Review) geeft alleen een testaccount blijvend Lifetime; anders 3 dagen, eenmalig
       let testUser = false;

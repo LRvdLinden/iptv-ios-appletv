@@ -135,6 +135,27 @@ export function appleLegacyBlocked(s: PremiumSettings, group: PaidGroup, created
   return Number.isFinite(c) && Number.isFinite(f) && c >= f;
 }
 
+/**
+ * Build 201: mag een gast (zonder account) nog de oude Lifetime van € 4,99 kopen (checkout zonder plan)? Alleen zolang Premium
+ * voor de groep web en Android niet meedoet (anders 400 plan_required). Een bestaand account houdt zijn legacy_offer via de
+ * ingelogde checkout; voor een gast is dat niet vast te stellen, dus kiest een gast een plan.
+ */
+export const guestLegacyAllowed = (s: PremiumSettings, now = Date.now()) => !groupOn(s, "other", now);
+
+/**
+ * Build 201: server-side tegenhanger van appleLegacyBlocked (die alleen een UI-vlag was): weigert een aankoop van het OUDE
+ * Apple-Lifetime-product (€ 4,99) bij apple_verify. Geweigerd als Premium voor de Apple-groep aan staat op het moment van
+ * AANKOOP (purchasedAt, anders nu) of als het account zo'n web-/Android-account is dat Premium moet kopen (appleLegacyBlocked,
+ * gerekend op het moment van aankoop). Een aankoop van vóór die momenten blijft geldig en claimbaar (ook later, ook op een
+ * nieuw account: de aankoop zelf is ouder dan de overgang). Het nieuwe Premium-product (€ 49,99) valt hier nooit onder.
+ */
+export function appleLegacyRefusal(s: PremiumSettings, i: { purchasedAt?: string | null; createdAt?: string | null }, now = Date.now()): boolean {
+  const at = ms(i.purchasedAt ?? null);
+  const when = Number.isFinite(at) ? at : now;
+  if (groupOn(s, "apple", when)) return true;
+  return appleLegacyBlocked(s, "apple", i.createdAt, false, when);
+}
+
 export function premiumView(i: PremiumInput): PremiumView & { access: "full" | "activate" | null } {
   const s = i.settings, now = i.now ?? Date.now();
   const test = i.test ?? isTestUser(s, i.userId);
@@ -452,6 +473,42 @@ export function appleProduct(tx: Record<string, any>): AppleProductKind {
   const trial = tx.offerDiscountType === "FREE_TRIAL" || (Number(tx.offerType) === 1 && Number(tx.price) === 0);
   const revoked = tx.revocationDate !== undefined && tx.revocationDate !== null;
   return { kind: "subscription", plan, status: revoked ? "revoked" : trial ? "trialing" : "active", expires_at: msIso(tx.expiresDate), trial: trial && !revoked };
+}
+/**
+ * Build 201: mag deze Apple-informatie (apple_verify of notificatie) een bestaand abonnement overschrijven? Pure regel, getest in
+ * premium_test.ts. Een afgespeelde (eerder onderschepte) JWS of een notificatie in verkeerde volgorde mag nooit een
+ * teruggestort (revoked) of verlopen abonnement weer actief maken.
+ *  - revoked blijft revoked, tenzij het een echt nieuwe aankoop is: een andere transactie die ná de intrekking is gekocht;
+ *  - nooit een oudere ondertekening (signedAt) of een korter einde (expires_at) dan wat er staat;
+ *  - een verlopen abonnement verlengt alleen met een later einde (nieuwere transactie).
+ * Zonder bekende gegevens (nieuwe rij, of de database kent signedAt nog niet) geldt alleen wat wél te vergelijken is.
+ */
+export type AppleGuardPrev = {
+  status: string; expires_at: string | null; apple_signed_at?: string | null; apple_last_transaction_id?: string | null; revoked_at?: string | null;
+} | null | undefined;
+export type AppleGuardInput = {
+  status: SubStatus; expires_at: string | null; signedAt?: string | null; transactionId?: string | null; purchasedAt?: string | null;
+};
+export type AppleGuardResult = { accept: true } | { accept: false; reason: "revoked" | "stale" | "older_period" | "not_newer" };
+export function appleSubGuard(prev: AppleGuardPrev, inc: AppleGuardInput): AppleGuardResult {
+  if (!prev) return { accept: true };
+  const terminal = inc.status === "revoked";
+  if (prev.status === "revoked") {
+    if (terminal) return { accept: true };
+    const rev = ms(prev.revoked_at ?? null), bought = ms(inc.purchasedAt ?? null);
+    const sameTx = !!inc.transactionId && inc.transactionId === prev.apple_last_transaction_id;
+    // echt nieuwe aankoop: andere transactie, gekocht na de intrekking (zonder bekend moment van intrekken: nooit)
+    if (!sameTx && Number.isFinite(rev) && Number.isFinite(bought) && bought > rev) return { accept: true };
+    return { accept: false, reason: "revoked" };
+  }
+  const ps = ms(prev.apple_signed_at ?? null), is = ms(inc.signedAt ?? null);
+  if (Number.isFinite(ps) && Number.isFinite(is) && is < ps) return { accept: false, reason: "stale" };
+  const pe = ms(prev.expires_at), ie = ms(inc.expires_at);
+  if (!terminal && Number.isFinite(pe) && Number.isFinite(ie)) {
+    if (ie < pe) return { accept: false, reason: "older_period" };
+    if (prev.status === "expired" && inc.status !== "expired" && ie <= pe) return { accept: false, reason: "not_newer" };
+  }
+  return { accept: true };
 }
 /** Wat een App Store Server Notification met een abonnement doet (status), of "ignore". */
 export function appleNotifyStatus(type: string, subtype: string | null | undefined, renewal?: { autoRenewStatus?: unknown } | null):

@@ -93,6 +93,24 @@ export function addsKidsProfile(stored: Obj[], incoming: Obj[], nowMs = Date.now
   return false;
 }
 
+/**
+ * Build 201: de leesbare kopie (account_data.profiles) kan rechtstreeks door de gebruiker beschreven worden (oude apps,
+ * REST). Zonder Lifetime geldt daar dezelfde regel als bij put_profiles: een kinderprofiel dat NIET al als kinderprofiel in de
+ * versleutelde lijst (de bron van waarheid) staat, telt niet mee: `kids` wordt weggehaald (de versleutelde versie van het
+ * profiel, als die er is, houdt zijn eigen waarde: samenvoegen bewaart velden die de winnaar niet heeft). Met Lifetime of
+ * zonder versleutelde lijst (nog niet overgezet) verandert er niets.
+ */
+export function limitPlainKids(plain: Obj[], sealed: Obj[], hasSealed: boolean, lifetime: boolean): Obj[] {
+  if (lifetime || !hasSealed) return plain;
+  const existing = new Set<string>();
+  for (const p of sealed) if (isObj(p) && !isTomb(p) && p.kids === true) existing.add(key(p));
+  return plain.map((p) => {
+    if (!isObj(p) || isTomb(p) || p.kids !== true || existing.has(key(p))) return p;
+    const { kids: _drop, ...rest } = p;
+    return rest;
+  });
+}
+
 /** Aantal profielen zonder tombstones (voor het beheer: account_data.profile_count). */
 export const liveCount = (list: Obj[]) => list.filter((p) => isObj(p) && !isTomb(p)).length;
 

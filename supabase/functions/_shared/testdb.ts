@@ -16,12 +16,14 @@ export function fakeDb(unique: Record<string, string[]> = {}, rpcs: Record<strin
     const rows = () => tab(table).filter((r) => f.every((fn) => fn(r)));
     const run = () => {
       if (op === "update") {
+        const done: Row[] = [];
         for (const r of rows()) {
           const next = { ...r, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) };
           if (clash(table, next, r)) return { data: null, error: { code: "23505" } };
           Object.assign(r, next);
+          done.push({ ...r });
         }
-        return { data: null, error: null };
+        return { data: done, error: null };
       }
       if (op === "delete") { const del = new Set(rows()); t[table] = tab(table).filter((r) => !del.has(r)); return { data: null, error: null }; }
       return { data: rows().slice(0, lim).map((r) => ({ ...r })), error: null };
@@ -46,8 +48,11 @@ export function fakeDb(unique: Record<string, string[]> = {}, rpcs: Record<strin
       upsert: (o: Row, opts?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
         const k = opts?.onConflict ?? "id", cur = tab(table).find((r) => r[k] === o[k]);
         const clean = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-        if (cur) { if (!opts?.ignoreDuplicates) Object.assign(cur, clean); } else tab(table).push({ id: seq++, ...clean });
-        return Promise.resolve({ data: null, error: null });
+        let row: Row;
+        if (cur) { if (!opts?.ignoreDuplicates) Object.assign(cur, clean); row = cur; } else { row = { id: seq++, ...clean }; tab(table).push(row); }
+        // build 201: ook .select("id").single() na een upsert (zoals supabase-js)
+        const res = { data: null, error: null };
+        return Object.assign(Promise.resolve(res), { select: () => ({ single: () => Promise.resolve({ data: { ...row }, error: null }) }) });
       },
     };
     return b;

@@ -107,11 +107,11 @@ import { openRows, privateKey, sealedStream } from "./watch.ts";
 import {
   featureLocked, limitsFor, normalizePlan, normalizePlatform, PLAN_DEFAULTS, platformFromDevice, type PlanRow,
 } from "../_shared/plans.ts";
-import { accessFor, ACTIVATION_REQUIRED, normalizeIap, normalizeLifetime, paidGroup } from "../_shared/lifetime.ts";
-import { effectivePlanRow, groupOn, isTestUser, normalizePremium, premiumView } from "../_shared/premium.ts";
-import { premiumInfo } from "../_shared/premium_store.ts";
+import { ACTIVATION_REQUIRED, normalizeIap, normalizeLifetime } from "../_shared/lifetime.ts";
+import { effectivePlanRow, normalizePremium } from "../_shared/premium.ts";
 import { type AllSettings, buildEntitlements, loadSettings } from "../_shared/lifetime_store.ts";
 import { claimByEmail } from "../_shared/guest_store.ts";
+import { activationRequiredFor } from "../_shared/access.ts";
 import {
   BODY_MAX as CRASH_BODY_MAX, cleanCrash, PER_ACCOUNT_PER_HOUR, PER_DEVICE_PER_HOUR, PER_IP_PER_HOUR, validAppKey,
 } from "./crash.ts";
@@ -189,24 +189,8 @@ async function appSettings(): Promise<AllSettings> {
 // onbekend = groep "other" (Android/web, de strenge kant: de Apple-apps registreren hun apparaat altijd met hun platform).
 // Build 181: doet de platformgroep mee voor Premium, dan beslist premiumView (plan nodig en niet actief = "activate").
 async function activationRequired(user: Authed, body: Record<string, unknown>): Promise<boolean> {
-  const s = await appSettings();
-  const test = isTestUser(s.premium, user.id);
-  const premiumMaybe = s.premium.enabled || test;
-  if (!s.lifetime.enabled && !premiumMaybe) return false;
-  const [{ data, error }, platform] = await Promise.all([
-    admin.from("account_plans").select("plan,source,premium_until").eq("user_id", user.id).maybeSingle(),
-    callerPlatform(user.id, body).catch(() => null),
-  ]);
-  if (error) { console.error("account_plans", error.message); return false; }
-  const now = Date.now();
-  const row = effectivePlanRow(data ?? null, now);
-  if (premiumMaybe && groupOn(s.premium, paidGroup(platform), now, test)) {
-    const info = await premiumInfo(admin, user.id).catch(() => null);
-    if (!info) return false; // storing: afspelen mag door (de streamlimiet blijft gelden)
-    return premiumView({ settings: s.premium, now, userId: user.id, createdAt: user.created_at, platform, planRow: row, ...info, test }).access === "activate";
-  }
-  if (!s.lifetime.enabled) return false;
-  return accessFor(s.lifetime, row?.plan, user.created_at, now, platform).access === "activate";
+  // build 201: de regel staat in _shared/access.ts (ook gebruikt door web-proxy, ratings en introdb)
+  return await activationRequiredFor(admin, await appSettings(), user, () => callerPlatform(user.id, body));
 }
 // Platform van de aanvraag (body.platform), anders van het geregistreerde apparaat (body.device_id of het opgegeven platform).
 async function callerPlatform(userId: string, body: Record<string, unknown>, devicePlatform?: string | null) {

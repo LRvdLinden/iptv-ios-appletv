@@ -128,3 +128,57 @@ select pg_temp.ok((select minutes = 45 and plays = 3 and title = 'enc1:T' and pr
   from public.account_watch_stats where item_key = 'h:abc'), 'opgeteld, unieke afleveringen');
 select pg_temp.ok((select title = 'enc1:D' and minutes = 120 from public.account_watch_stats where item_key = 'm1'), 'zelfde sleutel versleuteld');
 select pg_temp.ok((select count(*) from public.account_watch_stats where item_key like 't:%' or title not like 'enc1:%') = 0, 'niets leesbaars over');
+
+-- ================= build 201: kinderprofielen via de leesbare kopie horen bij Lifetime =================
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-8000-0000000004a1', 'gratis@example.invalid'),
+  ('00000000-0000-4000-8000-0000000004a2', 'lifetime@example.invalid'),
+  ('00000000-0000-4000-8000-0000000004a3', 'abo-verlopen@example.invalid'),
+  ('00000000-0000-4000-8000-0000000004a4', 'abo-actief@example.invalid');
+insert into public.account_plans (user_id, plan, source, premium_until) values
+  ('00000000-0000-4000-8000-0000000004a2', 'lifetime', 'legacy', null),
+  ('00000000-0000-4000-8000-0000000004a3', 'lifetime', 'subscription', now() - interval '1 day'),
+  ('00000000-0000-4000-8000-0000000004a4', 'lifetime', 'subscription', now() + interval '10 days');
+select pg_temp.ok(not public.bingr_is_lifetime('00000000-0000-4000-8000-0000000004a1') and public.bingr_is_lifetime('00000000-0000-4000-8000-0000000004a2')
+  and not public.bingr_is_lifetime('00000000-0000-4000-8000-0000000004a3') and public.bingr_is_lifetime('00000000-0000-4000-8000-0000000004a4'), 'kids: bingr_is_lifetime (gratis, Lifetime, verlopen en lopend abonnement)');
+update public.app_settings set value = '"mirror"' where key = 'profiles_legacy';
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a1"}';
+-- gratis: een nieuw kinderprofiel via de kopie verliest `kids`; de rest (ook de volgorde) blijft
+insert into public.account_data (user_id, profiles) values ('00000000-0000-4000-8000-0000000004a1',
+  '[{"id":"P1","name":"Hoofd","isMain":true,"order":0},{"id":"K1","name":"Kind","kids":true,"order":1},{"id":"K2","kids":true,"deleted":true,"deletedAt":"2026-10-01T00:00:00Z"},{"id":"P9","name":"Gewoon","kids":false}]');
+reset role; reset request.jwt.claims;
+select pg_temp.ok((select profiles -> 1 ? 'kids' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1') = false, 'kids: gratis, nieuw kinderprofiel verliest kids');
+select pg_temp.ok((select profiles -> 1 ->> 'name' = 'Kind' and profiles -> 0 ->> 'id' = 'P1' and jsonb_array_length(profiles) = 4 and profiles -> 3 ->> 'kids' = 'false' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1'), 'kids: gratis, volgorde en andere velden blijven');
+select pg_temp.ok((select (profiles -> 2 ->> 'kids')::boolean from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1'), 'kids: een tombstone blijft zoals hij is');
+-- een bestaand kinderprofiel (al in de kopie, door de functies gezet) blijft staan als de app de lijst opnieuw schrijft; een nieuw verliest kids
+update public.account_data set profiles = '[{"id":"P1","isMain":true},{"id":"K7","name":"Bestaand","kids":true}]' where user_id = '00000000-0000-4000-8000-0000000004a1';
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a1"}';
+update public.account_data set profiles = '[{"id":"P1","isMain":true},{"id":"k7","name":"Bestaand","kids":true},{"id":"K8","name":"Nieuw","kids":true}]' where user_id = '00000000-0000-4000-8000-0000000004a1';
+reset role; reset request.jwt.claims;
+select pg_temp.ok((select profiles -> 1 ->> 'kids' = 'true' and (profiles -> 2 ? 'kids') = false from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1'), 'kids: bestaand kinderprofiel (ook andere hoofdletters) blijft, nieuw verliest kids');
+-- een bestaand gewoon profiel dat kinderprofiel wordt: gestript
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a1"}';
+update public.account_data set profiles = '[{"id":"P1","isMain":true,"kids":true},{"id":"K7","name":"Bestaand","kids":true}]' where user_id = '00000000-0000-4000-8000-0000000004a1';
+reset role; reset request.jwt.claims;
+select pg_temp.ok((select (profiles -> 0 ? 'kids') = false and profiles -> 1 ->> 'kids' = 'true' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1'), 'kids: een profiel dat kinderprofiel wordt, verliest kids');
+-- Lifetime en lopend abonnement: ongemoeid
+set role authenticated;
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a2"}';
+insert into public.account_data (user_id, profiles) values ('00000000-0000-4000-8000-0000000004a2', '[{"id":"K1","kids":true,"name":"Kind"}]');
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a4"}';
+insert into public.account_data (user_id, profiles) values ('00000000-0000-4000-8000-0000000004a4', '[{"id":"K1","kids":true,"name":"Kind"}]');
+set request.jwt.claims = '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000004a3"}';
+insert into public.account_data (user_id, profiles) values ('00000000-0000-4000-8000-0000000004a3', '[{"id":"K1","kids":true,"name":"Kind"}]');
+reset role; reset request.jwt.claims;
+select pg_temp.ok((select profiles -> 0 ->> 'kids' = 'true' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a2'), 'kids: Lifetime houdt kids');
+select pg_temp.ok((select profiles -> 0 ->> 'kids' = 'true' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a4'), 'kids: lopend abonnement houdt kids');
+select pg_temp.ok((select profiles -> 0 ? 'kids' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a3') = false, 'kids: verlopen abonnement = gratis');
+-- de functies (service role) schrijven ongemoeid
+set request.jwt.claims = '{"role":"service_role"}';
+update public.account_data set profiles = '[{"id":"K1","kids":true}]' where user_id = '00000000-0000-4000-8000-0000000004a1';
+reset request.jwt.claims;
+select pg_temp.ok((select profiles -> 0 ->> 'kids' = 'true' from public.account_data where user_id = '00000000-0000-4000-8000-0000000004a1'), 'kids: service role ongemoeid');
+update public.app_settings set value = '"auto"' where key = 'profiles_legacy';

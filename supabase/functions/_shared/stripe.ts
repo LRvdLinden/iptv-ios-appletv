@@ -5,7 +5,7 @@ import { formEncode } from "./billing.ts";
 export type StripeResult = { ok: boolean; status: number; body: Record<string, unknown> };
 export class StripeUnavailable extends Error {}
 
-export async function stripe(key: string, method: "GET" | "POST", path: string, params: [string, string][] = [],
+export async function stripe(key: string, method: "GET" | "POST" | "DELETE", path: string, params: [string, string][] = [],
   opts: { idempotencyKey?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<StripeResult> {
   const f = opts.fetch ?? fetch;
   const qs = params.length ? formEncode(params) : "";

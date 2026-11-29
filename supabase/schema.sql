@@ -4486,6 +4486,23 @@ alter table public.account_data add column if not exists plain_cleared boolean n
 -- Rechtstreeks schrijven door een app (PostgREST met de sessie van de gebruiker, rol authenticated): de versleutelde lijst
 -- en de beheervelden kan de app niet aanraken; legacy_at en profile_count worden gezet. Met profiles_legacy = "off":
 -- weigeren (42501 -> PostgREST 403, hint bingr_profiles_moved). Schrijven door de functies (service role) gaat ongemoeid.
+-- build 201: heeft dit account Lifetime (of een lopend abonnement)? Zelfde betekenis als effectivePlanRow in de functies: een
+-- abonnementsspiegel of tijdelijke sandbox-Lifetime met premium_until voorbij telt niet. Zonder tabel account_plans (unittest)
+-- of zonder account: true (dan niets weghalen).
+create or replace function public.bingr_is_lifetime(p_user uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare r record;
+begin
+  if to_regclass('public.account_plans') is null then return true; end if;
+  select plan, source, premium_until into r from public.account_plans where user_id = p_user;
+  if not found or r.plan is distinct from 'lifetime' then return false; end if;
+  if r.source = 'subscription' or (r.source = 'purchase' and r.premium_until is not null) then
+    return r.premium_until is not null and r.premium_until > now();
+  end if;
+  return true;
+end $$;
+revoke all on function public.bingr_is_lifetime(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_is_lifetime(uuid) to service_role;
 create or replace function public.bingr_account_data_legacy() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare role text := coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', '');
@@ -4496,6 +4513,18 @@ begin
   if coalesce(mode, 'mirror') = 'off' then
     raise exception 'profiles_moved' using errcode = '42501', hint = 'bingr_profiles_moved',
       detail = 'Profiles are stored via device-auth (get_profiles / put_profiles) since build 146.';
+  end if;
+  -- build 201: kinderprofielen horen bij Lifetime (zelfde regel als put_profiles in device-auth): een account zonder Lifetime kan
+  -- via deze rechtstreekse route geen NIEUW kinderprofiel toevoegen of een profiel kinderprofiel maken (`kids` wordt weggehaald);
+  -- een kinderprofiel dat al in de bestaande kopie stond, blijft staan.
+  if jsonb_typeof(new.profiles) = 'array' and not public.bingr_is_lifetime(new.user_id) then
+    new.profiles := coalesce((
+      select jsonb_agg(case
+        when e->>'kids' = 'true' and coalesce(e->>'deleted', 'false') <> 'true' and not exists (
+          select 1 from jsonb_array_elements(case when tg_op = 'UPDATE' and jsonb_typeof(old.profiles) = 'array' then old.profiles else '[]'::jsonb end) o
+           where jsonb_typeof(o) = 'object' and lower(o->>'id') = lower(e->>'id') and o->>'kids' = 'true' and coalesce(o->>'deleted', 'false') <> 'true')
+        then e - 'kids' else e end order by n)
+      from jsonb_array_elements(new.profiles) with ordinality as t(e, n)), '[]'::jsonb);
   end if;
   if tg_op = 'UPDATE' then
     new.sealed := old.sealed; new.sealed_at := old.sealed_at;
@@ -5243,6 +5272,12 @@ alter table public.premium_subscriptions enable row level security;
 revoke all on public.premium_subscriptions from anon, authenticated;
 create index if not exists premium_subscriptions_user_idx on public.premium_subscriptions (user_id, access_until desc);
 create index if not exists premium_subscriptions_unclaimed_idx on public.premium_subscriptions (claim_email_hash) where user_id is null;
+-- build 201: afgespeelde of omgekeerde Apple-berichten mogen een ingetrokken of verlopen abonnement niet terugzetten
+-- (appleSubGuard in _shared/premium.ts): laatst geaccepteerde ondertekening en transactie, en het moment van intrekken.
+alter table public.premium_subscriptions add column if not exists apple_signed_at timestamptz;
+alter table public.premium_subscriptions add column if not exists apple_last_transaction_id text check (apple_last_transaction_id is null or apple_last_transaction_id ~ '^[0-9]{1,32}$');
+alter table public.premium_subscriptions add column if not exists revoked_at timestamptz;
+update public.premium_subscriptions set revoked_at = updated_at where status = 'revoked' and revoked_at is null;
 
 create table if not exists public.premium_trials (
   user_id         uuid primary key references auth.users(id) on delete cascade,
@@ -5252,6 +5287,115 @@ create table if not exists public.premium_trials (
 );
 alter table public.premium_trials enable row level security;
 revoke all on public.premium_trials from anon, authenticated;
+
+-- build 201: proefregister dat NIET meeverwijdert met het account (premium_trials gaat mee met on delete cascade; daardoor kon
+-- een proef herhaald worden met verwijderen en opnieuw aanmelden). Alleen hashes, geen e-mailadressen:
+--   email_hash       = SHA-256 van het genormaliseerde adres (bingr_trial_email_hash: kleine letters, zonder +tag, Gmail zonder punten)
+--   card_fingerprint = Stripe-vingerafdruk van de kaart (card.fingerprint), best effort uit de webhook
+-- Een rij ontstaat alleen bij een daadwerkelijk gestarte proef (trigger op premium_trials en bingr_premium_trial_check), nooit
+-- bij het aanmaken of verwijderen van een account. Bewaartermijn 24 maanden (bingr_premium_sweep).
+create table if not exists public.premium_trial_register (
+  id                     bigserial primary key,
+  email_hash             text unique check (email_hash is null or email_hash ~ '^[0-9a-f]{64}$'),
+  card_fingerprint       text check (card_fingerprint is null or char_length(card_fingerprint) <= 64),
+  stripe_subscription_id text unique check (stripe_subscription_id is null or stripe_subscription_id ~ '^sub_[A-Za-z0-9]+$'),
+  provider               text not null default 'stripe' check (provider in ('stripe', 'apple')),
+  started_at             timestamptz not null default now()
+);
+alter table public.premium_trial_register enable row level security;
+revoke all on public.premium_trial_register from anon, authenticated;
+create index if not exists premium_trial_register_fp_idx on public.premium_trial_register (card_fingerprint) where card_fingerprint is not null;
+create index if not exists premium_trial_register_started_idx on public.premium_trial_register (started_at);
+
+create or replace function public.bingr_trial_email_hash(p_email text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare e text := lower(btrim(coalesce(p_email, ''))); l text; d text;
+begin
+  if char_length(e) < 3 or position('@' in e) < 2 then return null; end if;
+  l := split_part(e, '@', 1);
+  d := substr(e, char_length(l) + 2);
+  l := split_part(l, '+', 1);
+  if d in ('gmail.com', 'googlemail.com') then l := replace(l, '.', ''); d := 'gmail.com'; end if;
+  if l = '' or d = '' then return null; end if;
+  return encode(sha256(convert_to(l || '@' || d, 'UTF8')), 'hex');
+end $$;
+
+-- Trigger: een gestarte proef (rij in premium_trials) komt ook in het register (blijft na het verwijderen van het account).
+create or replace function public.bingr_premium_trial_register_trg() returns trigger
+language plpgsql security definer set search_path = public, auth as $$
+declare em text; h text; sid text;
+begin
+  select u.email into em from auth.users u where u.id = new.user_id;
+  h := public.bingr_trial_email_hash(em);
+  if h is null then return new; end if;
+  select s.stripe_subscription_id into sid from public.premium_subscriptions s where s.id = new.subscription_id;
+  insert into public.premium_trial_register (email_hash, stripe_subscription_id, provider, started_at)
+  values (h, sid, new.provider, new.started_at) on conflict do nothing;
+  return new;
+exception when others then
+  return new;   -- het register mag het starten van een proef nooit breken
+end $$;
+revoke all on function public.bingr_premium_trial_register_trg() from public, anon, authenticated;
+drop trigger if exists bingr_premium_trial_register on public.premium_trials;
+create trigger bingr_premium_trial_register after insert on public.premium_trials
+  for each row execute function public.bingr_premium_trial_register_trg();
+-- bestaande proeven eenmalig in het register (herhaalbaar)
+insert into public.premium_trial_register (email_hash, stripe_subscription_id, provider, started_at)
+select public.bingr_trial_email_hash(u.email), s.stripe_subscription_id, t.provider, t.started_at
+  from public.premium_trials t join auth.users u on u.id = t.user_id left join public.premium_subscriptions s on s.id = t.subscription_id
+ where public.bingr_trial_email_hash(u.email) is not null
+on conflict do nothing;
+
+-- Heeft dit account (of een eerder account met hetzelfde adres) al een proef gehad? Voor trial_eligible (premiumInfo).
+create or replace function public.bingr_premium_trial_seen(p_user uuid) returns boolean
+language plpgsql stable security definer set search_path = public, auth as $$
+declare h text;
+begin
+  select public.bingr_trial_email_hash(u.email) into h from auth.users u where u.id = p_user;
+  return h is not null and exists (select 1 from public.premium_trial_register r where r.email_hash = h);
+end $$;
+revoke all on function public.bingr_premium_trial_seen(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_premium_trial_seen(uuid) to service_role;
+
+-- Webhook: een Stripe-abonnement met proef. Terug 'new' (geregistreerd), 'same' (dit abonnement stond er al) of 'repeat' (het
+-- e-mailadres of de kaart had al een proef: de aanroeper zegt dit abonnement op en geeft geen proef). p_email alleen voor
+-- gasten (zonder account); anders komt het adres uit het account. Er wordt niets geregistreerd bij 'repeat'.
+create or replace function public.bingr_premium_trial_check(p_user uuid, p_email text, p_fingerprint text, p_stripe_sub text) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare h text; fp text; em text := p_email; r record;
+begin
+  if coalesce(p_stripe_sub, '') !~ '^sub_[A-Za-z0-9]+$' then return 'invalid'; end if;
+  if em is null and p_user is not null then select u.email into em from auth.users u where u.id = p_user; end if;
+  h := public.bingr_trial_email_hash(em);
+  fp := nullif(left(coalesce(p_fingerprint, ''), 64), '');
+  select * into r from public.premium_trial_register where stripe_subscription_id = p_stripe_sub for update;
+  if found then
+    -- dit abonnement is al geregistreerd: aanvullen wat ontbreekt; botst dat met een ander, dan is het een herhaling
+    if r.email_hash is null and h is not null then
+      if exists (select 1 from public.premium_trial_register x where x.email_hash = h) then return 'repeat'; end if;
+      update public.premium_trial_register set email_hash = h where id = r.id;
+      r.email_hash := h;
+    end if;
+    if r.card_fingerprint is null and fp is not null then
+      if exists (select 1 from public.premium_trial_register x where x.card_fingerprint = fp and x.id <> r.id and x.email_hash is distinct from r.email_hash) then return 'repeat'; end if;
+      update public.premium_trial_register set card_fingerprint = fp where id = r.id;
+    end if;
+    return 'same';
+  end if;
+  -- dezelfde proef, al bij dit account vastgelegd (premium_trials -> dit abonnement; trigger zonder abonnements-id)
+  if p_user is not null and exists (select 1 from public.premium_trials t join public.premium_subscriptions s on s.id = t.subscription_id
+                                     where t.user_id = p_user and s.stripe_subscription_id = p_stripe_sub) then
+    update public.premium_trial_register set stripe_subscription_id = p_stripe_sub, card_fingerprint = coalesce(card_fingerprint, fp)
+     where email_hash = h and stripe_subscription_id is null;
+    return 'same';
+  end if;
+  if h is not null and exists (select 1 from public.premium_trial_register x where x.email_hash = h) then return 'repeat'; end if;
+  if fp is not null and exists (select 1 from public.premium_trial_register x where x.card_fingerprint = fp) then return 'repeat'; end if;
+  insert into public.premium_trial_register (email_hash, card_fingerprint, stripe_subscription_id, provider) values (h, fp, p_stripe_sub, 'stripe');
+  return 'new';
+end $$;
+revoke all on function public.bingr_premium_trial_check(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.bingr_premium_trial_check(uuid, text, text, text) to service_role;
 
 create table if not exists public.premium_payments (
   id              text primary key check (id ~ '^in_[A-Za-z0-9]+$'),
@@ -5369,6 +5513,8 @@ begin
                or (source = 'purchase' and plan = 'lifetime' and premium_until is not null and premium_until <= now()) loop
     if public.bingr_premium_mirror(r.user_id) in ('delete', 'update') then n := n + 1; end if;
   end loop;
+  -- build 201: het proefregister (alleen hashes) bewaren we 24 maanden
+  delete from public.premium_trial_register where started_at < now() - interval '24 months';
   return jsonb_build_object('expired', n);
 end $$;
 
@@ -5407,6 +5553,11 @@ begin
   if jsonb_typeof(v -> 'enabled') <> 'boolean' or jsonb_typeof(v -> 'show_prices_web') <> 'boolean' then raise exception 'bad_premium_settings' using errcode = '22023'; end if;
   foreach k in array array['new_from_web', 'new_from_apple', 'existing_from'] loop
     if jsonb_typeof(v -> k) not in ('null', 'string') then raise exception 'bad_premium_settings' using errcode = '22023'; end if;
+    -- build 201: een tijd zonder tijdzone zou als UTC gelezen worden (een uur of twee verschil met Amsterdam); een tijd die nu
+    -- wordt meegegeven moet dus een expliciete offset hebben (Z of +01:00). Alleen voor wat in deze aanroep staat.
+    if p_premium ? k and jsonb_typeof(p_premium -> k) = 'string'
+       and (p_premium ->> k) !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)? ?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$' then
+      raise exception 'bad_premium_settings' using errcode = '22023'; end if;
     if jsonb_typeof(v -> k) = 'string' then
       begin t := (v ->> k)::timestamptz; exception when others then raise exception 'bad_premium_settings' using errcode = '22023'; end;
       if char_length(v ->> k) > 40 then raise exception 'bad_premium_settings' using errcode = '22023'; end if;
@@ -5508,6 +5659,59 @@ begin
   if coalesce(array_length(ids, 1), 0) <> 1 then return jsonb_build_object('claimed', 0); end if;
   return public.bingr_premium_claim_email(ids[1]);
 end $$;
+
+-- build 201: de oude Lifetime van € 4,99 (billing_purchases.plan 'lifetime') van een gastaankoop wordt niet meer aan een account
+-- gekoppeld als de aankoop van NA de Premium-overgang voor web en Android is (premium.enabled en nu >= new_from_web <= paid_at):
+-- zo landt een gast-Lifetime van € 4,99 die na de overgang is gekocht, nooit op een (nieuw) account. Een aankoop van vóór de
+-- overgang blijft geldig en claimbaar, ook door een account dat pas daarna is aangemaakt ("eerst betalen, dan het account").
+-- De Premium-Lifetime (plan lifetime49) en elke andere aankoop vallen hier niet onder. Handmatig koppelen in het beheer
+-- (bingr_admin_purchase_assign) blijft altijd mogelijk.
+create or replace function public.bingr_billing_legacy_closed(p_purchase bigint) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare b record; st jsonb; nf timestamptz;
+begin
+  select plan, coalesce(paid_at, created_at) as paid_when into b from public.billing_purchases where id = p_purchase;
+  if not found or b.plan is distinct from 'lifetime' then return false; end if;
+  select value into st from public.app_settings where key = 'premium';
+  if st is null or st -> 'enabled' is distinct from 'true'::jsonb or jsonb_typeof(st -> 'new_from_web') <> 'string' then return false; end if;
+  begin nf := (st ->> 'new_from_web')::timestamptz; exception when others then return false; end;
+  return now() >= nf and b.paid_when >= nf;
+end $$;
+revoke all on function public.bingr_billing_legacy_closed(bigint) from public, anon, authenticated;
+grant execute on function public.bingr_billing_legacy_closed(bigint) to service_role;
+create or replace function public.bingr_billing_claim(p_user uuid, p_token_hash text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare b record;
+begin
+  if p_user is null or coalesce(p_token_hash, '') !~ '^[0-9a-f]{64}$' then return jsonb_build_object('result', 'invalid'); end if;
+  select * into b from public.billing_purchases where claim_token_hash = p_token_hash for update;
+  if not found then return jsonb_build_object('result', 'invalid'); end if;
+  if b.user_id = p_user then return jsonb_build_object('result', 'already_yours'); end if;
+  if b.user_id is not null or b.user_deleted_at is not null then return jsonb_build_object('result', 'owned_by_other_account'); end if;
+  if b.status in ('refunded', 'disputed') then return jsonb_build_object('result', 'revoked'); end if;
+  if b.status <> 'paid' then return jsonb_build_object('result', 'invalid'); end if;
+  if b.claim_expires_at is null or b.claim_expires_at < now() then return jsonb_build_object('result', 'expired'); end if;
+  if public.bingr_billing_legacy_closed(b.id) then return jsonb_build_object('result', 'legacy_closed'); end if;
+  return jsonb_build_object('result', case when public.bingr_billing_attach(b.id, p_user, 'stripe') then 'claimed' else 'invalid' end);
+end $$;
+create or replace function public.bingr_billing_claim_email(p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, auth as $$
+declare h text; r record; n int := 0;
+begin
+  select public.bingr_email_hash(u.email) into h from auth.users u
+   where u.id = p_user and u.email is not null and u.email_confirmed_at is not null and u.deleted_at is null;
+  if h is null then return jsonb_build_object('claimed', 0); end if;
+  for r in select id from public.billing_purchases where user_id is null and user_deleted_at is null and status = 'paid'
+             and claim_email_hash = h order by id for update loop
+    if public.bingr_billing_legacy_closed(r.id) then continue; end if;
+    if public.bingr_billing_attach(r.id, p_user, 'stripe') then n := n + 1; end if;
+  end loop;
+  return jsonb_build_object('claimed', n);
+end $$;
+revoke all on function public.bingr_billing_claim(uuid, text) from public, anon, authenticated;
+revoke all on function public.bingr_billing_claim_email(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_billing_claim(uuid, text) to service_role;
+grant execute on function public.bingr_billing_claim_email(uuid) to service_role;
 
 -- Beheer: alleen totalen (geen accounts). Per provider en plan, MRR (proeven tellen niet), Lifetime € 49,99 en omzet.
 create or replace function public.bingr_admin_premium_stats() returns jsonb

@@ -6,6 +6,8 @@
 // Sleutel: function-secret MDBLIST_API_KEY (nooit in een repo, app, antwoord of log). Cache: tabel ratings_cache, 7 dagen.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
+import { planRequiredForRequest } from "../_shared/access.ts";
+import { ACTIVATION_REQUIRED } from "../_shared/lifetime.ts";
 import { cacheKey, fresh, mdblistPaths, parseBody, PER_MINUTE, type Rating, toRatings } from "./logic.ts";
 
 const env = (k: string) => Deno.env.get(k);
@@ -54,6 +56,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const user = await authed(req);
   if (user instanceof Response) return user;
+  // build 201: een account dat nog een plan moet kiezen (activation_required) gebruikt deze dienst niet
+  if (await planRequiredForRequest(admin, req, user)) return json({ ...ACTIVATION_REQUIRED, premium: true }, 403);
   const want = parseBody(await req.json().catch(() => null));
   if (!want) return json({ error: "bad_request" }, 400);
   if (await limited(user.id)) return json({ error: "rate_limited" }, 429);

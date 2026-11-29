@@ -17,6 +17,8 @@ create function auth.uid() returns uuid language sql stable as $$
 grant execute on function auth.uid() to authenticated, anon;
 create table public.app_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
 alter table public.app_settings enable row level security;
+create table public.account_plans (user_id uuid primary key references auth.users(id) on delete cascade, plan text not null default 'free',
+  source text, premium_until timestamptz);
 create table public.account_data (
   user_id uuid primary key references auth.users(id) on delete cascade,
   profiles jsonb not null default '[]'::jsonb,

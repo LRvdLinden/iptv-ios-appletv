@@ -20,6 +20,7 @@ import { loadSettings } from "../_shared/lifetime_store.ts";
 // Build 181 (Bingr Premium, docs/ACCOUNT.md "Build 181" §7): notificaties van de drie abonnementen werken
 // premium_subscriptions bij (status, expires_at, will_renew, grace) en daarna de spiegel in account_plans. Onbekende
 // originalTransactionId = rij zonder account (wacht op apple_verify). Geeft null als het geen abonnement is.
+const msToIso = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? new Date(Number(v)).toISOString() : null);
 // deno-lint-ignore no-explicit-any
 async function premiumNotify(p: Record<string, any>): Promise<string | null> {
   const data = p?.data;
@@ -57,7 +58,12 @@ async function premiumNotify(p: Record<string, any>): Promise<string | null> {
   const r = await saveAppleSub(admin, s.premium, {
     originalTransactionId: String(orig), productId: String(t.payload.productId), plan: k.plan, status, expires_at: k.expires_at,
     trial: k.trial, will_renew: willRenew, grace_until: grace, environment: appleEnvironment(t.payload.environment),
+    // build 201: volgorde bewaken (een oudere notificatie of afgespeelde boodschap zet een ingetrokken/verlopen rij niet terug)
+    transactionId: isAppleTxId(t.payload.transactionId) ? t.payload.transactionId : null,
+    signedAt: msToIso(p.signedDate) ?? msToIso(t.payload.signedDate), purchasedAt: msToIso(t.payload.purchaseDate),
+    revokedAt: msToIso(t.payload.revocationDate) ?? (status === "revoked" ? msToIso(p.signedDate) : null),
   }, linkTo);
+  if (r.ok && r.ignored) return `premium_ignored_${r.ignored}`;
   return r.ok ? `premium_${status}_${r.userId ? r.mirror : "unlinked"}` : "premium_owned";
 }
 

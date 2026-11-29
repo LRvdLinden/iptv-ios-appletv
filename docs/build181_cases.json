@@ -1372,6 +1372,27 @@
     "foo": 1
    },
    "ok": true
+  },
+  {
+   "name": "tijd zonder tijdzone (build 201)",
+   "input": {
+    "new_from_web": "2026-11-21T12:00:00"
+   },
+   "ok": false
+  },
+  {
+   "name": "alleen een datum (build 201)",
+   "input": {
+    "existing_from": "2026-12-01"
+   },
+   "ok": false
+  },
+  {
+   "name": "tijd met Z (build 201)",
+   "input": {
+    "new_from_apple": "2026-12-05T00:00:00Z"
+   },
+   "ok": true
   }
  ],
  "stripe": [

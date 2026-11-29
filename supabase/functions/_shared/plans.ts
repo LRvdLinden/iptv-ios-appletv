@@ -133,4 +133,4 @@ export function entitlements(row: PlanRow, settings: UpgradeLink, platform: Plat
 }
 
 // 403-antwoord voor een functie die alleen bij Lifetime hoort
-export const featureLocked = (feature: "stats" | "now_watching" | "kids_profiles", plan: Plan) => ({ error: "feature_locked", feature, plan });
+export const featureLocked = (feature: "stats" | "now_watching" | "kids_profiles" | "opensubtitles", plan: Plan) => ({ error: "feature_locked", feature, plan });
