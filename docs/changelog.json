@@ -25,6 +25,26 @@
         ],
         "nl": "Alles tonen: een titel van een andere server opent nu net als in Mijn lijst, met zoeken op je andere servers of een duidelijke melding als hij nergens te vinden is.",
         "en": "See all: a title from another server now opens just like in My List, searching your other servers or showing a clear message if it cannot be found anywhere."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Verder kijken: een tegel \"Nieuwe aflevering\" speelt nu altijd de nieuwe aflevering af, vanaf het begin en via de server waar de serie vandaan komt, zonder van server te wisselen. Lukt dat niet, dan opent de seriepagina in plaats van dat er niets gebeurt. Op het web opende de tegel alleen de seriepagina; nu start de aflevering meteen.",
+        "en": "Continue watching: a \"New episode\" tile now always plays the new episode from the start, through the server the series comes from, without switching servers. If that fails, the series page opens instead of nothing happening. On the web the tile only opened the series page; now the episode starts right away."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "android",
+          "androidtv"
+        ],
+        "nl": "Mijn lijst: een film of serie van een andere server dan de open server wordt bij Afspelen in het menu nu eerst van zijn eigen server geladen, in plaats van dat er niets gebeurt.",
+        "en": "My List: a movie or series from a server other than the open one now loads from its own server first when you choose Play from the menu, instead of doing nothing."
       }
     ]
   },
