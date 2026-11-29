@@ -102,8 +102,10 @@ struct ProgramArt197: View {
     let program: EPGProgram?
     @State private var image: CGImage?
     @State private var failedURL: URL?
+    /// Build 198: zonder afbeelding in de EPG een afbeelding via TMDB (zie ProgramArt198)
+    @ObservedObject private var fallback = ProgramArt198.shared
 
-    private var url: URL? { Build197.programImageURL(program?.image) }
+    private var url: URL? { Build197.programImageURL(program?.image) ?? fallback.url(for: program) }
 
     var body: some View {
         Group {
@@ -126,6 +128,9 @@ struct ProgramArt197: View {
                 GuideStillView(channel: channel, plainLogo: true)
             }
         }
+        // build 198: elke minuut verspringt het Nu-programma; de afbeelding wordt alleen gezocht zolang de kaart in beeld is
+        .task(id: program?.id) { fallback.want(program) }
+        .onDisappear { fallback.drop(program) }
     }
 }
 

@@ -113,6 +113,21 @@ final class IntroDB179 {
         return seg
     }
 
+    /// Build 198: zonder TMDB-id (en zonder TMDB-sleutel in de app) vraagt de server zelf het TMDB-id van de serie op
+    /// uit de titel, het jaar en het imdb-id. Zelfde cache en antwoord als hierboven.
+    func segments(_ req: Build198.IntroRequest) async -> Build179.Segments? {
+        let now = Date().timeIntervalSince1970
+        if let hit = cache.get(req.key) {
+            if let d = hit.data, now - hit.at < Self.maxAge { return try? JSONDecoder().decode(Build179.Segments.self, from: d) }
+            if hit.data == nil, now - hit.at < Self.missAge { return nil }
+        }
+        guard let r = await AccountService.shared.callFunction("introdb", req.body), r.status == 200 else { return nil }
+        let seg = Build179.parseIntro(r.json)
+        if let seg { cache.set(req.key, try? JSONEncoder().encode(seg)) }
+        else if (r.json["error"] as? String) == "not_found" { cache.set(req.key, nil) }
+        return seg
+    }
+
     // Build 186: veel IPTV-series hebben geen TMDB-id van de server; zoek hem dan zelf op (IMDb-id, anders de
     // opgeschoonde titel + jaar), zodat IntroDB ook voor die afleveringen tijden geeft. Per sessie onthouden.
     private var showIDs: [String: Int?] = [:]

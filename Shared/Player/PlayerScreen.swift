@@ -1562,8 +1562,15 @@ struct PlayerScreen: View {
             // build 186: zonder TMDB-id van de server zelf opzoeken
             tmdb = await IntroDB179.shared.showTMDB(title: s.title, year: s.year, imdb: s.imdbID ?? it.imdbID)
         }
-        guard let tmdb, tmdb > 0, !Task.isCancelled else { return }
-        let seg = await IntroDB179.shared.segments(tmdb: tmdb, imdb: series?.imdbID ?? it.imdbID, season: season, episode: episode)
+        guard !Task.isCancelled else { return }
+        let seg: Build179.Segments?
+        if let tmdb, tmdb > 0 {
+            seg = await IntroDB179.shared.segments(tmdb: tmdb, imdb: series?.imdbID ?? it.imdbID, season: season, episode: episode)
+        } else if let req = Build198.introRequest(tmdb: nil, imdb: series?.imdbID ?? it.imdbID, title: series?.title,
+                                                  year: series?.year ?? it.year, season: season, episode: episode) {
+            // build 198: zonder TMDB-id (ook zonder TMDB-sleutel in de app) zoekt de server de serie zelf op
+            seg = await IntroDB179.shared.segments(req)
+        } else { return }
         guard !Task.isCancelled, player.item.id == it.id else { return }
         introSegs = seg
     }
