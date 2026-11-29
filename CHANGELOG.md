@@ -13,11 +13,17 @@ _29 november 2026_
 
 - Intro overslaan: ook voor series zonder TMDB-id in je lijst (zoals Black Doves) zoekt Bingr nu de tijden op via de server, zonder dat daar een eigen TMDB-sleutel voor nodig is.
 
-### tvOS
+### tvOS, Android, Android TV, Windows en Website
 
 **Verbeterd**
 
 - Live TV-gids, weergave Nu: heeft de gids zelf geen afbeelding bij een programma, dan toont Bingr een passende afbeelding van de serie of film (nooit bij nieuws, weer en sport). Het Nu-programma wordt elke minuut bijgewerkt.
+
+### Server
+
+**Verbeterd**
+
+- Intro overslaan: Bingr vraagt naast TheIntroDB nu ook introdb.app als de intro-tijden van een aflevering daar ontbreken (bijvoorbeeld bij nieuwere series).
 
 ## Versie 1.1.3 · Build 197
 _29 november 2026_
