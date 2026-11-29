@@ -1725,7 +1725,7 @@ do {
 
     // titels van echte servers: lege, alleen tekens, haakjes zonder inhoud, alleen een jaartal
     let odd = ["", " ", "(", ")", "()", "[]", "[", "]", "(2021)", "[2021]", "|", "||", "|||NL|||", "- 2021", ":", "NL:", "NL: ",
-               "┃NL┃", "x)", "(x", "((2021))", "Dune (", "Dune (20211)", "Dune (2021", "🎬", "👨‍👩‍👧 (2020)", "\u{0301}", "  -  ",
+               "┃NL┃", "x)", "(x", "((2021))", "Dune (", "Dune (20211)", "Dune (2021", "\u{1F3AC}", "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} (2020)", "\u{0301}", "  -  ",
                "NL - ", "[4K] ", "| 2021", "Movie | ", "A|B|C|D|E|F|G|H", String(repeating: "|", count: 40)]
     for t in odd {
         let c = TitleRules154.clean(t)
@@ -3707,9 +3707,9 @@ do {
     check(Build194.showsCategory(activeHasCatchup: true, otherCount: 0), "build 194: categorie bij terugkijken op de open server")
     check(Build194.showsCategory(activeHasCatchup: false, otherCount: 2), "build 194: categorie bij terugkijken op een andere server")
     check(!Build194.showsCategory(activeHasCatchup: false, otherCount: 0), "build 194: geen categorie zonder terugkijken")
-    eq(Build194.validSelection("⏪", catchupKey: "⏪", shows: false, allKey: "*"), "*", "build 194: weg = terug naar Alle zenders")
-    eq(Build194.validSelection("⏪", catchupKey: "⏪", shows: true, allKey: "*"), "⏪", "build 194: blijft gekozen")
-    eq(Build194.validSelection("Sport", catchupKey: "⏪", shows: false, allKey: "*"), "Sport", "build 194: andere groep blijft")
+    eq(Build194.validSelection("\u{2301}catchup", catchupKey: "\u{2301}catchup", shows: false, allKey: "*"), "*", "build 194: weg = terug naar Alle zenders")
+    eq(Build194.validSelection("\u{2301}catchup", catchupKey: "\u{2301}catchup", shows: true, allKey: "*"), "\u{2301}catchup", "build 194: blijft gekozen")
+    eq(Build194.validSelection("Sport", catchupKey: "\u{2301}catchup", shows: false, allKey: "*"), "Sport", "build 194: andere groep blijft")
 }
 
 
@@ -3945,6 +3945,25 @@ do {
     let failedStamp = Build196.stampAfterFailure(now: t0)
     check(!Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(599)), "build 196: mislukt: binnen 10 minuten niet opnieuw")
     check(Build196.dueForRefresh(last: failedStamp, now: t0.addingTimeInterval(600)), "build 196: mislukt: na 10 minuten opnieuw")
+}
+
+
+// MARK: Build 197: geen emoji en de recensie-link (Shared/Account/Build197.swift)
+do {
+    eq(Build197.writeReviewURLString, "https://apps.apple.com/nl/app/id6821401598?action=write-review", "build 197: recensie-URL")
+    let u = Build197.writeReviewURL
+    eq(u.host, "apps.apple.com", "build 197: host")
+    eq(u.scheme, "https", "build 197: https")
+    eq(u.path, "/nl/app/id6821401598", "build 197: pad met app-id")
+    eq(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.name, "action", "build 197: query action")
+    eq(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, "write-review", "build 197: write-review")
+    check(Build197.containsEmoji("\u{1F3AC}"), "build 197: filmklapper is een emoji")
+    check(Build197.containsEmoji("\u{1F1F3}\u{1F1F1}"), "build 197: vlag is een emoji")
+    check(Build197.containsEmoji("\u{23EA}"), "build 197: snel terug is een emoji")
+    check(Build197.containsEmoji("\u{26A1}"), "build 197: bliksem is een emoji")
+    check(Build197.containsEmoji("a\u{2764}\u{FE0F}"), "build 197: hartje met variatiekeuze is een emoji")
+    check(!Build197.containsEmoji("Nederlands \u{2605} \u{2713} \u{25CF} \u{2192} \u{2194} \u{25B6} \u{25F7}"), "build 197: typografische tekens zijn geen emoji")
+    check(!Build197.containsEmoji("Terugkijken"), "build 197: gewone tekst")
 }
 
 

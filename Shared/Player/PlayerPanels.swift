@@ -74,14 +74,8 @@ struct TracksPanel: View {
         }
     }
 
-    /// Spoornaam met vlag als de taal herkend wordt.
-    static func flagged(_ t: MediaTrack) -> String {
-        if let l = t.lang, !l.isEmpty { return "\(TrackPreferences.flag(l)) \(t.name)" }
-        if let code = TrackPreferences.languages.map(\.code).first(where: { TrackPreferences.matches(t, code: $0) }) {
-            return "\(TrackPreferences.flag(code)) \(t.name)"
-        }
-        return t.name
-    }
+    /// Spoornaam (build 197: zonder vlag-emoji; de naam van het spoor zegt de taal al).
+    static func flagged(_ t: MediaTrack) -> String { t.name }
 
     private func row(_ name: String, selected: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -145,8 +139,7 @@ struct OpenSubtitlesPanel: View {
     private func row(_ s: OpenSubtitles.Subtitle) -> some View {
         HStack(spacing: 12) {
             VStack(spacing: 1) {
-                Text(TrackPreferences.flag(s.language)).font(.system(size: tvScaled(24)))
-                Text(s.language.uppercased()).font(.system(size: tvScaled(9), weight: .bold)).foregroundStyle(Theme.secondary)
+                Text(TrackPreferences.tag(s.language)).font(.system(size: tvScaled(13), weight: .bold)).foregroundStyle(Theme.secondary)
             }
             .frame(minWidth: tvScaled(34))
             VStack(alignment: .leading, spacing: 2) {
@@ -187,7 +180,7 @@ struct OpenSubtitlesPanel: View {
             defer { downloading = nil }
             do {
                 let file = try await subs.download(s)
-                player.addSubtitle(file: file, name: "\(TrackPreferences.flag(s.language)) \(s.release)", language: s.language)
+                player.addSubtitle(file: file, name: "\(TrackPreferences.tag(s.language)) · \(s.release)", language: s.language)
                 dismiss()
             } catch { self.error = error.localizedDescription }
         }

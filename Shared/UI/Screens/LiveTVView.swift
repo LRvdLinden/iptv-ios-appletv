@@ -46,9 +46,9 @@ struct LiveTVView: View {
     @MainActor static var startMode: Mode { Screenshots.isActive && Screenshots.screen == "live" ? .list : .grid }
     struct ProgramTarget: Identifiable { var id: String { channel.id + p.id }; let channel: Channel; let p: EPGProgram }
 
-    static let favKey = "★", recentKey = "◷", allKey = "*", eventsKey = "⚡", collectionPrefix = "▤"
+    static let favKey = "★", recentKey = "◷", allKey = "*", eventsKey = "\u{2301}events", collectionPrefix = "▤"
     /// Build 194: alle zenders waarvan je kunt terugkijken (over alle servers)
-    static let catchupKey = "⏪"
+    static let catchupKey = "\u{2301}catchup"
     private var lib: Library { playlists.library }
     private var pid: UUID { playlists.source?.id ?? UUID() }
 
@@ -78,8 +78,8 @@ struct LiveTVView: View {
         case Self.favKey: return "★ " + L("Favorites")
         case Self.recentKey: return "◷ " + L("Recent")
         case Self.allKey: return L("All channels")
-        case Self.eventsKey: return "⚡ " + L("Events")
-        case Self.catchupKey: return "⏪ " + L("Catch-up")
+        case Self.eventsKey: return L("Events")
+        case Self.catchupKey: return L("Catch-up")
         default:
             if let c = collection(for: g) { return "▤ " + c.name }
             return g

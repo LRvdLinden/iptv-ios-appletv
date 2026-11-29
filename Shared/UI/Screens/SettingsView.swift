@@ -69,6 +69,9 @@ struct AppSettingsView: View {
         List {
             switch tab {
             case nil:
+                #if !os(tvOS)
+                WriteReviewSection()   // build 197: bovenaan, alleen iPhone/iPad/Mac
+                #endif
                 tabList
                 // build 161: onderaan het overzicht een kaart naar lrvdlinden.app (build 163: op de Apple TV met een QR-code)
                 MoreAppsSection()
