@@ -33,14 +33,7 @@
         ],
         "nl": "Trakt: wat je kijkt in de webspeler komt betrouwbaarder in je Trakt-geschiedenis, ook bij opnieuw kijken en bij een haperende verbinding.",
         "en": "Trakt: what you watch in the web player reaches your Trakt history more reliably, also when rewatching and on a flaky connection."
-      }
-    ]
-  },
-  {
-    "build": 204,
-    "version": "1.1.4",
-    "date": "2026-11-30",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -52,14 +45,7 @@
         ],
         "nl": "TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.",
         "en": "TestFlight: a new account gets 3 days of full access, after which you choose a plan. The 48 hours without a plan only start after those 3 days."
-      }
-    ]
-  },
-  {
-    "build": 203,
-    "version": "1.1.4",
-    "date": "2026-11-30",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -67,14 +53,7 @@
         ],
         "nl": "Accounts die een proef of abonnement hadden dat is afgelopen of niet is verlengd, krijgen de 48 uur zonder plan pas vanaf het einde daarvan, niet meer vanaf het aanmaken van het account. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.",
         "en": "Accounts whose trial or subscription ended or was not renewed now get the 48 hours without a plan counted from that end, no longer from when the account was created. An account that never had a plan is still counted from when it was created."
-      }
-    ]
-  },
-  {
-    "build": 202,
-    "version": "1.1.4",
-    "date": "2026-11-30",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -548,14 +527,7 @@
         ],
         "nl": "Na het afsluiten van een abonnement zonder account vult de pagina bingr.online/upgrade/klaar het e-mailadres weer vooraf in.",
         "en": "After taking out a subscription without an account, the page bingr.online/upgrade/klaar pre-fills the email address again."
-      }
-    ]
-  },
-  {
-    "build": 192,
-    "version": "1.1.2",
-    "date": "2026-11-27",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -571,14 +543,7 @@
         ],
         "nl": "bingr.online/downloads start meteen de download van Bingr voor Android.",
         "en": "bingr.online/downloads starts the download of Bingr for Android right away."
-      }
-    ]
-  },
-  {
-    "build": 191,
-    "version": "1.1.2",
-    "date": "2026-11-27",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -666,14 +631,7 @@
         ],
         "nl": "Detailpagina van een film of serie: tabbladen Afleveringen, Meer zoals dit en Trailers, alleen met inhoud. Het actieve tabblad heeft een rode streep erboven, de rest is grijs.",
         "en": "Movie or series detail page: tabs Episodes, More like this and Trailers, shown only when there is content. The active tab has a red line above it, the rest are grey."
-      }
-    ]
-  },
-  {
-    "build": 190,
-    "version": "1.1.2",
-    "date": "2026-11-27",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -771,14 +729,7 @@
         ],
         "nl": "Webspeler: op de detailpagina blijft Afspelen rood en staan de overige acties als donkergrijze pillen",
         "en": "Web player: on the detail page Play stays red and the other actions are dark grey pills"
-      }
-    ]
-  },
-  {
-    "build": 189,
-    "version": "1.1.2",
-    "date": "2026-11-27",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -853,14 +804,7 @@
         ],
         "nl": "Downloaden werkt nu ook bij een provider die maar één verbinding toestaat: downloads wachten in een rij en lopen één tegelijk, in plaats van allemaal tegelijk te starten en elkaar af te breken. Ook na het opnieuw openen van de app starten ze één voor één",
         "en": "Downloading now also works with a provider that allows only one connection: downloads wait in a queue and run one at a time instead of all starting at once and breaking each other off. They also restart one by one after reopening the app"
-      }
-    ]
-  },
-  {
-    "build": 187,
-    "version": "1.1.1",
-    "date": "2026-11-27",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -884,14 +828,7 @@
         ],
         "nl": "Na een mislukte betaling met Stripe (na de proefperiode of bij een verlenging) liep de toegang tot Premium veel te lang door; die eindigt nu na de respijtperiode",
         "en": "After a failed Stripe payment (after the trial or at renewal), Premium access ran on far too long; it now ends after the grace period"
-      }
-    ]
-  },
-  {
-    "build": 186,
-    "version": "1.1.1",
-    "date": "2026-11-21",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -941,14 +878,7 @@
         ],
         "nl": "Nieuwe accounts van de webspeler, Windows en Android kiezen Bingr Premium, ook als ze daarna de Apple-apps gebruiken",
         "en": "New accounts from the web player, Windows and Android choose Bingr Premium, also when they then use the Apple apps"
-      }
-    ]
-  },
-  {
-    "build": 184,
-    "version": "1.1.0",
-    "date": "2026-11-21",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -956,14 +886,7 @@
         ],
         "nl": "De statuscontrole van e-mail geeft geen onterechte storingen meer bij een korte hapering van de mailserver",
         "en": "The email status check no longer reports false outages when the mail server briefly hiccups"
-      }
-    ]
-  },
-  {
-    "build": 183,
-    "version": "1.1.0",
-    "date": "2026-11-21",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -975,14 +898,7 @@
         ],
         "nl": "Bingr Premium in de App Store: nieuwe abonnementen per Apple-account, zonder delen met het gezin",
         "en": "Bingr Premium in the App Store: new subscriptions per Apple Account, without Family Sharing"
-      }
-    ]
-  },
-  {
-    "build": 182,
-    "version": "1.1.0",
-    "date": "2026-11-21",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -993,14 +909,7 @@
         ],
         "nl": "Home loopt niet meer vast bij Mijn lijst, waardoor de app soms werd afgesloten als hij naar de achtergrond ging",
         "en": "Home no longer freezes on My List, which sometimes made the app close when it went to the background"
-      }
-    ]
-  },
-  {
-    "build": 181,
-    "version": "1.1.0",
-    "date": "2026-11-21",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -1181,14 +1090,7 @@
         ],
         "nl": "WebDAV als bron",
         "en": "WebDAV as a source"
-      }
-    ]
-  },
-  {
-    "build": 179,
-    "version": "1.0.8",
-    "date": "2026-11-20",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -1355,14 +1257,7 @@
         ],
         "nl": "WebDAV als bron voor films en series",
         "en": "WebDAV as a source for movies and series"
-      }
-    ]
-  },
-  {
-    "build": 178,
-    "version": "1.0.8",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -1465,14 +1360,7 @@
         ],
         "nl": "De afspeel/pauzeknop van de Siri Remote werkt weer in de speler",
         "en": "The Siri Remote play/pause button works in the player again"
-      }
-    ]
-  },
-  {
-    "build": 177,
-    "version": "1.0.8",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -1530,14 +1418,7 @@
         ],
         "nl": "Kaart Meer apps zonder de regel lrvdlinden.app",
         "en": "More apps card without the lrvdlinden.app line"
-      }
-    ]
-  },
-  {
-    "build": 176,
-    "version": "1.0.8",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -1768,14 +1649,7 @@
         ],
         "nl": "De app reageert weer meteen na het laden van een grote bibliotheek",
         "en": "The app responds right away again after loading a large library"
-      }
-    ]
-  },
-  {
-    "build": 174,
-    "version": "1.0.7",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -1851,14 +1725,7 @@
         ],
         "nl": "Android-downloads via bingr.online/apk in plaats van Google Play, ook op support.bingr.online",
         "en": "Android downloads via bingr.online/apk instead of Google Play, also on support.bingr.online"
-      }
-    ]
-  },
-  {
-    "build": 173,
-    "version": "1.0.7",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -2037,14 +1904,7 @@
         ],
         "nl": "Homepage: Bingr Radio met CarPlay en Android Auto bij de apparaten",
         "en": "Homepage: Bingr Radio with CarPlay and Android Auto among the devices"
-      }
-    ]
-  },
-  {
-    "build": 172,
-    "version": "1.0.7",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2124,14 +1984,7 @@
         ],
         "nl": "Homepage: Radio met CarPlay en Android Auto",
         "en": "Homepage: Radio with CarPlay and Android Auto"
-      }
-    ]
-  },
-  {
-    "build": 171,
-    "version": "1.0.7",
-    "date": "2026-11-15",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2294,14 +2147,7 @@
         ],
         "nl": "Na het bevestigen van een nieuwe positie springt de tijdbalk niet meer eerst terug",
         "en": "After confirming a new position the timeline no longer jumps back first"
-      }
-    ]
-  },
-  {
-    "build": 169,
-    "version": "1.0.6",
-    "date": "2026-11-13",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -2377,14 +2223,7 @@
         ],
         "nl": "Nieuwe bezoekers zien alleen Lifetime en kopen op /upgrade/ eerst, daarna maken ze hun account",
         "en": "New visitors only see Lifetime and buy first on /upgrade/, then create their account"
-      }
-    ]
-  },
-  {
-    "build": 167,
-    "version": "1.0.5",
-    "date": "2026-11-07",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2470,14 +2309,7 @@
         ],
         "nl": "Nieuwe versie van de voorwaarden en de privacyverklaring",
         "en": "New version of the terms and the privacy policy"
-      }
-    ]
-  },
-  {
-    "build": 166,
-    "version": "1.0.5",
-    "date": "2026-11-06",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -2500,14 +2332,7 @@
         ],
         "nl": "De tv-gids toont alleen nog dagen waarvoor er gids-info is; eerdere dagen alleen bij zenders met terugkijken",
         "en": "The TV guide now only shows days that have guide information; earlier days only for channels with catch-up"
-      }
-    ]
-  },
-  {
-    "build": 165,
-    "version": "1.0.5",
-    "date": "2026-11-06",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -2530,14 +2355,7 @@
         ],
         "nl": "In de tv-gids kun je nu ook een categorie kiezen en zoeken",
         "en": "You can now pick a category and search in the TV guide too"
-      }
-    ]
-  },
-  {
-    "build": 164,
-    "version": "1.0.5",
-    "date": "2026-11-06",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2623,14 +2441,7 @@
         ],
         "nl": "De kaart Meer apps van de ontwikkelaar staat nu ook op de Apple TV; een klik toont een QR-code naar lrvdlinden.app",
         "en": "The More apps from the developer card is now on Apple TV too; selecting it shows a QR code to lrvdlinden.app"
-      }
-    ]
-  },
-  {
-    "build": 162,
-    "version": "1.0.4",
-    "date": "2026-11-02",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -2640,14 +2451,7 @@
         ],
         "nl": "De kaart Meer apps van de ontwikkelaar heeft nu het logo en de kleuren van lrvdlinden.app",
         "en": "The More apps from the developer card now has the lrvdlinden.app logo and colours"
-      }
-    ]
-  },
-  {
-    "build": 161,
-    "version": "1.0.4",
-    "date": "2026-11-02",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2660,14 +2464,7 @@
         ],
         "nl": "Onderaan in Instellingen staat nu de kaart Meer apps van de ontwikkelaar, die lrvdlinden.app opent",
         "en": "Settings now ends with a More apps from the developer card that opens lrvdlinden.app"
-      }
-    ]
-  },
-  {
-    "build": 160,
-    "version": "1.0.4",
-    "date": "2026-11-01",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2692,14 +2489,7 @@
         ],
         "nl": "Maandrecap \"Jouw maand op Bingr\" voor Lifetime: op de 1e van de maand om 20:00 je kijkmaand per mail, met je toptitels, je eerste en laatste titel en de volgende aflevering",
         "en": "Monthly recap \"Your month on Bingr\" for Lifetime: on the 1st of each month at 8 pm your month of watching by email, with your top titles, your first and last title and what's up next"
-      }
-    ]
-  },
-  {
-    "build": 158,
-    "version": "1.0.3",
-    "date": "2026-10-31",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -2745,14 +2535,7 @@
         ],
         "nl": "Profielen met veel bekeken titels vullen de opslag van de browser niet meer, zodat je ingelogd blijft en je apparaat niet opnieuw meetelt",
         "en": "Profiles with lots of watched titles no longer fill up the browser's storage, so you stay signed in and your device isn't counted again"
-      }
-    ]
-  },
-  {
-    "build": 157,
-    "version": "1.0.3",
-    "date": "2026-10-30",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -2807,14 +2590,7 @@
         ],
         "nl": "De vergelijking van Gratis en Lifetime op bingr.online en de hulp op support.bingr.online zijn bijgewerkt",
         "en": "The Free and Lifetime comparison on bingr.online and the help on support.bingr.online have been updated"
-      }
-    ]
-  },
-  {
-    "build": 156,
-    "version": "1.0.3",
-    "date": "2026-10-30",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2822,14 +2598,7 @@
         ],
         "nl": "Maandoverzicht per e-mail: op de laatste dag van de maand om 18:00 wat er de volgende maand nieuw komt in de bioscoop, op streaming en digitaal en aan nieuwe series en seizoenen",
         "en": "Monthly overview by email: on the last day of the month at 18:00, what's new next month in cinemas, on streaming and digital, and in new series and seasons"
-      }
-    ]
-  },
-  {
-    "build": 155,
-    "version": "1.0.3",
-    "date": "2026-10-30",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -2862,14 +2631,7 @@
         ],
         "nl": "Bij de downloadknoppen zie je nu in een rode badge welke versie live staat en welke bèta het nieuwst is",
         "en": "The download buttons now show a red badge with the live version and the latest beta"
-      }
-    ]
-  },
-  {
-    "build": 154,
-    "version": "1.0.3",
-    "date": "2026-10-30",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -2996,14 +2758,7 @@
         ],
         "nl": "Landaanduidingen tussen streepjes zoals ┃NL┃, ｜DE｜, |4K| en | MULTI / LINGO | staan nergens meer: niet in zendernamen, categorieën, titels, afleveringen, de tv-gids, de speler, zoeken of meldingen",
         "en": "Country tags between bars such as ┃NL┃, ｜DE｜, |4K| and | MULTI / LINGO | no longer appear anywhere: not in channel names, categories, titles, episodes, the TV guide, the player, search or notifications"
-      }
-    ]
-  },
-  {
-    "build": 152,
-    "version": "1.0.2",
-    "date": "2026-10-30",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -3182,14 +2937,7 @@
         ],
         "nl": "Synchroniseren van Mijn lijst, voortgang en geschiedenis gebeurt op de achtergrond, zonder haperingen, ook bij een groot profiel",
         "en": "Syncing My List, progress and history now runs in the background without stutters, even with a large profile"
-      }
-    ]
-  },
-  {
-    "build": 150,
-    "version": "1.0.1",
-    "date": "2026-10-25",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3247,14 +2995,7 @@
         ],
         "nl": "Bij Over staat nu ook de bronvermelding Streamingdata: JustWatch",
         "en": "About now also credits Streaming data: JustWatch"
-      }
-    ]
-  },
-  {
-    "build": 149,
-    "version": "1.0.1",
-    "date": "2026-10-25",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3374,14 +3115,7 @@
         ],
         "nl": "Diagnose: de bereikbaarheid van je eigen server en de fase toepassen worden goed gemeten",
         "en": "Diagnostics: your own server's reachability and the apply step are measured correctly"
-      }
-    ]
-  },
-  {
-    "build": 148,
-    "version": "1.0.1",
-    "date": "2026-10-25",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3451,14 +3185,7 @@
         ],
         "nl": "Mails van Bingr: de afbeelding staat niet meer in een donker kader en een afbeelding die niet laadt geeft geen groot leeg vlak meer",
         "en": "Emails from Bingr: the image no longer sits in a dark frame and an image that doesn't load no longer leaves a large empty area"
-      }
-    ]
-  },
-  {
-    "build": 147,
-    "version": "1.0.1",
-    "date": "2026-10-24",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3563,14 +3290,7 @@
         ],
         "nl": "Support: de diagnose uit de app is uitgebreider en adressen en servernamen worden er beter uit gehaald",
         "en": "Support: diagnostics from the app are more detailed and addresses and server names are removed more thoroughly"
-      }
-    ]
-  },
-  {
-    "build": 146,
-    "version": "1.0.1",
-    "date": "2026-10-24",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -3754,14 +3474,7 @@
         ],
         "nl": "Statuspagina: Windows erbij (build en download)",
         "en": "Status page: Windows added (build and download)"
-      }
-    ]
-  },
-  {
-    "build": 145,
-    "version": "1.0.1",
-    "date": "2026-10-24",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -3839,14 +3552,7 @@
         ],
         "nl": "Je gegevens komen alleen nog terug via je Bingr-account, niet meer via de Google-back-up",
         "en": "Your data now only comes back through your Bingr account, no longer through Google backup"
-      }
-    ]
-  },
-  {
-    "build": 144,
-    "version": "1.0.1",
-    "date": "2026-10-23",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3901,14 +3607,7 @@
         ],
         "nl": "Verversen gebeurt nooit tijdens het kijken, in de profielkeuze of op het pincodescherm",
         "en": "Refreshing never happens while watching, on the profile picker or on the PIN screen"
-      }
-    ]
-  },
-  {
-    "build": 143,
-    "version": "1.0.1",
-    "date": "2026-10-23",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -3960,14 +3659,7 @@
         ],
         "nl": "Startdiagnose onder Instellingen → Over: liep de vorige start mis, dan zie je waar en stuur je het met één tik naar support",
         "en": "Start diagnostics in Settings → About: if the last launch went wrong you see where, and can send it to support in one tap"
-      }
-    ]
-  },
-  {
-    "build": 142,
-    "version": "1.0.1",
-    "date": "2026-10-23",
-    "items": [
+      },
       {
         "type": "fixed",
         "platforms": [
@@ -4212,14 +3904,7 @@
         ],
         "nl": "De webproxy werkt alleen nog voor je eigen servers, met limieten per account",
         "en": "The web proxy only works for your own servers, with limits per account"
-      }
-    ]
-  },
-  {
-    "build": 140,
-    "version": "1.0.1",
-    "date": "2026-10-23",
-    "items": [
+      },
       {
         "type": "new",
         "platforms": [
@@ -4403,14 +4088,7 @@
         ],
         "nl": "Bingr staat officieel in de App Store",
         "en": "Bingr is officially in the App Store"
-      }
-    ]
-  },
-  {
-    "build": 138,
-    "version": "1.0.0",
-    "date": "2026-10-19",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
