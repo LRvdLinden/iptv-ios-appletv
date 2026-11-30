@@ -213,7 +213,10 @@ actor TraktClient {
         }
         if t.expiresAt > Date() { return t.accessToken }
         // build 173: weigert Trakt het refresh-token (400/401 invalid_grant), dan helpt alleen opnieuw inloggen
-        if TraktHealth173.refreshFailure(statuses: statuses) == .reauth { throw TraktError.reauthRequired }
+        if TraktHealth173.refreshFailure(statuses: statuses) == .reauth {
+            await AccountService.shared.traktReport("refresh_invalid_grant")   // build 205: alleen een teller, geen gegevens
+            throw TraktError.reauthRequired
+        }
         throw TraktError.refreshFailed
     }
 

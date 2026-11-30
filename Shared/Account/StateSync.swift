@@ -517,7 +517,9 @@ final class StateSync {
 
         for (name, data) in uploads {
             guard account.isSignedIn, !Task.isCancelled else { return }
-            _ = try? await account.putState(section: name, data: data)
+            guard let res = try? await account.putStateResult(section: name, data: data) else { continue }
+            // build 205: heeft de server een nieuwer Trakt-token behouden, dan dat overnemen (nooit het oudere terugschrijven)
+            if name == "connections", res.kept != nil, let kept = res.data { await adoptKeptConnections(kept, updatedAt: res.updatedAt) }
         }
         for name in deletes {
             guard account.isSignedIn, !Task.isCancelled else { return }
@@ -637,6 +639,22 @@ final class StateSync {
         meta.connections = Stamp(fp: Self.fingerprint(localConnections()), at: resultAt)
         let payload = connectionsPayload(result, extras: data, at: resultAt)
         return Self.same(Self.withoutUpdatedAt(payload), Self.withoutUpdatedAt(data)) ? nil : payload
+    }
+
+    /// Build 205: antwoord van `put_state` met `kept`: het samengevoegde document van de server wordt de lokale stand
+    /// (zonder nieuwe `put_state`). Een ouder Trakt-token dan het lokale wordt niet overgenomen (`adoptTrakt`).
+    private func adoptKeptConnections(_ data: [String: Any], updatedAt: String?) async {
+        let local = localConnections()
+        var result = local
+        for k in ["trakt", "opensubtitles"] {
+            let v = data[k] ?? NSNull()
+            if k == "trakt", !(v is NSNull), !Self.adoptTrakt(local: local[k], remote: v) { continue }
+            result[k] = (v is NSNull || Self.validConnection(k, v)) ? v : local[k]
+        }
+        await applyConnections(result, current: local)
+        let at = Self.time(data["updatedAt"]) ?? Self.time(updatedAt) ?? trustedNow()
+        meta.connections = Stamp(fp: Self.fingerprint(localConnections()), at: at)
+        saveMeta()
     }
 
     /// Build 173: Trakt-token uit het account alleen overnemen als het minstens zo lang geldig is als het lokale

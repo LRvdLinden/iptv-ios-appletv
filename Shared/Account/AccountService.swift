@@ -1201,11 +1201,44 @@ final class AccountService: ObservableObject {
     /// device-auth `put_state`: één onderdeel opslaan (max. 1 MB). Geeft `updatedAt` terug.
     @discardableResult
     func putState(section: String, data: Any) async throws -> String? {
+        try await putStateResult(section: section, data: data).updatedAt
+    }
+
+    /// Build 205: antwoord van `put_state`. `kept` (`trakt_token` | `trakt_clear` | `trakt_missing`) en `data` (het
+    /// samengevoegde document) staan er alleen als de server bij `connections` iets uit het account heeft behouden.
+    struct PutStateResult {
+        var updatedAt: String?
+        var kept: String?
+        var data: [String: Any]?
+    }
+
+    func putStateResult(section: String, data: Any) async throws -> PutStateResult {
         let r = try await authorized { token in
             try await self.post("/functions/v1/device-auth", ["action": "put_state", "section": section, "data": data], bearer: token)
         }
         guard r.status == 200, (r.json["ok"] as? Bool) == true else { throw AccountError.generic }
-        return r.json["updatedAt"] as? String
+        return PutStateResult(updatedAt: r.json["updatedAt"] as? String, kept: r.json["kept"] as? String,
+                              data: r.json["data"] as? [String: Any])
+    }
+
+    /// Build 205: diagnose-teller voor de Trakt-koppeling (`trakt_report`): alleen een soort en het platform, geen
+    /// account, token of titel. Hooguit één keer per soort per uur per apparaat; stil bij fouten.
+    private var traktReported: [String: Date] = [:]
+    func traktReport(_ kind: String) async {
+        guard isSignedIn else { return }
+        if let last = traktReported[kind], Date().timeIntervalSince(last) < 3600 { return }
+        traktReported[kind] = Date()
+        let platform: String
+        #if os(tvOS)
+        platform = "tvos"
+        #elseif os(macOS)
+        platform = "macos"
+        #else
+        platform = UIDevice.current.userInterfaceIdiom == .pad ? "ipados" : "ios"
+        #endif
+        _ = try? await authorized { token in
+            try await self.post("/functions/v1/device-auth", ["action": "trakt_report", "kind": kind, "platform": platform, "n": 1], bearer: token)
+        }
     }
 
     /// device-auth `delete_state`: een onderdeel verwijderen (bijv. `profile.<id>` na een tombstone).

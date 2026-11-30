@@ -331,6 +331,9 @@ final class TraktSync: ObservableObject {
     /// De wachtrij naar Trakt: bij de start, bij terugkeer naar de voorgrond, na een verversing en elke 15 minuten,
     /// met backoff (en `Retry-After` bij een 429). Wat Trakt niet kent (`not_found`) komt in de diagnose.
     func flushQueue() async {
+        if isLoggedIn, profileAllowed, !queue.entries.isEmpty, !EntitlementsService.shared.allows(.trakt) {
+            Task { await AccountService.shared.traktReport("queue_skipped_no_entitlement") }   // build 205: alleen een teller
+        }
         guard isLoggedIn, profileAllowed, !flushing, !queue.entries.isEmpty, EntitlementsService.shared.allows(.trakt) else { return }
         flushing = true
         defer { flushing = false }
@@ -478,6 +481,7 @@ final class TraktSync: ObservableObject {
         case HTTPError.status(let code, _): kind = TraktHealth173.classify(status: code)
         default: kind = .transient
         }
+        if kind == .reauth { Task { await AccountService.shared.traktReport("reauth_required") } }   // build 205: alleen een teller
         // een blijvende fout wordt niet overschreven door een tijdelijke
         if failure == nil || kind != .transient { failure = kind }
         let d = UserDefaults.standard
