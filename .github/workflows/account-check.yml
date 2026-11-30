@@ -1,0 +1,28 @@
+name: Account-controle (tijdelijk)
+# Tijdelijk en ALLEEN LEZEN: leest plan-, abonnements- en apparaatgegevens van één account (gekozen op aanmaaktijd, zonder naam of adres) en toont alleen niet-herleidbare velden. Geen e-mailadressen,
+# namen of account-id's in het (openbare) log. Wijzigt niets.
+on:
+  push:
+    branches: [tmp-account-check]
+    paths: ['.github/account-check.txt']
+permissions:
+  contents: read
+jobs:
+  tel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+      - name: Lezen
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request
+          API = f"https://api.supabase.com/v1/projects/{os.environ['REF']}/database/query"
+          q = open(".github/account-check.sql").read()
+          req = urllib.request.Request(API, data=json.dumps({"query": q}).encode(), headers={"Authorization": "Bearer " + os.environ["TOKEN"], "content-type": "application/json"})
+          rows = json.load(urllib.request.urlopen(req, timeout=120))
+          r = rows[0] if isinstance(rows, list) and rows else {}
+          print("::notice title=aantallen::" + "; ".join(f"{k}={json.dumps(v) if isinstance(v, (dict, list)) else v}" for k, v in r.items()))
+          PY
