@@ -7,17 +7,6 @@ Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaat
 ## Versie 1.1.4 · Build 206
 _30 november 2026_
 
-### Alle apps en de website
-
-**Verbeterd**
-
-- Trakt: koppelen en inloggen gaan nu via auth.trakt.tv, zoals Trakt het voorschrijft. Is die server even niet bereikbaar, dan valt Bingr terug op de oude weg.
-
-**Opgelost**
-
-- Trakt: een oude koppeling die Trakt niet meer accepteert (sessie niet gevonden, van vóór de nieuwe Trakt-aanmelding) geeft nu meteen de melding 'Opnieuw koppelen met Trakt' in plaats van eindeloos opnieuw te proberen.
-- Trakt: stoppen met kijken in de eerste seconden van een film of aflevering geeft geen foutmelding meer in de diagnose.
-
 ### iOS
 
 **Nieuw**
@@ -58,7 +47,13 @@ _30 november 2026_
 
 **Verbeterd**
 
+- Trakt: koppelen en inloggen gaan nu via auth.trakt.tv, zoals Trakt het voorschrijft. Is die server even niet bereikbaar, dan valt Bingr terug op de oude weg.
 - Trakt: wat je kijkt komt betrouwbaarder in je Trakt-geschiedenis: ook bij een serie met afwijkend jaar, op de aftiteling, bij opnieuw kijken en bij een haperende verbinding. Als Trakt niet meedoet, zie je nu waarom.
+
+**Opgelost**
+
+- Trakt: een oude koppeling die Trakt niet meer accepteert (sessie niet gevonden, van vóór de nieuwe Trakt-aanmelding) geeft nu meteen de melding 'Opnieuw koppelen met Trakt' in plaats van eindeloos opnieuw te proberen.
+- Trakt: stoppen met kijken in de eerste seconden van een film of aflevering geeft geen foutmelding meer in de diagnose.
 
 ### Server
 

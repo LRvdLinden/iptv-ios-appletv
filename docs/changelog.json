@@ -13,8 +13,7 @@
           "macos",
           "android",
           "androidtv",
-          "web",
-          "windows"
+          "web"
         ],
         "nl": "Trakt: koppelen en inloggen gaan nu via auth.trakt.tv, zoals Trakt het voorschrijft. Is die server even niet bereikbaar, dan valt Bingr terug op de oude weg.",
         "en": "Trakt: linking and signing in now go through auth.trakt.tv, as Trakt prescribes. If that server is briefly unreachable, Bingr falls back to the old route."
@@ -28,8 +27,7 @@
           "macos",
           "android",
           "androidtv",
-          "web",
-          "windows"
+          "web"
         ],
         "nl": "Trakt: een oude koppeling die Trakt niet meer accepteert (sessie niet gevonden, van vóór de nieuwe Trakt-aanmelding) geeft nu meteen de melding 'Opnieuw koppelen met Trakt' in plaats van eindeloos opnieuw te proberen.",
         "en": "Trakt: an old link that Trakt no longer accepts (session not found, from before Trakt's new sign-in) now immediately shows 'Link with Trakt again' instead of retrying endlessly."
@@ -43,8 +41,7 @@
           "macos",
           "android",
           "androidtv",
-          "web",
-          "windows"
+          "web"
         ],
         "nl": "Trakt: stoppen met kijken in de eerste seconden van een film of aflevering geeft geen foutmelding meer in de diagnose.",
         "en": "Trakt: stopping within the first seconds of a movie or episode no longer shows an error in the diagnostics."
