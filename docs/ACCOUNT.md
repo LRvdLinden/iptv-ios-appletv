@@ -3010,6 +3010,7 @@ Een account dat een plan nodig heeft maar er geen heeft, krijgt twee mails en wo
 **Wie.** Accounts met `bingr_admin_access` = `no_plan` (betaalmuur: platformgroep aan en aangemaakt op of na `new_from_<groep>`, of nu ≥ `existing_from`), met een **bevestigd** e-mailadres, **zonder** Lifetime of lopend abonnement, geen testgebruiker (`premium.test_users`), niet geband (`banned_until`) en zonder actieve blokkade (`account_blocks`). Alles wordt elke ronde opnieuw gecontroleerd; een plan tussentijds (Lifetime of abonnement, ook een proef) maakt het account meteen geen kandidaat meer, ook vlak voor het verwijderen. Een account met een lopende betaling (`incomplete` abonnement of `pending` aankoop, korter dan 48 uur geleden) wordt niet verwijderd (stap `hold`).
 
 **Klok (`since`).** Nieuw account: het aanmaakmoment. Bestaand account dat pas later een plan nodig kreeg: `existing_from` (niet het aanmaakmoment). `bingr_no_plan_since(uuid)`.
+Build 203: had het account een abonnement of proef (ook een opgezegd of niet verlengd), dan telt de klok vanaf het einde daarvan (het laatste einde van de toegang: `expires_at`, `access_until`, `trial_until` of `revoked_at`), als dat later is dan het aanmaakmoment of `existing_from`. Een niet-afgeronde betaling (`incomplete`) telt niet als abonnement. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.
 
 **Stappen** (`bingr_no_plan_stage`, gedeelde gevallen `docs/no_plan_cases.json`, Deno `supabase/functions/no-plan/logic.ts`):
 | stap | wanneer |

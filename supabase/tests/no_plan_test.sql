@@ -164,3 +164,26 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admi
   and not has_function_privilege('authenticated', 'public.bingr_admin_no_plan_set_deletion(boolean)', 'execute'), 'rechten: alleen de service role');
 select pg_temp.ok(not has_table_privilege('authenticated', 'public.no_plan_notices', 'select') and not has_table_privilege('anon', 'public.no_plan_runs', 'select'), 'tabellen dicht voor anon en authenticated');
 select pg_temp.ok(not public.bingr_admin_no_plan_overview()::text ~ '@', 'overzicht: geen e-mailadressen');
+
+-- ---------------- build 203: de klok na een abonnement of proef ----------------
+-- n: proef/abonnement 5 uur geleden afgelopen (account 100 uur oud): klok vanaf het einde = nog niet aan de beurt;
+-- o: 30 uur geleden afgelopen: mail 1; p: alleen een niet-afgeronde betaling (incomplete): telt vanaf het aanmaken (100 uur);
+-- q: nooit een plan, 100 uur oud: telt vanaf het aanmaken; r: opgezegd (will_renew uit) maar de periode loopt nog: geen kandidaat.
+insert into auth.users (id, email, created_at, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-000000000b21', 'n@example.invalid', now() - interval '100 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000b22', 'o@example.invalid', now() - interval '100 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000b23', 'p@example.invalid', now() - interval '100 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000b24', 'q@example.invalid', now() - interval '100 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000b25', 'r@example.invalid', now() - interval '100 hours', now(), '{}');
+insert into public.premium_subscriptions (user_id, provider, plan, status, apple_original_transaction_id, expires_at, access_until, will_renew) values
+  ('00000000-0000-4000-8000-000000000b21', 'apple', 'year', 'expired', '2100000001', now() - interval '5 hours', null, false),
+  ('00000000-0000-4000-8000-000000000b22', 'apple', 'year', 'expired', '2100000002', now() - interval '30 hours', null, false),
+  ('00000000-0000-4000-8000-000000000b25', 'apple', 'year', 'active', '2100000003', now() + interval '2 days', now() + interval '2 days', false);
+insert into public.premium_subscriptions (user_id, provider, plan, status, stripe_subscription_id) values
+  ('00000000-0000-4000-8000-000000000b23', 'stripe', 'month', 'incomplete', 'sub_test203');
+select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b21')) = 'new', 'n: proef 5 uur geleden afgelopen, klok vanaf het einde');
+select pg_temp.ok(abs(extract(epoch from (select since from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b21')) - (now() - interval '5 hours'))) < 5, 'n: since = einde van het abonnement');
+select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b22')) = 'mail1', 'o: 30 uur na het einde van het abonnement: mail 1');
+select pg_temp.ok(abs(extract(epoch from (select since from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b23')) - (now() - interval '100 hours'))) < 5, 'p: alleen incomplete betaling: klok vanaf het aanmaken');
+select pg_temp.ok(abs(extract(epoch from (select since from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b24')) - (now() - interval '100 hours'))) < 5, 'q: nooit een plan: klok vanaf het aanmaken');
+select pg_temp.ok((select count(*) from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b25')) = 0, 'r: opgezegd maar periode loopt nog: geen kandidaat');

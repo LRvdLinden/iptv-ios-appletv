@@ -6014,10 +6014,11 @@ begin
 end $$;
 
 -- Vanaf wanneer dit account een plan nodig heeft (null = nu niet). Zelfde regel als bingr_admin_plan_required, maar met het
--- moment: nieuw account (aangemaakt op of na new_from van zijn platformgroep) = aanmaakmoment; bestaand account = existing_from.
+-- moment: nieuw account (aangemaakt op of na new_from van zijn platformgroep) = aanmaakmoment; bestaand account = existing_from;
+-- build 203: had het account een abonnement of proef, dan het einde daarvan als dat later is.
 create or replace function public.bingr_no_plan_since(p_user uuid) returns timestamptz
 language plpgsql stable security definer set search_path = public, auth as $$
-declare v jsonb; ex timestamptz; created timestamptz; g text; groups text[]; nf timestamptz; mom timestamptz; res timestamptz;
+declare v jsonb; ex timestamptz; created timestamptz; g text; groups text[]; nf timestamptz; mom timestamptz; res timestamptz; pe timestamptz;
 begin
   select value into v from public.app_settings where key = 'premium';
   v := coalesce(v, '{}'::jsonb);
@@ -6035,6 +6036,13 @@ begin
       if mom is not null then res := least(res, mom); end if;
     end if;
   end loop;
+  -- Build 203: had het account een abonnement of proef (ook een opgezegd), dan telt de klok pas vanaf het einde ervan (laatste
+  -- einde van de toegang), als dat later is. Een account dat nooit een plan had, telt vanaf het aanmaken (of existing_from).
+  if res is not null then
+    select max(greatest(x.expires_at, x.access_until, x.trial_until, x.revoked_at)) into pe
+      from public.premium_subscriptions x where x.user_id = p_user and x.status <> 'incomplete';
+    if pe is not null and pe > res then res := pe; end if;
+  end if;
   return res;
 end $$;
 
