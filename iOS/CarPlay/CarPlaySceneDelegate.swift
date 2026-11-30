@@ -104,7 +104,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     /// De auto meldt een andere beperking (bijv. rijden): opnieuw bepalen wat er getoond mag worden
     func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
-                              limitedUserInterfacesChanged limitedUserInterfaces: CPLimitedUserInterface) {
+                              limitedUserInterfacesChanged limitedUserInterfaces: CPSessionConfiguration.LimitedUserInterface) {
         MainActor.assumeIsolated { self.scheduleRebuild() }
     }
 

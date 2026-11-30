@@ -4288,6 +4288,8 @@ do {
     check(all.allSatisfy { !C.messageKey($0).isEmpty }, "202: elke reden heeft een melding")
     check(C.messageKey(.notSignedIn).contains("iPhone"), "202: inloggen gaat op de iPhone")
     check(C.messageKey(.premium).contains("iPhone"), "202: plan kiezen gaat op de iPhone")
+}
+
 // build 202: iPhone Duo (aanvulling op build 179): bovenrand van zwevende knoppen, symbolen voor verticale balken
 do {
     eq(Duo202.overlayTop(base: 58, safeTop: 0), 58, "202: onbekend veilig gebied = vaste waarde")
