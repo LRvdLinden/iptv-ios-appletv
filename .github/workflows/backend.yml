@@ -146,6 +146,11 @@ jobs:
         # plan, blijvende mailfout), de taalkeuze (nl alleen bij taal nl of, zonder taal, land NL) en de mails (NL/EN, letterlijke
         # teksten, geen afmeldlink, link naar de plankeuze)
         run: deno test --allow-read supabase/functions/no-plan/no_plan_test.ts
+      - name: Unittests (Trakt-sync, server)
+        # blokkeert de deploy: een verouderd apparaat zet het nieuwere Trakt-token in `connections` niet terug (ook niet met een
+        # nieuwere updatedAt), compare-and-swap bij gelijktijdige schrijvers, geen Trakt-uitlog door een oud document, de
+        # diagnose-tellers (alleen soort en platform) en wanneer features.trakt voor een Lifetime-rij uit kan
+        run: deno test supabase/functions/_shared/trakt_state_test.ts supabase/functions/_shared/connections_store_test.ts supabase/functions/_shared/trakt_access_test.ts
       - name: Unittests (build 201, paywall-gaten)
         # blokkeert de deploy: gast-checkout van de oude Lifetime dicht zodra Premium meedoet, Apple-abonnement na refund/revoke en
         # notificaties in verkeerde volgorde (appleSubGuard, saveAppleSub), het oude Apple-Lifetime-product server-side dicht,
@@ -251,6 +256,12 @@ jobs:
         run: |
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
           sudo -u postgres bash supabase/tests/no_plan_test.sh
+      - name: Unittests (Trakt-diagnose en sandbox-installatie - database)
+        # blokkeert de deploy: tellers per dag/platform/soort (ongeldige soorten genegeerd, n begrensd, rechten) en een gelijktijdige
+        # Lifetime die bingr_sandbox_install nooit naar 3 dagen terugzet (twee sessies)
+        run: |
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres bash supabase/tests/trakt_stats_test.sh
       - name: Unittests (build 201, verplichte update - database)
         # blokkeert de deploy: standaard uit, per groep zetten zonder de andere aan te raken, validatie (groep, minimum build
         # 0..100000, alleen https of leeg), mislukte wijziging verandert niets, twee keer draaien en de rechten (alleen service role)

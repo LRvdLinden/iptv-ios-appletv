@@ -3107,3 +3107,42 @@ Alleen builds met de popup (build 201 en nieuwer) kunnen `app-update` gebruiken.
 - Grenzen: alleen toestellen die pushmeldingen hebben toegestaan en zich geregistreerd hebben (iPhone, iPad, Mac en Android, vanaf de build
   waarin push kwam, ruim vóór build 146); tvOS, Android TV, de webspeler zonder toestemming en builds van vóór push zijn **niet** te
   bereiken. Een melding blokkeert niets: het is een bericht, geen verplichte popup.
+
+## Trakt-koppeling: bescherming tegen verouderde tokens en diagnose (server, geen buildnummer)
+
+Aanleiding: een afspeelgeschiedenis in Bingr die niet in Trakt staat. Een Trakt-refreshtoken is **eenmalig**: verversen maakt
+het oude token ongeldig (`invalid_grant`). Het verversen gebeurt op de apparaten (de server houdt alleen de sleutels en de
+opgeslagen `connections`); `put_state` voor `connections` was last-write-wins, dus een apparaat met een achterstand kon het
+nieuwere token in het account terugzetten naar het oude, al ingeleverde token. Daarna weigert Trakt het token op elk
+apparaat dat het uit het account overneemt, en stoppen scrobbles en de wachtrij stilletjes.
+
+**`put_state` op `connections` (server).** De server voegt het binnenkomende document samen met het opgeslagene:
+- Het Trakt-token met de **laatste `trakt.expiresAt`** wint (die komt van Trakt zelf, `created_at + expires_in`, dus de klok van
+  het apparaat doet er niet toe), ook als het binnenkomende document een nieuwere `updatedAt` heeft.
+- Een document zonder sleutel `trakt`, of met een `trakt` zonder `refreshToken` of met een kapotte `expiresAt`, wist een geldig
+  token nooit.
+- `trakt: null` (bewust uitloggen) wint alleen als `updatedAt` van het document niet ouder is dan het opgeslagene.
+- `opensubtitles` en de rest volgen de aanvraag. Lezen, samenvoegen en schrijven gaan als compare-and-swap op `updated_at`
+  (gelijktijdige schrijvers: opnieuw lezen en samenvoegen, max. 4 rondes).
+- Antwoord: `{ok, updatedAt}`, en als de server iets heeft behouden ook `kept` (`trakt_token` | `trakt_clear` | `trakt_missing`)
+  en `data` (het samengevoegde document). **Apps:** bij `kept` het meegegeven `data` overnemen (geen nieuwe `put_state`), en
+  níet het eigen oudere token blijven gebruiken. Oudere apps negeren de extra velden en lezen het goede token bij de volgende `get_state`.
+- Dit vervangt niet de afspraak uit "Alle overige gegevens via het account": eerst `connections` lezen vóór een verversing, en na
+  een verversing meteen schrijven. Twee apparaten die op hetzelfde moment verversen met hetzelfde refreshtoken kan de server niet
+  voorkomen (de tweede krijgt `invalid_grant` van Trakt); de apps lezen dan `connections` opnieuw en nemen het nieuwere token over.
+
+**Diagnose: `trakt_report`.** `{"action":"trakt_report","kind":"<soort>","platform":"<platform>","n":1}` (ingelogd, max. 120 per uur
+per account). Toegestane soorten: `refresh_ok`, `refresh_invalid_grant`, `refresh_failed`, `reauth_required`,
+`adopted_server_token`, `queue_flush_ok`, `queue_flush_failed`, `queue_skipped_no_entitlement`, `queue_skipped_no_token`, `token_missing`.
+De server telt per dag, platform en soort in `trakt_sync_stats` (geen account, geen token, geen titel; 90 dagen) en zelf ook
+`conn_put`, `conn_kept_token`, `conn_kept_clear`, `conn_kept_missing`, `conn_linked`, `conn_cleared`, `conn_replaced`,
+`conn_conflict`, `config_trakt_denied` (geen Trakt-sleutels: geen Lifetime) en `config_trakt_unknown` (plan niet te bepalen).
+Lezen: `select * from bingr_trakt_stats(14)` (service role). Een hoge `config_trakt_denied` bij `tvos` terwijl er Lifetime-accounts
+op zitten wijst op een plan dat de server als Gratis ziet; veel `refresh_invalid_grant` naast weinig `conn_kept_token` op een
+ander platform op een race tussen apparaten.
+
+**Wanneer is `features.trakt` uit voor een Lifetime-account?** Alleen als `effectivePlanRow` de rij Gratis maakt: een gekochte
+Lifetime met `premium_until` in het verleden (tijdelijke Apple-sandbox-Lifetime van een account dat geen testaccount is,
+3 dagen) en een abonnementsspiegel (`source = subscription`) zonder lopend einde. Legacy, admin, cadeau, `source` leeg en
+gekocht zonder einde blijven Lifetime, ook met `sandbox = true` of een oud `premium_until` (`trakt_access_test.ts`).
+`bingr_sandbox_install` (build 204) zet een Lifetime die tegelijk is toegekend niet meer terug naar 3 dagen.
