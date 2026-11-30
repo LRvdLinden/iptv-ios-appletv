@@ -368,7 +368,7 @@ struct NewTicketView: View {
             }
             .navigationTitle(L("New ticket"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
             }
         }
     }

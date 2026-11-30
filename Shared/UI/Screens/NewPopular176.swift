@@ -130,7 +130,7 @@ struct NewPopularView: View {
             .background(Color.black)
             .navigationTitle(L("New & Popular"))
             #if !os(tvOS)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { BarButton202(L("Close"), icon: "xmark") { dismiss() } } }
             #endif
             .overlay(alignment: .bottom) {
                 if let toast {

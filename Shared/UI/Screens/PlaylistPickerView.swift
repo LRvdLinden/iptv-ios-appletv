@@ -258,9 +258,9 @@ struct ProfileEditView: View {
             }
             .navigationTitle(existing == nil ? L("Add profile") : L("Edit profile"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Save")) { save() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    BarButton202(L("Save"), icon: "checkmark") { save() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear {

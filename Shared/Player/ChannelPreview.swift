@@ -51,14 +51,6 @@ enum PlayerSettings {
     /// iPhone/iPad: met een extern scherm (HDMI of AirPlay-schermdeling) de video daar tonen (standaard aan).
     static let externalKey = "player.externalDisplay"
     static var externalDisplay: Bool { UserDefaults.standard.object(forKey: externalKey) as? Bool ?? true }
-
-    @MainActor static var isPhone: Bool {
-        #if os(iOS)
-        return UIDevice.current.userInterfaceIdiom == .phone
-        #else
-        return false
-        #endif
-    }
 }
 
 /// Netwerk: is de verbinding (alleen) mobiel? Voor het zendervoorbeeld op de iPhone.

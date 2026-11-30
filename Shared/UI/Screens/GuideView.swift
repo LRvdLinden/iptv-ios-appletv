@@ -701,7 +701,7 @@ private struct WideGuide: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 18) {
                     GuideHeader197(leading: guide.leading, day: $day, days: days, now: now)
-                    if let c = selected { hero(c) }
+                    if let c = selected { hero(c, imageWidth: CGFloat(Duo202.guideHeroWidth(available: Double(g.size.width) - 64))) }
                     columns(height: columnsHeight(g.size.height))
                 }
                 .padding(.horizontal, 32).padding(.vertical, 24)
@@ -727,13 +727,15 @@ private struct WideGuide: View {
         .frame(height: height)
     }
 
-    private func hero(_ c: Channel) -> some View {
+    /// Build 202 (iPhone Duo): de breedte van het live voorbeeld volgt de ruimte (440 pt zoals altijd vanaf ± 744 pt
+    /// breed, daaronder smaller zodat de tekst ernaast ruimte houdt), met dezelfde 16:9-verhouding
+    private func hero(_ c: Channel, imageWidth: CGFloat) -> some View {
         let p = playlists.library.nowPlaying(c, at: now)
         let next = playlists.library.upcoming(c, count: 3, now: now).first(where: { $0.start >= (p?.end ?? now) })
         return HStack(alignment: .center, spacing: 24) {
             Button { guide.fullscreen(c) } label: {
                 GuideLiveImage(channel: c)
-                    .frame(width: 440, height: 248)
+                    .frame(width: imageWidth, height: imageWidth * 248 / 440)
                     .overlay(alignment: .topLeading) { LiveBadge().padding(12) }
                     .overlay(alignment: .topTrailing) { LiveFlag(channel: c).padding(12) }
             }

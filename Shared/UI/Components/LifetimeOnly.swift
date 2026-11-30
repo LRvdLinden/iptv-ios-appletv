@@ -87,7 +87,7 @@ struct ActivateLifetimeView: View {
                 SupportView()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(L("Done")) { showSupport = false }
+                            BarButton202(L("Done"), icon: "checkmark") { showSupport = false }
                         }
                     }
             }

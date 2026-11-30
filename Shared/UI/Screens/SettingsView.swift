@@ -862,7 +862,7 @@ struct OpenSubtitlesLoginView: View {
                 .disabled(user.isEmpty || pass.isEmpty || busy)
             }
             .navigationTitle("OpenSubtitles")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } } }
         }
     }
 }

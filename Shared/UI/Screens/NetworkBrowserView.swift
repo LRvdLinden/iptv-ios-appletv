@@ -202,7 +202,7 @@ private struct NASServerForm: View {
                 .disabled(server.host.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .navigationTitle(L("SMB server"))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } } }
             .onAppear { password = Keychain.get(server.passwordKey) ?? "" }
         }
     }
