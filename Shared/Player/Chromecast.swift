@@ -467,7 +467,7 @@ struct CastPicker: View {
                 }
             }
             .navigationTitle("Chromecast")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { dismiss() } } }
         }
         .onAppear { cast.startDiscovery() }
     }

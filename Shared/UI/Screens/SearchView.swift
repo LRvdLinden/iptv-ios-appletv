@@ -363,7 +363,7 @@ private struct SearchField: ViewModifier {
             .searchable(text: $query, isPresented: $active, prompt: Text(L("Titles, channels, categories…")))
             .toolbar {
                 if modal {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("Close"), action: close) }
+                    ToolbarItem(placement: .cancellationAction) { BarButton202(L("Close"), icon: "xmark", action: close) }
                 }
             }
             .onAppear { if modal { active = true } }

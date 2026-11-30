@@ -97,7 +97,7 @@ struct MyBingrView: View {
             .toolbar {
                 if modal {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(L("Done")) { dismiss() }
+                        BarButton202(L("Done"), icon: "checkmark") { dismiss() }
                     }
                 }
             }

@@ -70,7 +70,7 @@ struct TracksPanel: View {
                 }
             }
             .navigationTitle(L("Audio & subtitles"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Done"), icon: "checkmark") { dismiss() } } }
         }
     }
 
@@ -126,7 +126,7 @@ struct OpenSubtitlesPanel: View {
                 }
             }
             .navigationTitle("OpenSubtitles")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { dismiss() } } }
             .task(id: language) { await search() }
             .task { await subs.refreshUser() }
             .task { if !Secrets.openSubtitlesReady { await account.fetchConfig(force: false) } }
@@ -219,7 +219,7 @@ struct OptionsPanel: View {
                 SleepTimerSection173(player: player)
             }
             .navigationTitle(L("Options"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Done"), icon: "checkmark") { dismiss() } } }
         }
     }
 
@@ -289,7 +289,7 @@ struct IntroMarkerPanel: View {
                 }
             }
             .navigationTitle(L("Mark intro here"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Done"), icon: "checkmark") { dismiss() } } }
             #if !os(tvOS)
             .onAppear { endText = m.introEnd.map(PlayerController.format) ?? "" }
             #endif
@@ -370,7 +370,7 @@ struct AlternativesPanel: View {
                 }
             }
             .navigationTitle(L("Other source"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { dismiss() } } }
         }
     }
 }

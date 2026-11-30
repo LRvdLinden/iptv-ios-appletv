@@ -295,10 +295,10 @@ struct DeviceRenameSheet: View {
             .navigationTitle(L("Rename"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Cancel")) { dismiss() }.disabled(saving)
+                    BarButton202(L("Cancel"), icon: "xmark") { dismiss() }.disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else { Button(L("Save")) { save() }.disabled(!canSave) }
+                    if saving { ProgressView() } else { BarButton202(L("Save"), icon: "checkmark") { save() }.disabled(!canSave) }
                 }
             }
         }

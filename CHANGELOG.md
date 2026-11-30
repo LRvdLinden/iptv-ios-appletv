@@ -4,6 +4,33 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.4 · Build 202
+_30 november 2026_
+
+### iOS
+
+**Nieuw**
+
+- CarPlay: video bekijken in de auto (live-tv, films en series) als de auto stilstaat en video ondersteunt; tijdens het rijden blijft het bij radio en geluid.
+
+**Verbeterd**
+
+- CarPlay: kinderprofielen zien alleen toegestane zenders, films en series; zonder plan, inlog of verbinding speelt er niets.
+- CarPlay toont een duidelijke melding ("Open Bingr op je iPhone…") als je niet bent ingelogd, geen profiel of server hebt gekozen, een plan nodig hebt of een verbinding mist.
+
+### iOS en iPadOS
+
+**Verbeterd**
+
+- Bingr is beter voorbereid op de iPhone Duo: knoppen als Annuleer, Sluit en Klaar in schermen en panelen blijven zichtbaar in de verticale balken aan de zijkant.
+- De sluitknop en trailerknoppen op de detailpagina volgen het schermgebied rond de camera, zodat ze niet onder de rand terechtkomen.
+
+### iOS, iPadOS en macOS
+
+**Verbeterd**
+
+- De tv-gids past het live voorbeeld aan op de beschikbare breedte, bijvoorbeeld op het binnenscherm van de iPhone Duo, en in een smal venster of Split View.
+
 ## Versie 1.1.3 · Build 201
 _29 november 2026_
 
