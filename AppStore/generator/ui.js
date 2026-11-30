@@ -603,7 +603,7 @@ function gDayPills(px, h, sel = 1) {
   return `<div style="display:flex;gap:${px * .57}px;white-space:nowrap">${days.map((d, i) => `<span style="height:${h}px;display:inline-flex;align-items:center;padding:0 ${px * 1.14}px;border-radius:99px;font-size:${px}px;${i === sel ? 'background:#fff;color:#000;font-weight:800' : `background:#1C1C1C;color:${SEC}`}">${d}</span>`).join('')}</div>`;
 }
 WIDE.guide = o => {
-  const { w, h, mac } = o; const ci = 1, ch = CHANNELS[ci], np = GPROG[ci][gNowIdx(ci)], nx = GPROG[ci][gNowIdx(ci) + 1];
+  const { w, h, mac } = o; const hw = Math.min(440, Math.max(240, (w - 64) - 240)), hh = Math.round(hw * 9 / 16); /* build 202: Duo202.guideHeroWidth */ const ci = 1, ch = CHANNELS[ci], np = GPROG[ci][gNowIdx(ci)], nx = GPROG[ci][gNowIdx(ci) + 1];
   const top = mac ? 12 : 78;
   const cols = [1, 0, 2, 3, 4, 5, 6];
   const col = k => {
@@ -620,7 +620,7 @@ WIDE.guide = o => {
     <div style="position:absolute;top:${(mac ? top : top + 52) + 44}px;left:32px;right:0">
       <div style="display:flex;align-items:center;gap:16px;padding-right:32px;margin-top:8px"><div style="font-size:26px;font-weight:900;white-space:nowrap">${t('Tv-gids', 'TV guide')}</div><div style="flex:1;overflow:hidden;display:flex;justify-content:flex-end">${gDayPills(14, 40)}</div></div>
       <div style="margin:18px 32px 0 0;height:248px;border-radius:16px;overflow:hidden;background:#111;display:flex;align-items:center;gap:24px">
-        <div style="width:440px;height:248px;flex:none;position:relative;overflow:hidden">${gImage(ci, 440, 248)}<div style="position:absolute;top:12px;left:12px">${gLive(11)}</div><div style="position:absolute;top:12px;right:12px">${gFlag(t('Speelt zonder geluid', 'Playing without sound'), 11)}</div></div>
+        <div style="width:${hw}px;height:248px;flex:none;position:relative;overflow:hidden">${gImage(ci, hw, 248)}<div style="position:absolute;top:12px;left:12px">${gLive(11)}</div><div style="position:absolute;top:12px;right:12px">${gFlag(t('Speelt zonder geluid', 'Playing without sound'), 11)}</div></div>
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0;padding-right:24px">
           <div style="font-size:14px;font-weight:700;color:${SEC}">${ch.n} · ${t('nu', 'now')}</div>
           <div style="font-size:30px;font-weight:900;line-height:1.1">${gTitle(np)}</div>
