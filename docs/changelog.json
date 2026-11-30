@@ -1,5 +1,24 @@
 [
   {
+    "build": 204,
+    "version": "1.1.4",
+    "date": "2026-11-30",
+    "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "server"
+        ],
+        "nl": "TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.",
+        "en": "TestFlight: a new account gets 3 days of full access, after which you choose a plan. The 48 hours without a plan only start after those 3 days."
+      }
+    ]
+  },
+  {
     "build": 203,
     "version": "1.1.4",
     "date": "2026-11-30",

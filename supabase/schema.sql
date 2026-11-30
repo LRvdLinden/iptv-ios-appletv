@@ -5429,6 +5429,9 @@ create index if not exists premium_payments_paid_idx on public.premium_payments 
 -- zonder vlag. Bij een abonnement zet de spiegel de vlag (alleen een abonnement in testmodus actief).
 alter table public.account_plans add column if not exists sandbox boolean not null default false;
 alter table public.account_plans add column if not exists sandbox_at timestamptz;
+-- Build 204: sandbox_until = einde van de tijdelijke sandbox-toegang (blijft staan als premium_until bij het verlopen wordt gewist);
+-- de klok van 48 uur zonder plan (bingr_no_plan_since) begint daarna.
+alter table public.account_plans add column if not exists sandbox_until timestamptz;
 create index if not exists account_plans_sandbox_idx on public.account_plans (user_id) where sandbox;
 create or replace function public.bingr_account_plans_sandbox() returns trigger
 language plpgsql as $$
@@ -5446,6 +5449,9 @@ begin
     new.premium_until := null;
   end if;
   if new.sandbox and new.sandbox_at is null then new.sandbox_at := now(); end if;
+  if new.sandbox and new.premium_until is not null then
+    new.sandbox_until := greatest(coalesce(new.sandbox_until, new.premium_until), new.premium_until);
+  end if;
   return new;
 end $$;
 drop trigger if exists bingr_account_plans_sandbox on public.account_plans;
@@ -5459,6 +5465,8 @@ update public.account_plans p set sandbox = true, sandbox_at = coalesce(p.sandbo
  where not p.sandbox and p.plan = 'lifetime' and p.source = 'subscription'
    and exists (select 1 from public.premium_subscriptions s where s.user_id = p.user_id and s.mode = 'test' and s.access_until > now())
    and not exists (select 1 from public.premium_subscriptions s where s.user_id = p.user_id and s.mode is distinct from 'test' and s.access_until > now());
+-- Build 204: het einde van lopende sandbox-toegang onthouden (herhaalbaar)
+update public.account_plans set sandbox_until = premium_until where sandbox and premium_until is not null and sandbox_until is null;
 
 -- Spiegel van het beste actieve abonnement in account_plans. Terug: upsert | delete | update | keep | no_user.
 -- Build 193: een tijdelijke sandbox-Lifetime (gekocht, met premium_until) is geen beschermde Lifetime: een abonnement gaat
@@ -6042,9 +6050,38 @@ begin
     select max(greatest(x.expires_at, x.access_until, x.trial_until, x.revoked_at)) into pe
       from public.premium_subscriptions x where x.user_id = p_user and x.status <> 'incomplete';
     if pe is not null and pe > res then res := pe; end if;
+    -- Build 204: een sandbox-account (TestFlight) krijgt eerst zijn 3 dagen; de 48 uur tellen vanaf het einde daarvan
+    select max(p.sandbox_until) into pe from public.account_plans p where p.user_id = p_user and p.sandbox_until is not null;
+    if pe is not null and pe > res then res := pe; end if;
   end if;
   return res;
 end $$;
+
+-- Build 204: de app meldt bij het inloggen dat dit een sandbox-installatie is (TestFlight, StoreKit: AppTransaction.environment
+-- = sandbox). Een nieuw account zonder plan krijgt dan 3 dagen volledige toegang vanaf het aanmaken (tijdelijke sandbox-Lifetime,
+-- zoals bij een sandbox-aankoop, build 193), eenmalig. Niet voor testaccounts (die hebben hun eigen regel), niet voor een account
+-- dat al een plan of lopend abonnement heeft, niet voor een account ouder dan 3 dagen. Terug: einde van de toegang, of null.
+create or replace function public.bingr_sandbox_install(p_user uuid) returns timestamptz
+language plpgsql security definer set search_path = public, auth as $$
+declare created timestamptz; until_ timestamptz; v jsonb; r record;
+begin
+  select u.created_at into created from auth.users u where u.id = p_user;
+  if created is null then return null; end if;
+  select value into v from public.app_settings where key = 'premium';
+  if coalesce((v -> 'test_users') ? lower(p_user::text), false) then return null; end if;
+  until_ := created + interval '3 days';
+  if until_ <= now() then return null; end if;
+  if exists (select 1 from public.premium_subscriptions x where x.user_id = p_user and x.access_until > now()) then return null; end if;
+  select * into r from public.account_plans where user_id = p_user for update;
+  if found and not (r.plan = 'free' and r.sandbox_at is null) then return null; end if;
+  insert into public.account_plans (user_id, plan, source, granted_by, premium_until, note, updated_at)
+  values (p_user, 'lifetime', 'purchase', 'apple', until_, 'Apple sandbox installatie', now())
+  on conflict (user_id) do update set plan = 'lifetime', source = 'purchase', granted_by = 'apple', premium_until = excluded.premium_until,
+    note = excluded.note, updated_at = now();
+  return until_;
+end $$;
+revoke all on function public.bingr_sandbox_install(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_sandbox_install(uuid) to service_role;
 
 -- Alle accounts die nu in aanmerking komen, met hun stap. p_user = alleen dat account.
 create or replace function public.bingr_no_plan_state(p_user uuid default null)

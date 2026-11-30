@@ -3012,6 +3012,8 @@ Een account dat een plan nodig heeft maar er geen heeft, krijgt twee mails en wo
 **Klok (`since`).** Nieuw account: het aanmaakmoment. Bestaand account dat pas later een plan nodig kreeg: `existing_from` (niet het aanmaakmoment). `bingr_no_plan_since(uuid)`.
 Build 203: had het account een abonnement of proef (ook een opgezegd of niet verlengd), dan telt de klok vanaf het einde daarvan (het laatste einde van de toegang: `expires_at`, `access_until`, `trial_until` of `revoked_at`), als dat later is dan het aanmaakmoment of `existing_from`. Een niet-afgeronde betaling (`incomplete`) telt niet als abonnement. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.
 
+**Sandbox (TestFlight, build 204).** De app meldt bij `register_device` `sandbox: true` als StoreKit de omgeving `sandbox` geeft (`AppTransaction.shared`). `bingr_sandbox_install(uuid)` geeft een nieuw account zonder plan dan eenmalig 3 dagen volledige toegang vanaf het aanmaken (tijdelijke sandbox-Lifetime in `account_plans`, `premium_until`, vlag `sandbox`, einde ook in `sandbox_until`); niet voor testaccounts, accounts met een abonnement of accounts ouder dan 3 dagen. Daarna geldt de gewone regel (geen plan = `activation_required`) en tellen de 48 uur uit `bingr_no_plan_since` pas vanaf `sandbox_until`. De melding komt van de app zelf en is dus niet waterdicht: het enige wat een valse melding oplevert is 3 dagen toegang voor een nieuw account.
+
 **Stappen** (`bingr_no_plan_stage`, gedeelde gevallen `docs/no_plan_cases.json`, Deno `supabase/functions/no-plan/logic.ts`):
 | stap | wanneer |
 | --- | --- |

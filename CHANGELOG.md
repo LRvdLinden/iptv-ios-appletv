@@ -4,6 +4,15 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.4 · Build 204
+_30 november 2026_
+
+### iOS, iPadOS, tvOS, macOS en Server
+
+**Verbeterd**
+
+- TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.
+
 ## Versie 1.1.4 · Build 203
 _30 november 2026_
 

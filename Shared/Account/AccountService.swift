@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import SwiftUI
 import ImageIO
+import StoreKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -418,15 +419,26 @@ final class AccountService: ObservableObject {
         return "\(name) \(number)"
     }
 
+    /// Build 204: draait deze installatie in de Apple-sandbox (TestFlight)? Via `AppTransaction` (StoreKit 2); bij een fout of
+    /// een App Store-installatie `false`. Alleen een melding aan de server, die er hooguit 3 dagen toegang voor een nieuw account uit haalt.
+    static func isSandboxInstall() async -> Bool {
+        guard let result = try? await AppTransaction.shared else { return false }
+        switch result {
+        case .verified(let t), .unverified(let t, _): return t.environment == .sandbox
+        }
+    }
+
     /// Dit apparaat registreren (na elke login, of voor sessies van vóór build 39).
     /// Bij 403 `device_limit` wordt `deviceLimit` gezet; de app toont dan "Too many devices".
     @discardableResult
     func registerDevice() async -> RegisterResult {
         guard Secrets.accountsConfigured, isSignedIn else { return .failed }
         do {
-            let body: [String: Any] = ["action": "register_device", "device_id": deviceID,
+            var body: [String: Any] = ["action": "register_device", "device_id": deviceID,
                                        "name": Self.currentDeviceName, "platform": Self.platform,
                                        "app_version": Self.appVersion, "os_version": Self.osVersion]
+            // build 204: TestFlight (StoreKit-omgeving sandbox) melden; de server geeft een nieuw account dan 3 dagen toegang
+            if await Self.isSandboxInstall() { body["sandbox"] = true }
             let r = try await authorized { token in
                 try await self.post("/functions/v1/device-auth", body, bearer: token)
             }
