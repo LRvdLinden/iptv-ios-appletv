@@ -499,7 +499,7 @@ final class TraktSync: ObservableObject {
         let since = (UserDefaults.standard.object(forKey: Self.failingSinceKey) as? Double).map { Date(timeIntervalSince1970: $0) }
         guard TraktHealth173.showWarning(failure, failingSince: since) else { lastError = nil; return }
         switch failure {
-        case .reauth?: lastError = L("Sign in to Trakt again")
+        case .reauth?: lastError = L("Link with Trakt again")
         case .locked?: lastError = L("Your Trakt account is locked. Check trakt.tv.")
         default: lastError = L("Trakt: could not connect")
         }
@@ -761,9 +761,12 @@ final class TraktSync: ObservableObject {
         var result: ScrobbleResult = .ok
         do {
             try await client.postRaw("/scrobble/\(action.rawValue)", body: body)
-        } catch HTTPError.status(let code, _) where code == 404 {
+        } catch HTTPError.status(let code, _) where TraktRules.scrobbleFailure(status: code, isStop: action == .stop, progress: p) == .notFound {
             // Trakt kent het item niet: niet als "gelukt" tellen
             result = .notFound
+        } catch HTTPError.status(let code, _) where TraktRules.scrobbleFailure(status: code, isStop: action == .stop, progress: p) == .skipped {
+            // build 206: stop met voortgang onder 1% geeft een 422: bewust overgeslagen, geen fout en geen melding
+            result = .skipped
         } catch TraktError.reauthRequired {
             result = .reauth
             noteFailure(TraktError.reauthRequired)
@@ -776,7 +779,7 @@ final class TraktSync: ObservableObject {
             markWatchedFromPlayer(item)
         }
         switch (action, result) {
-        case (_, .reauth): lastScrobble = L("Sign in to Trakt again")
+        case (_, .reauth): lastScrobble = L("Link with Trakt again")
         case (_, .failed): lastScrobble = L("Could not reach Trakt for %@", name)
         case (_, .notFound): lastScrobble = L("Not found on Trakt: %@", name)
         case (.stop, .ok): lastScrobble = watched ? L("Marked as watched on Trakt: %@", name) : L("Progress saved on Trakt: %@", name)

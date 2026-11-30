@@ -4369,5 +4369,58 @@ do {
     eq(Duo202.guideHeroWidth(available: .nan), 440, "202: NaN = 440 pt")
 }
 
+// MARK: build 206: Trakt-OAuth op auth.trakt.tv, invalid_grant, 422 bij stop, User-Agent, dubbele wachtrij-items
+do {
+    eq(TraktOAuth.primary, "https://auth.trakt.tv", "206: OAuth-host is auth.trakt.tv")
+    eq(TraktOAuth.fallback, "https://api.trakt.tv", "206: terugval is api.trakt.tv")
+    eq(TraktOAuth.hosts, ["https://auth.trakt.tv", "https://api.trakt.tv"], "206: eerst auth, dan api")
+    eq(TraktOAuth.allowed("https://auth.trakt.tv/"), "https://auth.trakt.tv", "206: allowlist met slash")
+    eq(TraktOAuth.allowed("HTTPS://API.trakt.tv"), "https://api.trakt.tv", "206: allowlist hoofdletters")
+    check(TraktOAuth.allowed("https://evil.example") == nil, "206: vreemde host niet toegestaan")
+    eq(TraktOAuth.effective(stored: "https://api.trakt.tv"), "https://auth.trakt.tv", "206: bewaarde api-host wint niet meer")
+    eq(TraktOAuth.effective(stored: nil), "https://auth.trakt.tv", "206: zonder bewaarde host auth")
+    check(TraktOAuth.shouldFallback(status: nil), "206: netwerkfout = terugval")
+    check(TraktOAuth.shouldFallback(status: 500), "206: 500 = terugval")
+    check(TraktOAuth.shouldFallback(status: 503), "206: 503 = terugval")
+    check(!TraktOAuth.shouldFallback(status: 200), "206: 200 geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 400), "206: 400 (invalid_grant) geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 401), "206: 401 geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 429), "206: 429 geen terugval")
+
+    let gone = Data(#"{"error":"invalid_grant","error_description":"Session not found."}"#.utf8)
+    let bad = Data(#"{"error":"invalid_grant","error_description":"The provided authorization grant is invalid, expired, revoked."}"#.utf8)
+    check(TraktOAuth.isInvalidGrant(status: 400, body: gone), "206: 400 invalid_grant herkend")
+    check(TraktOAuth.isInvalidGrant(status: 400, body: bad), "206: 400 invalid_grant (andere tekst) herkend")
+    check(!TraktOAuth.isInvalidGrant(status: 401, body: gone), "206: 401 is geen invalid_grant")
+    check(!TraktOAuth.isInvalidGrant(status: 400, body: Data("<html>".utf8)), "206: geen json = geen invalid_grant")
+    check(!TraktOAuth.isInvalidGrant(status: 400, body: nil), "206: zonder body = geen invalid_grant")
+    check(TraktOAuth.isSessionGone(status: 400, body: gone), "206: session not found = direct opnieuw koppelen")
+    check(!TraktOAuth.isSessionGone(status: 400, body: bad), "206: andere invalid_grant niet meteen")
+    check(!TraktOAuth.isSessionGone(status: 503, body: gone), "206: 503 nooit opnieuw koppelen")
+    eq(TraktHealth173.refreshFailure(statuses: [400, 400]), .reauth, "206: 400 + 400 = opnieuw koppelen")
+    eq(TraktHealth173.refreshFailure(statuses: [nil, 503]), .transient, "206: netwerk/5xx = later opnieuw")
+
+    eq(TraktOAuth.userAgent(version: "1.1.4"), "Bingr/1.1.4", "206: User-Agent Bingr/<versie>")
+    eq(TraktOAuth.userAgent(version: nil), "Bingr/1.1.4", "206: User-Agent zonder versie")
+    eq(TraktOAuth.userAgent(version: " "), "Bingr/1.1.4", "206: User-Agent met lege versie")
+
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 0.4), .skipped, "206: stop onder 1% (422) bewust overgeslagen")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 0), .skipped, "206: stop op 0% (422) overgeslagen")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 40), .failed, "206: 422 bij 40% blijft een fout")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: false, progress: 0.5), .failed, "206: 422 bij start blijft een fout")
+    eq(TraktRules.scrobbleFailure(status: 404, isStop: true, progress: 90), .notFound, "206: 404 = niet gevonden")
+    eq(TraktRules.scrobbleFailure(status: 500, isStop: true, progress: 0.5), .failed, "206: 500 = mislukt")
+
+    // wachtrij: hetzelfde item twee keer vervangt de oude; dezelfde kijkbeurt (item + watched_at) gaat maar één keer mee
+    var q = TraktQueue()
+    let a = TraktQueueEntry(op: .add, kind: .movie, tmdb: 603, imdb: nil, title: "The Matrix", year: 1999, season: nil, episode: nil, watchedAt: 5000)
+    q.enqueue(a); q.enqueue(a)
+    eq(q.entries.count, 1, "206: zelfde item twee keer in de wachtrij = één")
+    let dup = TraktQueue.body([a, a])
+    eq(((dup["movies"] as? [[String: Any]]) ?? []).count, 1, "206: dubbele kijkbeurt in één batch = één play")
+    var later = a; later.watchedAt = 9000
+    eq(((TraktQueue.body([a, later])["movies"] as? [[String: Any]]) ?? []).count, 2, "206: opnieuw kijken op een ander tijdstip telt wel")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

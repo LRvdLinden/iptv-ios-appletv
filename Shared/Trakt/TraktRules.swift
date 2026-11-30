@@ -93,6 +93,70 @@ enum TraktRules {
     }
 }
 
+/// Build 206: regels van de Trakt-OAuth (host, terugval, invalid_grant), de User-Agent en het overslaan van een stop-scrobble.
+/// Trakt (developer.trakt.tv) wil /oauth/* (authorize, device code/token, token + refresh, revoke) op auth.trakt.tv;
+/// alle andere aanroepen blijven op api.trakt.tv.
+enum TraktOAuth {
+    static let primary = "https://auth.trakt.tv"
+    /// Alleen een terugval als auth.trakt.tv niet bereikbaar is (netwerkfout of 5xx), nooit bij een 4xx zoals invalid_grant.
+    static let fallback = "https://api.trakt.tv"
+    static let hosts = [primary, fallback]
+
+    /// Vaste lijst; een slash achteraan telt ook.
+    static func allowed(_ v: String) -> String? {
+        var h = v.trimmingCharacters(in: .whitespaces).lowercased()
+        while h.hasSuffix("/") { h.removeLast() }
+        return hosts.contains(h) ? h : nil
+    }
+
+    /// Een bewaarde of via de account binnengekomen host (ook het oude api.trakt.tv) wint nooit van auth.trakt.tv.
+    static func effective(stored: String?) -> String { primary }
+
+    /// Naar de terugval? Alleen bij een netwerkfout (nil) of een 5xx van de eerste host.
+    static func shouldFallback(status: Int?) -> Bool {
+        guard let s = status else { return true }
+        return s >= 500
+    }
+
+    /// `error` en `error_description` uit het antwoord van een mislukte token-aanroep (voor de classificatie; nooit loggen).
+    struct OAuthError: Equatable { var error: String; var description: String }
+    static func parseError(_ body: Data?) -> OAuthError? {
+        guard let body, let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let e = o["error"] as? String else { return nil }
+        return OAuthError(error: e.lowercased(), description: ((o["error_description"] as? String) ?? "").lowercased())
+    }
+
+    /// 400 `invalid_grant`: Trakt weigert het refresh-token.
+    static func isInvalidGrant(status: Int?, body: Data?) -> Bool {
+        status == 400 && parseError(body)?.error == "invalid_grant"
+    }
+
+    /// 400 `invalid_grant` met "session not found": refresh-tokens van vóór de Trakt-authenticatiemigratie.
+    /// Dan helpt een andere redirect-URI niet: meteen opnieuw koppelen.
+    static func isSessionGone(status: Int?, body: Data?) -> Bool {
+        guard isInvalidGrant(status: status, body: body), let e = parseError(body) else { return false }
+        return e.description.contains("session not found")
+    }
+
+    /// User-Agent voor Trakt-aanroepen: Bingr/<versie>
+    static func userAgent(version: String?) -> String {
+        let v = (version ?? "").trimmingCharacters(in: .whitespaces)
+        return "Bingr/" + (v.isEmpty ? "1.1.4" : v)
+    }
+}
+
+extension TraktRules {
+    enum ScrobbleStatus: Equatable { case ok, notFound, skipped, failed }
+
+    /// Uitkomst van een mislukte scrobble-aanroep. Een stop met voortgang onder 1% geeft bij Trakt een 422: dat is bewust
+    /// overgeslagen (er is niets te registreren), geen fout en geen ruis in de diagnose.
+    static func scrobbleFailure(status: Int, isStop: Bool, progress: Double) -> ScrobbleStatus {
+        if status == 404 { return .notFound }
+        if status == 422, isStop, progress < 1 { return .skipped }
+        return .failed
+    }
+}
+
 extension TraktMatch {
     /// Serie waarvan het jaar van de server niet klopt (bijv. het jaar van het seizoen in plaats van de eerste uitzending):
     /// precies één treffer met dezelfde titel. Meer dan één (bijv. "The Office" US en UK) is geen keus.

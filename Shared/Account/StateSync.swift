@@ -764,7 +764,7 @@ final class StateSync {
 
         var apple: [String: Any] = [:]
         shared["categorySort"] = d.string(forKey: "category.sort") ?? "standard"
-        if let h = d.string(forKey: "trakt.oauthHost") { apple["traktOAuthHost"] = h }
+        apple["traktOAuthHost"] = TraktOAuth.primary   // build 206: altijd auth.trakt.tv (api.trakt.tv is alleen een terugval)
         apple["zapDelay"] = PlayerSettings.zapDelay
         apple["channelPreview"] = PlayerSettings.previewEnabled
         apple["guidePreview"] = PlayerSettings.guidePreviewMode.rawValue
@@ -904,7 +904,8 @@ final class StateSync {
 
         // apple
         if let v = (shared["categorySort"] as? String) ?? (apple["categorySort"] as? String) { setIfChanged(v, "category.sort") }
-        if let raw = apple["traktOAuthHost"] as? String, let v = TraktClient.allowedOAuthHost(raw) { setIfChanged(v, "trakt.oauthHost") }   // build 141: vaste lijst
+        // build 206: een bewaarde of binnengekomen oude host (api.trakt.tv) wint niet meer: de OAuth-host is altijd auth.trakt.tv
+        if d.string(forKey: "trakt.oauthHost") != nil { d.removeObject(forKey: "trakt.oauthHost") }
         if let v = (apple["zapDelay"] as? NSNumber)?.doubleValue, PlayerSettings.zapDelays.contains(v),
            v != PlayerSettings.zapDelay { d.set(v, forKey: PlayerSettings.zapDelayKey) }
         if let v = apple["channelPreview"] as? Bool { setIfChanged(v, PlayerSettings.previewKey) }

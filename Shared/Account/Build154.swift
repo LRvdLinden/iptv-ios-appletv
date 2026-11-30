@@ -374,7 +374,11 @@ struct TraktQueue: Codable, Equatable {
         var movies: [[String: Any]] = []
         var shows: [String: (ids: [String: Any], seasons: [Int: [[String: Any]]])] = [:]
         var order: [String] = []
+        // build 206: hetzelfde item met dezelfde `watched_at` maar één keer (een oude wachtrij kan dubbele bevatten;
+        // Trakt zou er twee kijkbeurten van maken)
+        var sent = Set<String>()
         for e in batch where e.hasIDs {
+            guard sent.insert(e.itemKey + "|\(e.watchedAt)").inserted else { continue }
             let at = iso.string(from: Date(timeIntervalSince1970: e.watchedAt))
             switch e.kind {
             case .movie:
