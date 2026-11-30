@@ -1438,7 +1438,18 @@
   "%d of %d watched · season %d": "تمت مشاهدة %d من %d · الموسم %d",
   "All watched": "تمت مشاهدة الكل",
   "Not watched yet": "لم تتم المشاهدة بعد",
-  "Choose season": "اختر الموسم"
+  "Choose season": "اختر الموسم",
+  "Connection required. Open Bingr on your iPhone.": "الاتصال مطلوب. افتح Bingr على iPhone.",
+  "No channels are allowed for this kids profile.": "لا توجد قنوات مسموح بها لهذا الملف الشخصي للأطفال.",
+  "Not available for this profile.": "غير متاح لهذا الملف الشخصي.",
+  "Open Bingr on your iPhone and choose a profile first.": "افتح Bingr على iPhone واختر ملفًا شخصيًا أولاً.",
+  "Open Bingr on your iPhone and choose a server.": "افتح Bingr على iPhone واختر خادمًا.",
+  "Open Bingr on your iPhone to choose a plan.": "افتح Bingr على iPhone لاختيار خطة.",
+  "Open Bingr on your iPhone to sign in.": "افتح Bingr على iPhone لتسجيل الدخول.",
+  "This can't be played in the car.": "لا يمكن تشغيل هذا في السيارة.",
+  "Too many streams at once.": "عدد كبير جدًا من البثوث في وقت واحد.",
+  "Video": "فيديو",
+  "Video is only available when the car is parked.": "الفيديو متاح فقط عندما تكون السيارة متوقفة."
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2879,7 +2890,18 @@
   "%d of %d watched · season %d": "%d von %d gesehen · Staffel %d",
   "All watched": "Alles gesehen",
   "Not watched yet": "Noch nicht gesehen",
-  "Choose season": "Staffel wählen"
+  "Choose season": "Staffel wählen",
+  "Connection required. Open Bingr on your iPhone.": "Verbindung erforderlich. Öffne Bingr auf deinem iPhone.",
+  "No channels are allowed for this kids profile.": "Für dieses Kinderprofil sind keine Sender erlaubt.",
+  "Not available for this profile.": "Für dieses Profil nicht verfügbar.",
+  "Open Bingr on your iPhone and choose a profile first.": "Öffne Bingr auf deinem iPhone und wähle zuerst ein Profil.",
+  "Open Bingr on your iPhone and choose a server.": "Öffne Bingr auf deinem iPhone und wähle einen Server.",
+  "Open Bingr on your iPhone to choose a plan.": "Öffne Bingr auf deinem iPhone, um einen Tarif zu wählen.",
+  "Open Bingr on your iPhone to sign in.": "Öffne Bingr auf deinem iPhone, um dich anzumelden.",
+  "This can't be played in the car.": "Das kann im Auto nicht abgespielt werden.",
+  "Too many streams at once.": "Zu viele Streams gleichzeitig.",
+  "Video": "Video",
+  "Video is only available when the car is parked.": "Video ist nur verfügbar, wenn das Auto steht."
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4320,7 +4342,18 @@
   "%d of %d watched · season %d": "%d de %d vistos · temporada %d",
   "All watched": "Todo visto",
   "Not watched yet": "Aún sin ver",
-  "Choose season": "Elegir temporada"
+  "Choose season": "Elegir temporada",
+  "Connection required. Open Bingr on your iPhone.": "Se requiere conexión. Abre Bingr en tu iPhone.",
+  "No channels are allowed for this kids profile.": "No hay canales permitidos para este perfil infantil.",
+  "Not available for this profile.": "No disponible para este perfil.",
+  "Open Bingr on your iPhone and choose a profile first.": "Abre Bingr en tu iPhone y elige primero un perfil.",
+  "Open Bingr on your iPhone and choose a server.": "Abre Bingr en tu iPhone y elige un servidor.",
+  "Open Bingr on your iPhone to choose a plan.": "Abre Bingr en tu iPhone para elegir un plan.",
+  "Open Bingr on your iPhone to sign in.": "Abre Bingr en tu iPhone para iniciar sesión.",
+  "This can't be played in the car.": "Esto no se puede reproducir en el coche.",
+  "Too many streams at once.": "Demasiadas transmisiones a la vez.",
+  "Video": "Vídeo",
+  "Video is only available when the car is parked.": "El vídeo solo está disponible con el coche parado."
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5761,7 +5794,18 @@
   "%d of %d watched · season %d": "%d sur %d vus · saison %d",
   "All watched": "Tout vu",
   "Not watched yet": "Pas encore regardé",
-  "Choose season": "Choisir la saison"
+  "Choose season": "Choisir la saison",
+  "Connection required. Open Bingr on your iPhone.": "Connexion requise. Ouvrez Bingr sur votre iPhone.",
+  "No channels are allowed for this kids profile.": "Aucune chaîne n’est autorisée pour ce profil enfant.",
+  "Not available for this profile.": "Non disponible pour ce profil.",
+  "Open Bingr on your iPhone and choose a profile first.": "Ouvrez Bingr sur votre iPhone et choisissez d’abord un profil.",
+  "Open Bingr on your iPhone and choose a server.": "Ouvrez Bingr sur votre iPhone et choisissez un serveur.",
+  "Open Bingr on your iPhone to choose a plan.": "Ouvrez Bingr sur votre iPhone pour choisir une offre.",
+  "Open Bingr on your iPhone to sign in.": "Ouvrez Bingr sur votre iPhone pour vous connecter.",
+  "This can't be played in the car.": "Ceci ne peut pas être lu dans la voiture.",
+  "Too many streams at once.": "Trop de flux en même temps.",
+  "Video": "Vidéo",
+  "Video is only available when the car is parked.": "La vidéo n’est disponible que lorsque la voiture est à l’arrêt."
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7202,7 +7246,18 @@
   "%d of %d watched · season %d": "%d di %d visti · stagione %d",
   "All watched": "Tutto visto",
   "Not watched yet": "Non ancora visto",
-  "Choose season": "Scegli la stagione"
+  "Choose season": "Scegli la stagione",
+  "Connection required. Open Bingr on your iPhone.": "Connessione richiesta. Apri Bingr sul tuo iPhone.",
+  "No channels are allowed for this kids profile.": "Nessun canale consentito per questo profilo bambini.",
+  "Not available for this profile.": "Non disponibile per questo profilo.",
+  "Open Bingr on your iPhone and choose a profile first.": "Apri Bingr sul tuo iPhone e scegli prima un profilo.",
+  "Open Bingr on your iPhone and choose a server.": "Apri Bingr sul tuo iPhone e scegli un server.",
+  "Open Bingr on your iPhone to choose a plan.": "Apri Bingr sul tuo iPhone per scegliere un piano.",
+  "Open Bingr on your iPhone to sign in.": "Apri Bingr sul tuo iPhone per accedere.",
+  "This can't be played in the car.": "Non può essere riprodotto in auto.",
+  "Too many streams at once.": "Troppi stream contemporaneamente.",
+  "Video": "Video",
+  "Video is only available when the car is parked.": "Il video è disponibile solo con l’auto ferma."
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8643,7 +8698,18 @@
   "%d of %d watched · season %d": "%d van %d bekeken · seizoen %d",
   "All watched": "Alles bekeken",
   "Not watched yet": "Nog niet gekeken",
-  "Choose season": "Seizoen kiezen"
+  "Choose season": "Seizoen kiezen",
+  "Connection required. Open Bingr on your iPhone.": "Verbinding vereist. Open Bingr op je iPhone.",
+  "No channels are allowed for this kids profile.": "Voor dit kinderprofiel zijn geen zenders toegestaan.",
+  "Not available for this profile.": "Niet beschikbaar voor dit profiel.",
+  "Open Bingr on your iPhone and choose a profile first.": "Open Bingr op je iPhone en kies eerst een profiel.",
+  "Open Bingr on your iPhone and choose a server.": "Open Bingr op je iPhone en kies een server.",
+  "Open Bingr on your iPhone to choose a plan.": "Open Bingr op je iPhone om een plan te kiezen.",
+  "Open Bingr on your iPhone to sign in.": "Open Bingr op je iPhone om in te loggen.",
+  "This can't be played in the car.": "Dit kan niet in de auto worden afgespeeld.",
+  "Too many streams at once.": "Te veel streams tegelijk.",
+  "Video": "Video",
+  "Video is only available when the car is parked.": "Video is alleen beschikbaar als de auto stilstaat."
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10084,7 +10150,18 @@
   "%d of %d watched · season %d": "%d z %d obejrzano · sezon %d",
   "All watched": "Wszystko obejrzane",
   "Not watched yet": "Jeszcze nie oglądano",
-  "Choose season": "Wybierz sezon"
+  "Choose season": "Wybierz sezon",
+  "Connection required. Open Bingr on your iPhone.": "Wymagane połączenie. Otwórz Bingr na iPhonie.",
+  "No channels are allowed for this kids profile.": "Dla tego profilu dziecka nie ma dozwolonych kanałów.",
+  "Not available for this profile.": "Niedostępne dla tego profilu.",
+  "Open Bingr on your iPhone and choose a profile first.": "Otwórz Bingr na iPhonie i najpierw wybierz profil.",
+  "Open Bingr on your iPhone and choose a server.": "Otwórz Bingr na iPhonie i wybierz serwer.",
+  "Open Bingr on your iPhone to choose a plan.": "Otwórz Bingr na iPhonie, aby wybrać plan.",
+  "Open Bingr on your iPhone to sign in.": "Otwórz Bingr na iPhonie, aby się zalogować.",
+  "This can't be played in the car.": "Tego nie można odtworzyć w samochodzie.",
+  "Too many streams at once.": "Zbyt wiele strumieni jednocześnie.",
+  "Video": "Wideo",
+  "Video is only available when the car is parked.": "Wideo jest dostępne tylko, gdy samochód stoi."
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11525,7 +11602,18 @@
   "%d of %d watched · season %d": "%d de %d assistidos · temporada %d",
   "All watched": "Tudo assistido",
   "Not watched yet": "Ainda não assistido",
-  "Choose season": "Escolher temporada"
+  "Choose season": "Escolher temporada",
+  "Connection required. Open Bingr on your iPhone.": "Ligação necessária. Abra o Bingr no seu iPhone.",
+  "No channels are allowed for this kids profile.": "Nenhum canal é permitido para este perfil infantil.",
+  "Not available for this profile.": "Indisponível para este perfil.",
+  "Open Bingr on your iPhone and choose a profile first.": "Abra o Bingr no seu iPhone e escolha primeiro um perfil.",
+  "Open Bingr on your iPhone and choose a server.": "Abra o Bingr no seu iPhone e escolha um servidor.",
+  "Open Bingr on your iPhone to choose a plan.": "Abra o Bingr no seu iPhone para escolher um plano.",
+  "Open Bingr on your iPhone to sign in.": "Abra o Bingr no seu iPhone para iniciar sessão.",
+  "This can't be played in the car.": "Isto não pode ser reproduzido no carro.",
+  "Too many streams at once.": "Demasiadas transmissões ao mesmo tempo.",
+  "Video": "Vídeo",
+  "Video is only available when the car is parked.": "O vídeo só está disponível com o carro parado."
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -12966,7 +13054,18 @@
   "%d of %d watched · season %d": "%d / %d izlendi · sezon %d",
   "All watched": "Hepsi izlendi",
   "Not watched yet": "Henüz izlenmedi",
-  "Choose season": "Sezon seç"
+  "Choose season": "Sezon seç",
+  "Connection required. Open Bingr on your iPhone.": "Bağlantı gerekli. iPhone’unuzda Bingr’i açın.",
+  "No channels are allowed for this kids profile.": "Bu çocuk profili için izin verilen kanal yok.",
+  "Not available for this profile.": "Bu profil için kullanılamaz.",
+  "Open Bingr on your iPhone and choose a profile first.": "iPhone’unuzda Bingr’i açın ve önce bir profil seçin.",
+  "Open Bingr on your iPhone and choose a server.": "iPhone’unuzda Bingr’i açın ve bir sunucu seçin.",
+  "Open Bingr on your iPhone to choose a plan.": "Bir plan seçmek için iPhone’unuzda Bingr’i açın.",
+  "Open Bingr on your iPhone to sign in.": "Giriş yapmak için iPhone’unuzda Bingr’i açın.",
+  "This can't be played in the car.": "Bu, araçta oynatılamaz.",
+  "Too many streams at once.": "Aynı anda çok fazla yayın var.",
+  "Video": "Video",
+  "Video is only available when the car is parked.": "Video yalnızca araç park halindeyken kullanılabilir."
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14407,6 +14506,17 @@
   "%d of %d watched · season %d": "已看 %d/%d · 第 %d 季",
   "All watched": "全部已看",
   "Not watched yet": "尚未观看",
-  "Choose season": "选择季"
+  "Choose season": "选择季",
+  "Connection required. Open Bingr on your iPhone.": "需要连接。请在 iPhone 上打开 Bingr。",
+  "No channels are allowed for this kids profile.": "此儿童资料不允许任何频道。",
+  "Not available for this profile.": "此资料不可用。",
+  "Open Bingr on your iPhone and choose a profile first.": "请先在 iPhone 上打开 Bingr 并选择个人资料。",
+  "Open Bingr on your iPhone and choose a server.": "请在 iPhone 上打开 Bingr 并选择服务器。",
+  "Open Bingr on your iPhone to choose a plan.": "请在 iPhone 上打开 Bingr 选择套餐。",
+  "Open Bingr on your iPhone to sign in.": "请在 iPhone 上打开 Bingr 登录。",
+  "This can't be played in the car.": "无法在车内播放。",
+  "Too many streams at once.": "同时播放的流过多。",
+  "Video": "视频",
+  "Video is only available when the car is parked.": "仅在车辆停放时可观看视频。"
  }
 }

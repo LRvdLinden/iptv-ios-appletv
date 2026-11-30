@@ -4226,5 +4226,69 @@ do {
     eq(Build201.updatePlatform(tvOS: false, macOS: false, pad: false), "ios", "201: platform ios")
 }
 
+// build 202: video in CarPlay en lege staten
+do {
+    typealias C = Build202CarPlay
+    let ok = C.Access(needsLogin: false, hasServer: true, profileReady: true, needsConnection: false, needsActivation: false, needsPremium: false)
+    func with(_ f: (inout C.Access) -> Void) -> C.Access { var a = ok; f(&a); return a }
+    // toegang: volgorde en fail-closed
+    eq(C.denial(ok), nil as C.Denied?, "202: toegang in orde")
+    eq(C.denial(with { $0.needsLogin = true }), .notSignedIn, "202: niet ingelogd")
+    eq(C.denial(with { $0.profileReady = false }), .noProfile, "202: geen profiel")
+    eq(C.denial(with { $0.hasServer = false }), .noServer, "202: geen server")
+    eq(C.denial(with { $0.needsConnection = true }), .connection, "202: verbinding vereist")
+    eq(C.denial(with { $0.needsActivation = true }), .activation, "202: activatie vereist")
+    eq(C.denial(with { $0.needsPremium = true }), .premium, "202: plan kiezen")
+    eq(C.denial(with { $0.needsLogin = true; $0.needsConnection = true; $0.needsPremium = true }), .notSignedIn, "202: inloggen gaat voor")
+    eq(C.denial(with { $0.needsConnection = true; $0.needsPremium = true }), .connection, "202: verbinding gaat voor plan")
+    // hoofdscherm
+    eq(C.rootState(ok, kidsProfile: false, libraryEmpty: false, loading: false), nil as C.Denied?, "202: gewone tabbladen")
+    eq(C.rootState(ok, kidsProfile: false, libraryEmpty: true, loading: false), nil as C.Denied?, "202: lege bibliotheek, geen kind: gewone lege weergave")
+    eq(C.rootState(ok, kidsProfile: true, libraryEmpty: true, loading: false), .kidsEmpty, "202: kinderprofiel zonder inhoud")
+    eq(C.rootState(ok, kidsProfile: true, libraryEmpty: true, loading: true), nil as C.Denied?, "202: nog laden: nog niet melden")
+    eq(C.rootState(ok, kidsProfile: true, libraryEmpty: false, loading: false), nil as C.Denied?, "202: kinderprofiel met inhoud")
+    eq(C.rootState(with { $0.needsLogin = true }, kidsProfile: false, libraryEmpty: false, loading: false), .notSignedIn, "202: info bij niet ingelogd")
+    // videoondersteuning van de auto
+    check(C.parseSupport(true), "202: supportsVideoPlayback true")
+    check(!C.parseSupport(false), "202: supportsVideoPlayback false")
+    check(!C.parseSupport(nil), "202: eigenschap ontbreekt = geen video")
+    check(C.parseSupport(NSNumber(value: 1)), "202: NSNumber 1")
+    check(!C.parseSupport("yes"), "202: tekst = geen video")
+    // secties
+    eq(C.sections(supportsVideo: true, access: ok, hasLive: true, hasMovies: true, hasSeries: true), [.live, .movies, .series], "202: alle secties")
+    eq(C.sections(supportsVideo: true, access: ok, hasLive: false, hasMovies: true, hasSeries: false), [.movies], "202: alleen films")
+    eq(C.sections(supportsVideo: false, access: ok, hasLive: true, hasMovies: true, hasSeries: true), [], "202: auto zonder video: geen tabblad")
+    eq(C.sections(supportsVideo: true, access: with { $0.needsPremium = true }, hasLive: true, hasMovies: true, hasSeries: true), [], "202: zonder plan geen video")
+    eq(C.sections(supportsVideo: true, access: with { $0.needsConnection = true }, hasLive: true, hasMovies: true, hasSeries: true), [], "202: fail-closed geen video")
+    // beslissing bij kiezen
+    eq(C.decide(access: ok, supportsVideo: true, urlScheme: "https", isFile: false, allowedForProfile: true), .play, "202: afspelen")
+    eq(C.decide(access: ok, supportsVideo: false, urlScheme: "https", isFile: false, allowedForProfile: true), .denied(.videoUnavailable), "202: auto rijdt: geen video")
+    eq(C.decide(access: ok, supportsVideo: true, urlScheme: "rtsp", isFile: false, allowedForProfile: true), .denied(.cannotOpen), "202: rtsp kan de Apple-speler niet")
+    eq(C.decide(access: ok, supportsVideo: true, urlScheme: "HTTP", isFile: false, allowedForProfile: true), .play, "202: schema hoofdletters")
+    eq(C.decide(access: ok, supportsVideo: true, urlScheme: nil, isFile: true, allowedForProfile: true), .play, "202: bestand")
+    eq(C.decide(access: ok, supportsVideo: true, urlScheme: "https", isFile: false, allowedForProfile: false), .denied(.notAllowed), "202: niet toegestaan voor profiel")
+    eq(C.decide(access: with { $0.needsConnection = true }, supportsVideo: true, urlScheme: "https", isFile: false, allowedForProfile: true), .denied(.connection), "202: verbinding vereist blokkeert")
+    eq(C.decide(access: with { $0.needsLogin = true }, supportsVideo: false, urlScheme: "https", isFile: false, allowedForProfile: false), .denied(.notSignedIn), "202: toegang gaat voor de rest")
+    // kinderprofiel, slot en leeftijd
+    check(C.allowedInCar(kidsProfile: false, groupIsKids: false, groupLocked: false, ageAllowed: true), "202: gewoon profiel")
+    check(!C.allowedInCar(kidsProfile: true, groupIsKids: false, groupLocked: false, ageAllowed: true), "202: kind: geen gewone categorie")
+    check(C.allowedInCar(kidsProfile: true, groupIsKids: true, groupLocked: false, ageAllowed: true), "202: kind: kindercategorie")
+    check(!C.allowedInCar(kidsProfile: true, groupIsKids: true, groupLocked: false, ageAllowed: false), "202: kind: te oud")
+    check(!C.allowedInCar(kidsProfile: false, groupIsKids: false, groupLocked: true, ageAllowed: true), "202: categorie op slot")
+    check(!C.allowedInCar(kidsProfile: false, groupIsKids: false, groupLocked: false, ageAllowed: false), "202: leeftijdsfilter")
+    // lijsten
+    eq(C.clip([1, 2, 3, 4], max: 2), [1, 2], "202: lijst begrensd")
+    eq(C.clip([1, 2], max: 0), [1], "202: minimaal één")
+    let d0 = Date(timeIntervalSince1970: 0)
+    let dates: [String: Date?] = ["a": d0, "b": nil, "c": d0.addingTimeInterval(10), "d": nil]
+    eq(C.newestFirst(["a", "b", "c", "d"], date: { (dates[$0] ?? nil) }), ["c", "a", "b", "d"], "202: nieuwste eerst, zonder datum achteraan")
+    eq(C.newestFirst(["x", "y"], date: { _ in d0 }), ["x", "y"], "202: gelijke datum: volgorde blijft")
+    // meldingen: elke reden heeft een eigen tekst
+    let all: [C.Denied] = [.notSignedIn, .noProfile, .noServer, .kidsEmpty, .connection, .activation, .premium, .videoUnavailable, .cannotOpen, .noStream, .notAllowed, .limit]
+    check(all.allSatisfy { !C.messageKey($0).isEmpty }, "202: elke reden heeft een melding")
+    check(C.messageKey(.notSignedIn).contains("iPhone"), "202: inloggen gaat op de iPhone")
+    check(C.messageKey(.premium).contains("iPhone"), "202: plan kiezen gaat op de iPhone")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
