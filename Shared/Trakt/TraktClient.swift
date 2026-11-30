@@ -267,6 +267,15 @@ actor TraktClient {
         return try JSONDecoder.lenient.decode(T.self, from: d)
     }
 
+    /// Build 206: ruwe GET (voor de publieke ratings-endpoints, zonder token met `auth: false`). 429 → `TraktError.rateLimited`.
+    func getRaw(_ path: String, query: [String: String] = [:], auth: Bool = false) async throws -> Data {
+        var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { c.queryItems = query.map { URLQueryItem(name: $0, value: $1) } }
+        let (d, h) = try await send(URLRequest(url: c.url!), auth: auth)
+        guard (200..<300).contains(h.statusCode) else { throw HTTPError.status(h.statusCode, "Trakt") }
+        return d
+    }
+
     /// Trakt staat één POST per seconde toe (per gebruiker): scrobble start/stop en de wachtrij kort na elkaar gaven een 429.
     private var nextPostAt = Date.distantPast
     private func waitForPostSlot() async {

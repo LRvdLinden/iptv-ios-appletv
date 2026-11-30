@@ -4453,5 +4453,68 @@ do {
     check(TraktRules.activityFingerprint(moviesWatched: nil, moviesPaused: nil, episodesWatched: nil, episodesPaused: nil, watchlist: nil) == nil, "206: onbekend formaat = terugval op `all`")
 }
 
+// build 206: beoordelingen van Trakt (publiek, zonder Trakt-account)
+do {
+    eq(TraktRatings206.path(kind: .movie, id: "tt0133093"), "/movies/tt0133093/ratings", "206: pad film")
+    eq(TraktRatings206.path(kind: .show, id: "tt0944947"), "/shows/tt0944947/ratings", "206: pad serie")
+    eq(TraktRatings206.path(kind: .season(2), id: "tt0944947"), "/shows/tt0944947/seasons/2/ratings", "206: pad seizoen")
+    eq(TraktRatings206.path(kind: .episode(2, 5), id: "tt0944947"), "/shows/tt0944947/seasons/2/episodes/5/ratings", "206: pad aflevering")
+    eq(TraktRatings206.cacheKey(kind: .show, id: "TT1"), "/shows/tt1/ratings", "206: cachesleutel in kleine letters")
+
+    let full = Data(#"{"rating":8.21,"votes":12345,"distribution":{"1":10,"2":5,"3":0,"4":2,"5":8,"6":20,"7":60,"8":120,"9":80,"10":40},"imdb":{"rating":8.4,"votes":100},"tmdb":{"rating":8.1},"metascore":null,"rotten_tomatoes":93,"myanimelist":null}"#.utf8)
+    let r = TraktRatings206.parse(full)
+    check(r != nil, "206: antwoord met externe waarden leesbaar")
+    eq(r?.score ?? 0, 8.21, "206: Trakt-score")
+    eq(r?.votes ?? 0, 12345, "206: stemmen")
+    eq(r?.distribution.count ?? 0, 10, "206: verdeling 1...10")
+    eq(r?.distribution[9] ?? 0, 40, "206: verdeling cijfer 10")
+    eq(r?.external.map(\.source) ?? [], ["IMDb", "TMDB", "Rotten Tomatoes"], "206: null-waarden (Metascore, MyAnimeList) verborgen")
+    eq(r?.external.first { $0.source == "Rotten Tomatoes" }?.value ?? 0, 93, "206: getal als externe waarde")
+
+    let nested = TraktRatings206.parse(Data(#"{"rating":7.5,"votes":10,"distribution":{},"ratings":{"metacritic":{"rating":71},"myanimelist":{"value":8.6,"votes":5}}}"#.utf8))
+    eq(nested?.external.map(\.source) ?? [], ["Metascore", "MyAnimeList"], "206: externe waarden onder `ratings`, MyAnimeList alleen als aanwezig")
+    eq(nested?.distribution ?? [1], [], "206: lege verdeling = geen staafdiagram")
+
+    let basic = TraktRatings206.parse(Data(#"{"rating":9,"votes":3,"distribution":{"1":0,"2":0,"3":0,"4":0,"5":0,"6":0,"7":0,"8":0,"9":0,"10":0}}"#.utf8))
+    eq(basic?.external.count ?? -1, 0, "206: zonder externe waarden geen extra bronnen")
+    eq(basic?.distribution ?? [1], [], "206: alleen nullen = geen verdeling")
+    check(TraktRatings206.parse(Data("{}".utf8)) == nil, "206: leeg antwoord = geen blok")
+    check(TraktRatings206.parse(Data(#"{"rating":0,"votes":0,"distribution":null}"#.utf8)) == nil, "206: 0 stemmen = geen blok")
+    check(TraktRatings206.parse(Data("<html>".utf8)) == nil, "206: geen json = geen blok, geen fout")
+    check(TraktRatings206.parse(Data(#"{"rating":null,"votes":null,"imdb":null}"#.utf8)) == nil, "206: alleen null = geen blok")
+    check(TraktRatings206.parse(Data(#"{"rating":"x","imdb":true}"#.utf8)) == nil, "206: onzin = geen blok")
+
+    eq(TraktRatings206.scoreText(8.21), "8.2", "206: score met één decimaal")
+    eq(TraktRatings206.scoreText(10), "10.0", "206: score 10")
+    eq(TraktRatings206.externalText(source: "Metascore", value: 71), "71", "206: Metascore geheel")
+    eq(TraktRatings206.externalText(source: "Rotten Tomatoes", value: 93), "93%", "206: Rotten Tomatoes procent")
+    eq(TraktRatings206.externalText(source: "IMDb", value: 8.4), "8.4", "206: IMDb 0-10")
+    eq(TraktRatings206.votesText(950), "950", "206: stemmen klein")
+    eq(TraktRatings206.votesText(12345), "12K", "206: stemmen K")
+    eq(TraktRatings206.votesText(2_500_000), "2.5M", "206: stemmen M")
+    eq(TraktRatings206.barHeights([1, 2, 4]), [0.25, 0.5, 1.0], "206: staafhoogtes relatief")
+    eq(TraktRatings206.barHeights([]), [], "206: geen staven zonder verdeling")
+    eq(TraktRatings206.barHeights([0, 0]), [], "206: nullen = geen staven")
+
+    // cache: 12 uur gevonden, 1 uur als er niets is; klok die terugloopt telt niet
+    check(TraktRatings206.cacheValid(fetchedAt: 1000, found: true, now: 1000 + 11 * 3600), "206: cache 11 uur geldig")
+    check(!TraktRatings206.cacheValid(fetchedAt: 1000, found: true, now: 1000 + 13 * 3600), "206: cache 13 uur verlopen")
+    check(TraktRatings206.cacheValid(fetchedAt: 1000, found: false, now: 1000 + 1800), "206: niets gevonden, 30 min geldig")
+    check(!TraktRatings206.cacheValid(fetchedAt: 1000, found: false, now: 1000 + 7200), "206: niets gevonden, 2 uur verlopen")
+    check(!TraktRatings206.cacheValid(fetchedAt: 5000, found: true, now: 1000), "206: klok teruggezet = opnieuw ophalen")
+
+    // limiet: hooguit 450 per 5 minuten
+    let burst = [Double](repeating: 100, count: 449)
+    check(TraktRatings206.allowRequest(history: burst, now: 150), "206: 449 aanvragen, nog ruimte")
+    check(!TraktRatings206.allowRequest(history: burst + [100], now: 150), "206: 450 aanvragen in 5 minuten = wachten")
+    check(TraktRatings206.allowRequest(history: burst + [100], now: 400), "206: na 5 minuten weer ruimte")
+    eq(TraktRatings206.prune([0, 100, 400], now: 450), [400], "206: oude aanvragen vervallen")
+
+    // zonder Trakt-token en bij een mislukte ratings-call: het detailscherm blijft gewoon (geen blok, lokaal gezien blijft)
+    let failed: TraktRatingInfo? = TraktRatings206.parse(Data("oeps".utf8))
+    let local = Set(WatchKeys.movie(title: "Heat", year: 1995, tmdb: "949", imdb: "tt0113277"))
+    check(failed == nil && WatchKeys.candidates(Array(local)).contains { local.contains($0) }, "206: ratings-fout laat de lokale kijkstatus ongemoeid")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

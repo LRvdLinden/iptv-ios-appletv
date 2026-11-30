@@ -5,6 +5,27 @@
     "date": "2026-11-30",
     "items": [
       {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.",
+        "en": "New: ratings on the detail screens: the Trakt score with the number of votes and a small bar chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore (when known), also for seasons and episodes. You do not need a Trakt account for this."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.",
+        "en": "New: ratings on the detail screens: the Trakt score with the number of votes and a small bar chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore (when known), also for seasons and episodes. You do not need a Trakt account for this."
+      },
+      {
         "type": "improved",
         "platforms": [
           "ios",

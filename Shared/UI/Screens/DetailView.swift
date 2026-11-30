@@ -15,6 +15,10 @@ struct DetailView: View {
     @ObservedObject private var thumbs = Thumbs179.shared
     /// Build 179: beoordelingen van MDBList (via de server-functie `ratings`); nil = niet (meer) beschikbaar
     @State private var moreRatings: [TitleDetails.Rating]?
+    // build 206: beoordelingen van Trakt (publiek, zonder Trakt-account); bij een fout of geen gegevens gewoon verborgen
+    @State private var traktRating: TraktRatingInfo?
+    @State private var traktSeasonRating: [Int: TraktRatingInfo] = [:]
+    @State private var traktEpisodeRating: [String: TraktRatingInfo] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -192,6 +196,7 @@ struct DetailView: View {
 
                     tabsSection191   // build 191: Afleveringen · Meer zoals dit · Trailers
                     if !allRatings.isEmpty { ratingsSection(allRatings) }
+                    if let t = traktRating { traktRatingSection206(t) }   // build 206
                     if let c = d?.cast, !c.isEmpty { castSection(c) }
                     Color.clear.frame(height: 40)
                 }
@@ -269,6 +274,7 @@ struct DetailView: View {
         .lockGate176()   // build 176
         .task(id: target.id) { await load() }
         .task(id: "\(target.id)-\(d?.tmdbID ?? -1)-\(imdb ?? "")") { await loadMoreRatings() }
+        .task(id: "t206-\(target.id)-\(imdb ?? d?.traktSlug ?? "")") { await loadTraktRating206() }
         .task(id: target.id) { await resolveCrossServer() }
         .crossServerPrompt($crossPrompt)
         .task(id: "\(target.id)-\(playlists.libraryVersion)") { await loadLanguageVersions() }
@@ -1055,6 +1061,9 @@ struct DetailView: View {
             seasonHeader200
                 .padding(.horizontal, Theme.edge)
                 .zIndex(1)
+            if let r = traktSeasonRating[season], r.score > 0 {
+                traktLine206(r).padding(.horizontal, Theme.edge)   // build 206
+            }
 
             if loading && episodes.isEmpty { ProgressView().tint(.white).frame(maxWidth: .infinity) }
             let list = episodes.filter { $0.season == season }
@@ -1102,6 +1111,7 @@ struct DetailView: View {
             .onChange(of: season) { _, _ in episodeFocusRedirected = false }
             #endif
         }
+        .task(id: "t206-\(season)-\(imdb ?? d?.traktSlug ?? "")-\(episodes.count)") { await loadTraktSeason206(season) }
         .task(id: "\(season)-\(d?.tmdbID ?? -1)-\(d != nil)") {
             guard let d else { return }
             let n = season
@@ -1375,6 +1385,9 @@ struct DetailView: View {
                     HStack(spacing: 8) {
                         if let a = i?.airDate { Text(a.formatted(date: .long, time: .omitted)) }
                         if let rt = i?.runtime ?? e.durationSeconds.map({ $0 / 60 }), rt > 0 { Text(L("%d min", rt)) }
+                        if let r = traktEpisodeRating["\(e.season)-\(e.number)"], r.score > 0 {
+                            Text("Trakt \(TraktRatings206.scoreText(r.score))")   // build 206
+                        }
                     }
                     .font(.system(size: tvScaled(12))).foregroundStyle(.white.opacity(0.8))
                 }
@@ -1429,6 +1442,92 @@ struct DetailView: View {
         moreRatings = r.compactMap { x in
             Build179.ratingText(x.source, x.value).map {
                 TitleDetails.Rating(source: Build179.ratingName(x.source, audience: L("Audience")), value: $0)
+            }
+        }
+    }
+
+    // MARK: build 206: beoordelingen van Trakt
+
+    private var traktID206: String? { imdb ?? d?.traktSlug }
+
+    private func loadTraktRating206() async {
+        guard let id = traktID206 else { return }
+        let r = await TraktRatingsService.shared.ratings(kind: isMovie ? .movie : .show, id: id)
+        guard !Task.isCancelled else { return }
+        traktRating = r
+    }
+
+    private func loadTraktSeason206(_ n: Int) async {
+        guard !isMovie, let id = traktID206 else { return }
+        if let r = await TraktRatingsService.shared.ratings(kind: .season(n), id: id), !Task.isCancelled { traktSeasonRating[n] = r }
+        // per aflevering één aanvraag (uit de cache na de eerste keer); hooguit 40 per seizoen
+        for e in episodes.filter({ $0.season == n }).prefix(40) {
+            guard !Task.isCancelled else { return }
+            if let r = await TraktRatingsService.shared.ratings(kind: .episode(n, e.number), id: id), !Task.isCancelled {
+                traktEpisodeRating["\(n)-\(e.number)"] = r
+            }
+        }
+    }
+
+    private func traktLine206(_ r: TraktRatingInfo) -> some View {
+        HStack(spacing: 6) {
+            ratingLogo("Trakt")
+            Text("Trakt \(TraktRatings206.scoreText(r.score))").font(.system(size: tvScaled(14), weight: .semibold))
+            if r.votes > 0 { Text("· " + L("%@ votes", TraktRatings206.votesText(r.votes))).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary) }
+        }
+    }
+
+    /// Bronnen die al in de bestaande rij (MDBList) staan, tonen we niet dubbel
+    private func alreadyShown206(_ name: String) -> Bool {
+        let hints: [String]
+        switch name {
+        case "Metascore": hints = ["metascore", "metacritic"]
+        case "Rotten Tomatoes": hints = ["rotten", "tomato"]
+        default: hints = [name.lowercased()]
+        }
+        return allRatings.contains { r in hints.contains { r.source.lowercased().contains($0) } }
+    }
+
+    @ViewBuilder private func traktRatingSection206(_ r: TraktRatingInfo) -> some View {
+        let ext = r.external.filter { !alreadyShown206($0.source) }
+        if r.score > 0 || !ext.isEmpty {
+            VStack(alignment: .leading, spacing: tvScaled(12)) {
+                if allRatings.isEmpty { sectionTitle(L("Ratings")) }
+                HStack(alignment: .bottom, spacing: tvScaled(28)) {
+                    if r.score > 0 {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                ratingLogo("Trakt")
+                                Text("Trakt").font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
+                            }
+                            Text(TraktRatings206.scoreText(r.score) + "/10").font(.system(size: tvScaled(22), weight: .bold))
+                            if r.votes > 0 {
+                                Text(L("%@ votes", TraktRatings206.votesText(r.votes)))
+                                    .font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                            }
+                        }
+                        let bars = TraktRatings206.barHeights(r.distribution)
+                        if !bars.isEmpty {
+                            HStack(alignment: .bottom, spacing: 3) {
+                                ForEach(Array(bars.enumerated()), id: \.offset) { _, h in
+                                    RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0xED1C24).opacity(0.85))
+                                        .frame(width: tvScaled(9), height: max(tvScaled(3), tvScaled(40) * h))
+                                }
+                            }
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    ForEach(ext, id: \.source) { x in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                ratingLogo(x.source)
+                                Text(x.source).font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
+                            }
+                            Text(TraktRatings206.externalText(source: x.source, value: x.value)).font(.system(size: tvScaled(22), weight: .bold))
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.edge)
             }
         }
     }
