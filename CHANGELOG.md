@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.5 · Build 208
+## Versie 1.1.4 · Build 208
 _30 november 2026_
 
 ### Alle apps en de website
@@ -12,9 +12,6 @@ _30 november 2026_
 **Nieuw**
 
 - Nieuw: is een stream op een server bezet (het maximale aantal verbindingen van de provider is bereikt), dan zoekt Bingr dezelfde zender, film of aflevering automatisch op je andere servers en speelt die daar af, met een korte melding. Zijn alle streams van alle servers bezet, dan krijg je de melding Alle streams bezet. Wat je al kijkt, blijft gewoon doorspelen.
-
-## Versie 1.1.4 · Build 207
-_30 november 2026_
 
 ### iOS
 
