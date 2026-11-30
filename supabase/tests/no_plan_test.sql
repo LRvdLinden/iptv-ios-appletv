@@ -187,3 +187,35 @@ select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4
 select pg_temp.ok(abs(extract(epoch from (select since from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b23')) - (now() - interval '100 hours'))) < 5, 'p: alleen incomplete betaling: klok vanaf het aanmaken');
 select pg_temp.ok(abs(extract(epoch from (select since from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b24')) - (now() - interval '100 hours'))) < 5, 'q: nooit een plan: klok vanaf het aanmaken');
 select pg_temp.ok((select count(*) from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000b25')) = 0, 'r: opgezegd maar periode loopt nog: geen kandidaat');
+
+-- ---------------- build 204: sandbox-installatie (TestFlight): 3 dagen toegang, daarna pas de 48 uur ----------------
+-- s1: nieuw account (10 uur oud), meldt sandbox: toegang tot aanmaak + 3 dagen, geen kandidaat (access is geen no_plan);
+-- s2: account 100 uur oud: geen sandbox-toegang (3 dagen voorbij), klok vanaf het aanmaken;
+-- s3: 70 uur oud met sandbox-toegang die 2 uur geleden afliep (sandbox_until, rij al Gratis gemaakt): klok vanaf dat einde (new);
+-- s4: testaccount: geen sandbox-toegang; s5: account met actief abonnement: niets; s1 nogmaals melden: niets nieuws.
+insert into auth.users (id, email, created_at, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-000000000c31', 's1@example.invalid', now() - interval '10 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000c32', 's2@example.invalid', now() - interval '100 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000c33', 's3@example.invalid', now() - interval '70 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000c34', 's4@example.invalid', now() - interval '10 hours', now(), '{}'),
+  ('00000000-0000-4000-8000-000000000c35', 's5@example.invalid', now() - interval '10 hours', now(), '{}');
+insert into public.premium_subscriptions (user_id, provider, plan, status, apple_original_transaction_id, expires_at, access_until, will_renew) values
+  ('00000000-0000-4000-8000-000000000c35', 'apple', 'year', 'active', '2100000004', now() + interval '2 days', now() + interval '2 days', true);
+insert into public.account_plans (user_id, plan, sandbox, sandbox_at, sandbox_until) values
+  ('00000000-0000-4000-8000-000000000c33', 'free', true, now() - interval '70 hours', now() - interval '2 hours');
+update public.app_settings set value = jsonb_set(value, '{test_users}', coalesce(value -> 'test_users', '[]'::jsonb) || '"00000000-0000-4000-8000-000000000c34"'::jsonb) where key = 'premium';
+select pg_temp.ok(public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c31') is not null, 's1: nieuw sandbox-account krijgt toegang');
+select pg_temp.ok(abs(extract(epoch from (public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c31') - (now() - interval '10 hours' + interval '3 days')))) < 5
+  or public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c31') is null, 's1: opnieuw melden doet niets');
+select pg_temp.ok((select plan = 'lifetime' and sandbox and premium_until > now() + interval '2 days' and sandbox_until = premium_until
+                     from public.account_plans where user_id = '00000000-0000-4000-8000-000000000c31'), 's1: tijdelijke sandbox-Lifetime met einde na 3 dagen');
+select pg_temp.ok((select count(*) from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000c31')) = 0, 's1: tijdens de 3 dagen geen kandidaat');
+select pg_temp.ok(public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c32') is null
+  and not exists (select 1 from public.account_plans where user_id = '00000000-0000-4000-8000-000000000c32'), 's2: ouder dan 3 dagen: geen toegang');
+select pg_temp.ok(abs(extract(epoch from (public.bingr_no_plan_since('00000000-0000-4000-8000-000000000c33') - (now() - interval '2 hours')))) < 5, 's3: klok vanaf het einde van de sandbox-toegang');
+select pg_temp.ok((select stage from public.bingr_no_plan_state('00000000-0000-4000-8000-000000000c33')) = 'new', 's3: na de 3 dagen nog geen 24 uur: new');
+select pg_temp.ok(public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c33') is null, 's3: eenmalig, niet opnieuw');
+select pg_temp.ok(public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c34') is null, 's4: testaccount: niets');
+select pg_temp.ok(public.bingr_sandbox_install('00000000-0000-4000-8000-000000000c35') is null, 's5: lopend abonnement: niets');
+select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_sandbox_install(uuid)', 'execute')
+  and has_function_privilege('service_role', 'public.bingr_sandbox_install(uuid)', 'execute'), 'sandbox_install: alleen service role');

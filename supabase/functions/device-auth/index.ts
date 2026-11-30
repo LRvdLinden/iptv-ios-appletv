@@ -703,6 +703,10 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       await enforceFreeDevices(user.id);
       // build 167: inloggen = ongeclaimde gastaankopen met het bevestigde e-mailadres van dit account koppelen (best effort)
       try { await claimByEmail(admin, user.id); } catch (e) { console.error("claim_email", e instanceof Error ? e.message : e); }
+      // build 204: sandbox-installatie (TestFlight): nieuw account krijgt 3 dagen volledige toegang, daarna de gewone regel
+      if (body.sandbox === true) {
+        try { await admin.rpc("bingr_sandbox_install", { p_user: user.id }); } catch (err) { console.error("sandbox_install", err instanceof Error ? err.message : err); }
+      }
       await pendingName(user.id, device_id, platform);
       inBackground(saveCountry(req, user.id, device_id));
       await legacyMirror(user.id, body.app_version);
