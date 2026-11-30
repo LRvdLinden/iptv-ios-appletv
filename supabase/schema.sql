@@ -109,6 +109,41 @@ create table if not exists public.account_state (
 alter table public.account_state enable row level security;
 revoke all on public.account_state from anon, authenticated;
 
+-- >>> unittest trakt-stats
+-- Diagnose van de Trakt-keten: tellers per dag, platform en soort (conn_kept_token = een verouderd token is niet teruggezet,
+-- refresh_invalid_grant = een app meldt dat Trakt het refreshtoken weigerde, config_trakt_denied = geen Trakt-sleutels omdat het
+-- account geen Lifetime is, …; de lijst staat in _shared/trakt_state.ts). Geen account, geen token, geen titel. 90 dagen bewaard.
+create table if not exists public.trakt_sync_stats (
+  day      date not null default (now() at time zone 'utc')::date,
+  platform text not null check (char_length(platform) <= 20),
+  kind     text not null check (char_length(kind) <= 40),
+  n        bigint not null default 0,
+  primary key (day, platform, kind)
+);
+alter table public.trakt_sync_stats enable row level security;
+revoke all on public.trakt_sync_stats from anon, authenticated;
+create or replace function public.bingr_trakt_count(p_platform text, p_kind text, p_n int default 1) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_kind is null or p_kind !~ '^[a-z_]{1,40}$' then return; end if;
+  insert into public.trakt_sync_stats (day, platform, kind, n)
+  values ((now() at time zone 'utc')::date, left(coalesce(nullif(p_platform, ''), 'unknown'), 20), p_kind, greatest(least(coalesce(p_n, 1), 50), 1))
+  on conflict (day, platform, kind) do update set n = public.trakt_sync_stats.n + excluded.n;
+  if random() < 0.01 then delete from public.trakt_sync_stats where day < (now() at time zone 'utc')::date - 90; end if;
+end $$;
+revoke all on function public.bingr_trakt_count(text, text, int) from public, anon, authenticated;
+grant execute on function public.bingr_trakt_count(text, text, int) to service_role;
+-- Overzicht voor het beheer: per soort en platform het aantal in de laatste p_days dagen (1 t/m 90).
+create or replace function public.bingr_trakt_stats(p_days int default 14) returns table (kind text, platform text, n bigint, last_day date)
+language sql security definer set search_path = public as $$
+  select s.kind, s.platform, sum(s.n)::bigint, max(s.day) from public.trakt_sync_stats s
+   where s.day >= (now() at time zone 'utc')::date - (greatest(least(coalesce(p_days, 14), 90), 1) - 1)
+   group by s.kind, s.platform order by s.kind, s.platform
+$$;
+revoke all on function public.bingr_trakt_stats(int) from public, anon, authenticated;
+grant execute on function public.bingr_trakt_stats(int) to service_role;
+-- <<< unittest trakt-stats
+
 -- Eigen apparaatnaam (build 45): een zelfgekozen naam wordt niet meer overschreven bij het registreren.
 alter table public.account_devices add column if not exists custom_name boolean not null default false;
 
@@ -6077,7 +6112,10 @@ begin
   insert into public.account_plans (user_id, plan, source, granted_by, premium_until, note, updated_at)
   values (p_user, 'lifetime', 'purchase', 'apple', until_, 'Apple sandbox installatie', now())
   on conflict (user_id) do update set plan = 'lifetime', source = 'purchase', granted_by = 'apple', premium_until = excluded.premium_until,
-    note = excluded.note, updated_at = now();
+    note = excluded.note, updated_at = now()
+   -- Een gelijktijdige aankoop of toekenning (de rij bestond bij het lezen nog niet) mag nooit worden teruggezet naar 3 dagen
+   where public.account_plans.plan = 'free' and public.account_plans.sandbox_at is null;
+  if not found then return null; end if;
   return until_;
 end $$;
 revoke all on function public.bingr_sandbox_install(uuid) from public, anon, authenticated;

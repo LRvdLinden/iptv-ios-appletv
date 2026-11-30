@@ -37,6 +37,11 @@
 //   get_state       {sections?:[naam…]} (ingelogd) -> {sections:{naam:{data, updatedAt}}}
 //   put_state       {section, data}      (ingelogd) -> {ok, updatedAt}     (versleuteld; data = willekeurige JSON)
 //   delete_state    {section}            (ingelogd) -> {ok}
+//                   Trakt-sync (docs/ACCOUNT.md, "Trakt-koppeling: bescherming tegen verouderde tokens"): put_state op `connections`
+//                   zet een nieuwer Trakt-token nooit terug naar een ouder (vergelijk trakt.expiresAt, niet updatedAt) en wist
+//                   het token niet door een document zonder trakt of met een ouder trakt:null; antwoord dan {ok, updatedAt,
+//                   kept:"trakt_token"|"trakt_clear"|"trakt_missing", data:<samengevoegd document>}.
+//   trakt_report    {kind, platform?, n?} (ingelogd) -> {ok}   diagnose-teller (alleen soort en platform, nooit tokens; 429 na 120/uur)
 //                   build 146: put_state op profile.<id> volgt de pincoderegels (pinHash, _shared/pin.ts): naast een
 //                   geldige pinHash is pin altijd null; ongeldige pinHash -> 400 {error:"bad_pin_hash"}.
 //   get_profiles    {}                   (ingelogd) -> {profiles:[…], updatedAt}   (build 146, versleuteld; ook tombstones)
@@ -116,6 +121,8 @@ import {
   BODY_MAX as CRASH_BODY_MAX, cleanCrash, PER_ACCOUNT_PER_HOUR, PER_DEVICE_PER_HOUR, PER_IP_PER_HOUR, validAppKey,
 } from "./crash.ts";
 import { limitDevices, limitStreams, suggestRemove } from "./limits.ts";
+import { clientEvent, counterPlatform } from "../_shared/trakt_state.ts";
+import { putConnections as putConnectionsState } from "../_shared/connections_store.ts";
 import { addsKidsProfile } from "../_shared/profiles.ts";
 
 const SITE = Deno.env.get("BINGR_SITE") ?? "https://bingr.online";
@@ -209,6 +216,21 @@ async function entitlementsFor(user: Authed, body: Record<string, unknown>, devi
   // build 167: met access, iap, upgrade.link_eu_apple en (als Lifetime-only aan staat) lifetime_only (_shared/lifetime.ts)
   const [settings, platform] = await Promise.all([appSettings(), callerPlatform(user.id, body, devicePlatform)]);
   return await buildEntitlements(admin, user.id, user.created_at, platform, settings);
+}
+// Diagnose-teller voor de Trakt-keten (tabel trakt_sync_stats: dag, platform, soort, aantal; geen account, geen tokens).
+// Een fout stopt nooit iets en komt zonder gegevens in het log.
+async function traktCount(platform: string, kind: string, n = 1) {
+  try {
+    const { error } = await admin.rpc("bingr_trakt_count", { p_platform: platform, p_kind: kind, p_n: n });
+    if (error && error.code !== "PGRST202") console.error("trakt_count", error.code ?? "fout");
+  } catch { /* nooit blokkeren */ }
+}
+// put_state voor `connections` met bescherming tegen verouderde Trakt-tokens (_shared/connections_store.ts).
+async function putConnections(user: Authed, body: Record<string, unknown>, incoming: unknown): Promise<Response> {
+  const platform = counterPlatform(await callerPlatform(user.id, body));
+  const r = await putConnectionsState(admin, user.id, incoming, { seal, open: open_, count: (kind) => traktCount(platform, kind) });
+  // kept: de server heeft het Trakt-deel (of een nieuwer token) bewaard; `data` is het samengevoegde document dat de app mag overnemen
+  return json({ ok: true, updatedAt: r.updatedAt, ...(r.kept ? { kept: r.kept, data: r.data } : {}) });
 }
 async function listDevices(userId: string, current?: string) {
   const { data } = await admin.from("account_devices").select("device_id,name,platform,created_at,last_seen_at,signed_in_at")
@@ -839,10 +861,25 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
         if ("error" in n) return json({ error: n.error }, 400);
         data = n.data;
       }
+      // Trakt-tokens zijn eenmalig: een verouderd apparaat mag het nieuwere token in het account niet terugzetten
+      // (docs/ACCOUNT.md, "Trakt-koppeling: bescherming tegen verouderde tokens"). Vergelijken en schrijven in één
+      // compare-and-swap op updated_at; bij een gelijktijdige schrijver opnieuw lezen (max. 4 keer).
+      if (section === "connections") return await putConnections(user, body, data);
       const updated_at = new Date().toISOString();
       const { error } = await admin.from("account_state").upsert({ user_id: user.id, section, data: await seal(data), updated_at });
       if (error) throw new Error(error.message);
       return json({ ok: true, updatedAt: updated_at });
+    }
+    case "trakt_report": {
+      // Diagnose: de apps melden alleen de SOORT gebeurtenis (refresh_invalid_grant, queue_flush_failed, …), nooit tokens of
+      // titels. De server telt per dag, platform en soort (tabel trakt_sync_stats, geen account) zodat te zien is waarom Trakt-sync faalt.
+      const user = await authed(req);
+      if (user instanceof Response) return user;
+      const kind = clientEvent(body.kind);
+      if (!kind) return json({ error: "bad_kind" }, 400);
+      if (await rateLimited(`da-trakt:u:${user.id}`, 120, 3600)) return json({ error: "rate_limited" }, 429);
+      await traktCount(counterPlatform(body.platform), kind, Math.min(Math.max(Math.floor(Number(body.n) || 1), 1), 50));
+      return json({ ok: true });
     }
     case "delete_state": {
       const user = await authed(req);
@@ -1062,6 +1099,8 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       let ent: Awaited<ReturnType<typeof entitlementsFor>> | undefined = undefined;
       try { ent = await entitlementsFor(user, body); } catch (e) { console.error("config entitlements", e instanceof Error ? e.message : e); }
       const trakt = ent?.features?.trakt === true;
+      // diagnose: waarom kreeg dit apparaat geen Trakt-sleutels (geen account, alleen soort en platform; zie traktCount)
+      if (!trakt) inBackground(traktCount(counterPlatform(normalizePlatform(body.platform)), ent === undefined ? "config_trakt_unknown" : "config_trakt_denied"));
       // build 157: OpenSubtitles alleen bij Lifetime. Bij Gratis een lege string (niet weglaten): de apps wissen dan hun
       // opgeslagen serversleutel ("" = geen sleutel), zodat OpenSubtitles ook in oude apps stopt. Kon de server het
       // abonnement niet bepalen (ent ontbreekt), dan het veld weglaten: de apps houden dan hun laatst bekende waarde.
