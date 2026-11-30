@@ -48,8 +48,7 @@ en de pure beslislogica `Shared/Account/Build202CarPlay.swift` (met tests in `to
 Apple heeft de entitlement **CarPlay Audio** uitgebreid voor apps met audio **en** video gemengd (CarPlay Developer Guide,
 iOS 27.2; Apple Developer Forums, thread 851377). Audio + video in één app combineren kan niet ("multiple CarPlay
 entitlements may not be combined"). Bingr houdt dus alleen `com.apple.developer.carplay-audio` (al in `project.yml`) en voegt
-`com.apple.developer.carplay-video` **niet** toe. Met beide samen start de CarPlay-scene bovendien niet (zelfde thread-familie,
-forum 843374: scene-callbacks blijven weg). Er is geen extra Info.plist- of scene-sleutel voor video bekend: dezelfde
+`com.apple.developer.carplay-video` **niet** toe. (Forum 843374 meldt bovendien dat de scene-callbacks wegblijven met de video-entitlement in de iOS 27-beta: nog een reden om hem niet toe te voegen.) Er is geen extra Info.plist- of scene-sleutel voor video bekend: dezelfde
 `CPTemplateApplicationScene`-configuratie als voor radio. (Bron: Developer Guide en WWDC26-sessie 212; die noemen geen sleutel.)
 Voorwaarde uit de Developer Guide: een audio-app die ook video in CarPlay toont moet **AirPlay-video** ondersteunen. De Apple-speler
 van Bingr doet dat al (`allowsExternalPlayback`, build 57/179).
