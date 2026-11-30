@@ -2,42 +2,9 @@
 
 Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de server. Android: [bingr-android](https://github.com/LRvdLinden/bingr-android/blob/main/CHANGELOG.md) · alles: [bingr.online/changelog](https://bingr.online/changelog/).
 
-Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
+Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
 ## Versie 1.1.4 · Build 205
-_30 november 2026_
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Verbeterd**
-
-- Trakt: wat je kijkt komt betrouwbaarder in je Trakt-geschiedenis: ook bij een serie met afwijkend jaar, op de aftiteling, bij opnieuw kijken en bij een haperende verbinding. Als Trakt niet meedoet, zie je nu waarom.
-
-### Server
-
-**Opgelost**
-
-- De Trakt-koppeling in je account blijft behouden als meerdere apparaten tegelijk verversen.
-
-## Versie 1.1.4 · Build 204
-_30 november 2026_
-
-### iOS, iPadOS, tvOS, macOS en Server
-
-**Verbeterd**
-
-- TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.
-
-## Versie 1.1.4 · Build 203
-_30 november 2026_
-
-### Server
-
-**Opgelost**
-
-- Accounts die een proef of abonnement hadden dat is afgelopen of niet is verlengd, krijgen de 48 uur zonder plan pas vanaf het einde daarvan, niet meer vanaf het aanmaken van het account. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.
-
-## Versie 1.1.4 · Build 202
 _30 november 2026_
 
 ### iOS
@@ -63,6 +30,25 @@ _30 november 2026_
 **Verbeterd**
 
 - De tv-gids past het live voorbeeld aan op de beschikbare breedte, bijvoorbeeld op het binnenscherm van de iPhone Duo, en in een smal venster of Split View.
+
+### iOS, iPadOS, tvOS, macOS en Server
+
+**Verbeterd**
+
+- TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
+
+**Verbeterd**
+
+- Trakt: wat je kijkt komt betrouwbaarder in je Trakt-geschiedenis: ook bij een serie met afwijkend jaar, op de aftiteling, bij opnieuw kijken en bij een haperende verbinding. Als Trakt niet meedoet, zie je nu waarom.
+
+### Server
+
+**Opgelost**
+
+- De Trakt-koppeling in je account blijft behouden als meerdere apparaten tegelijk verversen.
+- Accounts die een proef of abonnement hadden dat is afgelopen of niet is verlengd, krijgen de 48 uur zonder plan pas vanaf het einde daarvan, niet meer vanaf het aanmaken van het account. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.
 
 ## Versie 1.1.3 · Build 201
 _29 november 2026_
@@ -170,58 +156,39 @@ _29 november 2026_
 ## Versie 1.1.2 · Build 193
 _28 november 2026_
 
-### iOS, iPadOS, tvOS en macOS
-
-**Verbeterd**
-
-- Betaalscherm: fouten bij kopen of herstellen worden anoniem geteld (alleen de stap en een korte foutcode, geen account of aankoopgegevens), zodat problemen sneller zichtbaar zijn.
-
-### Website
-
-**Verbeterd**
-
-- Betalen op bingr.online en in de webspeler: de site meldt anoniem of het betaalscherm is getoond en of een aankoop is gestart, gelukt, mislukt of geannuleerd (alleen de stap en een korte foutcode, geen persoonsgegevens). Zo zien we sneller waar afrekenen misgaat.
-
-### Server
-
-**Nieuw**
-
-- Betaalstappen worden anoniem geteld: betaalscherm getoond, aankoop gestart, gelukt, mislukt of afgebroken, en herstellen. Alleen aantallen per dag en platform, zonder account, apparaat of IP-adres.
-
-**Opgelost**
-
-- Een testaankoop van Lifetime in de Apple-testomgeving (TestFlight) geeft geen blijvend Lifetime meer. Zo'n aankoop geeft nog eenmalig 3 dagen toegang; alleen aangewezen testaccounts houden volledige toegang. Echte aankopen veranderen niet.
-- Na het afsluiten van een abonnement zonder account vult de pagina bingr.online/upgrade/klaar het e-mailadres weer vooraf in.
-
-## Versie 1.1.2 · Build 192
-_27 november 2026_
-
-### Website
-
-**Nieuw**
-
-- bingr.online/downloads start meteen de download van Bingr voor Android.
-
-### Server
-
-**Verbeterd**
-
-- Pushmelding van een nieuwe versie: tikken brengt je meteen bij de update. Op Android start de download van de nieuwe versie, op iPhone, iPad en Mac opent de App Store-pagina van Bingr.
-
-## Versie 1.1.2 · Build 191
-_27 november 2026_
-
 ### iOS en iPadOS
 
 **Verbeterd**
 
 - Detailpagina van een serie: de knop toont Downloaden met het aantal afleveringen van het gekozen seizoen
+- Detailpagina van een film of serie op de telefoon: Downloaden staat als brede donkergrijze knop onder Afspelen
+
+### iOS, iPadOS en macOS
+
+**Verbeterd**
+
+- Intro markeren: de knoppen in dit scherm zijn niet meer rood maar wit
+- Schakelaars die aan staan zijn nu groen in plaats van rood. Rood blijft voor afspelen en waarschuwingen
+
+**Opgelost**
+
+- Schakelaars staan weer in de rode kleur van de app aan (de groene schakelaars uit build 189 zijn teruggedraaid)
 
 ### iOS, iPadOS, tvOS en macOS
 
 **Nieuw**
 
 - Pincode vergeten: vul het wachtwoord van je Bingr-account in en de pincode van dat profiel wordt verwijderd; kies daarna een nieuwe pincode in Instellingen. Voor het hoofdprofiel gaat het kinderslot dan ook uit, net als bij Pincode verwijderen. Zonder account blijft de uitleg met een link naar support
+
+**Verbeterd**
+
+- Betaalscherm: fouten bij kopen of herstellen worden anoniem geteld (alleen de stap en een korte foutcode, geen account of aankoopgegevens), zodat problemen sneller zichtbaar zijn.
+- Speler: de tijdbalk staat nu boven de knoppen en de knoppen staan eronder, ook op Apple TV. Op iPhone en iPad hebben de knoppen een tekst naast het symbool (Snelheid, Audio en ondertitels, Afleveringen, Volgende aflevering) in plaats van alleen een symbool
+- Nieuw pincodescherm: je ziet de ronde profielfoto bovenaan, de pincode vul je in vier losse vakjes in (het laatste cijfer is even zichtbaar) en er is een link Pincode vergeten? Op iPhone, iPad en Mac zijn de cijfertoetsen groter en rustiger; op Apple TV heeft de toets waar je op staat een duidelijke witte markering
+
+**Opgelost**
+
+- Audio en ondertitels in de speler: een lange lijst met sporen liep op de Apple TV buiten beeld en was niet te kiezen. De lijst scrolt nu en blijft met de Siri Remote te kiezen. Sporen met dezelfde naam krijgen een nummer, zodat je ze uit elkaar houdt
 
 ### iOS, iPadOS, tvOS, macOS, Android en Android TV
 
@@ -249,45 +216,14 @@ _27 november 2026_
 
 **Nieuw**
 
+- bingr.online/downloads start meteen de download van Bingr voor Android.
 - Detailpagina van een film of serie: tabbladen Afleveringen, Meer zoals dit en Trailers, alleen met inhoud. Het actieve tabblad heeft een rode streep erboven, de rest is grijs.
-
-**Verbeterd**
-
-- Kijk je nog?: je hebt nu 30 seconden om te antwoorden (was 60) voordat de webspeler pauzeert en de stream vrijkomt.
-
-## Versie 1.1.2 · Build 190
-_27 november 2026_
-
-### iOS en iPadOS
-
-**Verbeterd**
-
-- Detailpagina van een film of serie op de telefoon: Downloaden staat als brede donkergrijze knop onder Afspelen
-
-### iOS, iPadOS en macOS
-
-**Verbeterd**
-
-- Intro markeren: de knoppen in dit scherm zijn niet meer rood maar wit
-
-**Opgelost**
-
-- Schakelaars staan weer in de rode kleur van de app aan (de groene schakelaars uit build 189 zijn teruggedraaid)
-
-### iOS, iPadOS, tvOS en macOS
-
-**Verbeterd**
-
-- Speler: de tijdbalk staat nu boven de knoppen en de knoppen staan eronder, ook op Apple TV. Op iPhone en iPad hebben de knoppen een tekst naast het symbool (Snelheid, Audio en ondertitels, Afleveringen, Volgende aflevering) in plaats van alleen een symbool
-
-### Website
-
-**Nieuw**
-
 - Webspeler: Snelheid (0,5× tot 2×) in de speler, en Afleveringen en Audio en ondertiteling staan als knop met symbool en tekst, net als in de apps
 
 **Verbeterd**
 
+- Betalen op bingr.online en in de webspeler: de site meldt anoniem of het betaalscherm is getoond en of een aankoop is gestart, gelukt, mislukt of geannuleerd (alleen de stap en een korte foutcode, geen persoonsgegevens). Zo zien we sneller waar afrekenen misgaat.
+- Kijk je nog?: je hebt nu 30 seconden om te antwoorden (was 60) voordat de webspeler pauzeert en de stream vrijkomt.
 - Webspeler: het pincodescherm heeft vier losse vakjes waarin het laatst ingetoetste cijfer even zichtbaar is, en "Pincode vergeten?": je Bingr-wachtwoord intypen haalt de pincode weg
 - Webspeler: op de detailpagina blijft Afspelen rood en staan de overige acties als donkergrijze pillen
 
@@ -295,24 +231,20 @@ _27 november 2026_
 
 - Webspeler: dubbele namen in de lijst met audio en ondertiteling krijgen een nummer (Polish, Polish (2))
 
-## Versie 1.1.2 · Build 189
-_27 november 2026_
+### Server
 
-### iOS, iPadOS en macOS
+**Nieuw**
 
-**Verbeterd**
-
-- Schakelaars die aan staan zijn nu groen in plaats van rood. Rood blijft voor afspelen en waarschuwingen
-
-### iOS, iPadOS, tvOS en macOS
+- Betaalstappen worden anoniem geteld: betaalscherm getoond, aankoop gestart, gelukt, mislukt of afgebroken, en herstellen. Alleen aantallen per dag en platform, zonder account, apparaat of IP-adres.
 
 **Verbeterd**
 
-- Nieuw pincodescherm: je ziet de ronde profielfoto bovenaan, de pincode vul je in vier losse vakjes in (het laatste cijfer is even zichtbaar) en er is een link Pincode vergeten? Op iPhone, iPad en Mac zijn de cijfertoetsen groter en rustiger; op Apple TV heeft de toets waar je op staat een duidelijke witte markering
+- Pushmelding van een nieuwe versie: tikken brengt je meteen bij de update. Op Android start de download van de nieuwe versie, op iPhone, iPad en Mac opent de App Store-pagina van Bingr.
 
 **Opgelost**
 
-- Audio en ondertitels in de speler: een lange lijst met sporen liep op de Apple TV buiten beeld en was niet te kiezen. De lijst scrolt nu en blijft met de Siri Remote te kiezen. Sporen met dezelfde naam krijgen een nummer, zodat je ze uit elkaar houdt
+- Een testaankoop van Lifetime in de Apple-testomgeving (TestFlight) geeft geen blijvend Lifetime meer. Zo'n aankoop geeft nog eenmalig 3 dagen toegang; alleen aangewezen testaccounts houden volledige toegang. Echte aankopen veranderen niet.
+- Na het afsluiten van een abonnement zonder account vult de pagina bingr.online/upgrade/klaar het e-mailadres weer vooraf in.
 
 ## Versie 1.1.1 · Build 188
 _27 november 2026_
@@ -322,23 +254,6 @@ _27 november 2026_
 **Opgelost**
 
 - Downloaden werkt nu ook bij een provider die maar één verbinding toestaat: downloads wachten in een rij en lopen één tegelijk, in plaats van allemaal tegelijk te starten en elkaar af te breken. Ook na het opnieuw openen van de app starten ze één voor één
-
-## Versie 1.1.1 · Build 187
-_27 november 2026_
-
-### Server
-
-**Verbeterd**
-
-- Apple-abonnementen worden nu ook direct aan je Bingr-account gekoppeld via de melding van Apple zelf, zodat een aankoop nooit meer losstaat van je account
-
-**Opgelost**
-
-- Een Apple-abonnement (Premium maandelijks, halfjaarlijks of jaarlijks) werd bij het afsluiten soms niet herkend, waardoor Premium niet werd geactiveerd; dat is opgelost. Wie het probeerde, krijgt Premium na het openen van de app of met Herstel aankopen alsnog
-- Na een mislukte betaling met Stripe (na de proefperiode of bij een verlenging) liep de toegang tot Premium veel te lang door; die eindigt nu na de respijtperiode
-
-## Versie 1.1.1 · Build 186
-_21 november 2026_
 
 ### iOS, iPadOS, tvOS, macOS, Android en Android TV
 
@@ -356,45 +271,15 @@ _21 november 2026_
 
 **Verbeterd**
 
+- Apple-abonnementen worden nu ook direct aan je Bingr-account gekoppeld via de melding van Apple zelf, zodat een aankoop nooit meer losstaat van je account
 - De server zoekt zelf de serie op bij TMDB om de tijden van intro, samenvatting en aftiteling te vinden
 
+**Opgelost**
+
+- Een Apple-abonnement (Premium maandelijks, halfjaarlijks of jaarlijks) werd bij het afsluiten soms niet herkend, waardoor Premium niet werd geactiveerd; dat is opgelost. Wie het probeerde, krijgt Premium na het openen van de app of met Herstel aankopen alsnog
+- Na een mislukte betaling met Stripe (na de proefperiode of bij een verlenging) liep de toegang tot Premium veel te lang door; die eindigt nu na de respijtperiode
+
 ## Versie 1.1.0 · Build 185
-_21 november 2026_
-
-### Server
-
-**Verbeterd**
-
-- Nieuwe accounts van de webspeler, Windows en Android kiezen Bingr Premium, ook als ze daarna de Apple-apps gebruiken
-
-## Versie 1.1.0 · Build 184
-_21 november 2026_
-
-### Server
-
-**Opgelost**
-
-- De statuscontrole van e-mail geeft geen onterechte storingen meer bij een korte hapering van de mailserver
-
-## Versie 1.1.0 · Build 183
-_21 november 2026_
-
-### iOS, iPadOS, tvOS, macOS en Server
-
-**Verbeterd**
-
-- Bingr Premium in de App Store: nieuwe abonnementen per Apple-account, zonder delen met het gezin
-
-## Versie 1.1.0 · Build 182
-_21 november 2026_
-
-### iOS, iPadOS, tvOS en macOS
-
-**Opgelost**
-
-- Home loopt niet meer vast bij Mijn lijst, waardoor de app soms werd afgesloten als hij naar de achtergrond ging
-
-## Versie 1.1.0 · Build 181
 _21 november 2026_
 
 ### iOS, iPadOS, tvOS en macOS
@@ -402,6 +287,16 @@ _21 november 2026_
 **Nieuw**
 
 - Kies je plan en betaal met je Apple-account, met Herstel aankopen en je abonnement in Instellingen
+
+**Opgelost**
+
+- Home loopt niet meer vast bij Mijn lijst, waardoor de app soms werd afgesloten als hij naar de achtergrond ging
+
+### iOS, iPadOS, tvOS, macOS en Server
+
+**Verbeterd**
+
+- Bingr Premium in de App Store: nieuwe abonnementen per Apple-account, zonder delen met het gezin
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV, Website en Server
 
@@ -425,6 +320,16 @@ _21 november 2026_
 
 - Nieuw prijsblok op bingr.online en de nieuwe plannen op bingr.online/upgrade
 
+### Server
+
+**Verbeterd**
+
+- Nieuwe accounts van de webspeler, Windows en Android kiezen Bingr Premium, ook als ze daarna de Apple-apps gebruiken
+
+**Opgelost**
+
+- De statuscontrole van e-mail geeft geen onterechte storingen meer bij een korte hapering van de mailserver
+
 ## Versie 1.0.8 · Build 180
 _20 november 2026_
 
@@ -436,18 +341,37 @@ _20 november 2026_
 
 ### iOS en iPadOS
 
+**Nieuw**
+
+- Live tv op het vergrendelscherm en in het Dynamic Island: zender, wat er nu is en wat er daarna komt
+
 **Verbeterd**
 
 - Kies je AirPlay, ook in de auto met CarPlay als die stilstaat, dan schakelt Bingr vanzelf naar de Apple-speler zodat het beeld meegaat
 
-## Versie 1.0.8 · Build 179
-_20 november 2026_
-
-### iOS en iPadOS
+### iOS, iPadOS en Android
 
 **Nieuw**
 
-- Live tv op het vergrendelscherm en in het Dynamic Island: zender, wat er nu is en wat er daarna komt
+- Helderheid regelen door in de speler te vegen (Android ook volume)
+
+### iOS, iPadOS, macOS en Android
+
+**Verbeterd**
+
+- Wedstrijdmelding met het logo van de club of competitie
+
+### iOS, iPadOS, tvOS en macOS
+
+**Opgelost**
+
+- Tv-gids per zender loopt niet meer vast bij het wisselen van zender
+
+### iOS, iPadOS, Android en Website
+
+**Nieuw**
+
+- Data besparen op mobiel netwerk
 
 ### iOS, iPadOS, tvOS, macOS en Website
 
@@ -471,6 +395,12 @@ _20 november 2026_
 
 - Live tv stopt niet meer na een halve of hele minuut: de speler verbindt vanzelf opnieuw en houdt nooit twee verbindingen tegelijk open
 
+### iOS, iPadOS, tvOS, macOS en Android
+
+**Verbeterd**
+
+- Kaart Meer apps zonder de regel lrvdlinden.app
+
 ### iOS, iPadOS, tvOS, macOS, Website en Server
 
 **Nieuw**
@@ -481,85 +411,11 @@ _20 november 2026_
 
 - Intro en samenvatting overslaan met tijden per aflevering uit IntroDB
 
-## Versie 1.0.8 · Build 178
-_15 november 2026_
-
-### iOS, iPadOS, macOS en Android
-
-**Verbeterd**
-
-- Wedstrijdmelding met het logo van de club of competitie
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Nieuw**
-
-- In Diagnose zie je per server hoeveel zenders terugkijken hebben en tot hoeveel dagen
-- Sport: club- en competitielogo's en vlaggen van landenteams bij de wedstrijden en in Mijn teams en competities
-
-**Verbeterd**
-
-- De tv-gids gaat terug tot de terugkijktermijn van je server en tot 7 dagen vooruit
-- Moment bewaren is weer weggehaald
-
-**Opgelost**
-
-- Terugkijken in de tv-gids werkt: zenders met terugkijken worden in alle servervarianten herkend en eerdere programma's spelen met een tik vanaf het begin
-- Terugkijken start het juiste programma, ook als je server in een andere tijdzone staat
-
-### tvOS
-
-**Opgelost**
-
-- De afspeel/pauzeknop van de Siri Remote werkt weer in de speler
-
-## Versie 1.0.8 · Build 177
-_15 november 2026_
-
-### iOS, iPadOS, tvOS en macOS
-
-**Opgelost**
-
-- Tv-gids per zender loopt niet meer vast bij het wisselen van zender
-
-### iOS, iPadOS, tvOS, macOS en Android
-
-**Verbeterd**
-
-- Kaart Meer apps zonder de regel lrvdlinden.app
-
 ### iOS, iPadOS, tvOS, macOS, Android en Android TV
 
 **Opgelost**
 
 - Tv-gids per zender toont de hele dag: je kunt terug naar eerder op de dag
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Opgelost**
-
-- Tv-gids per zender staat op volgorde, zonder dubbele programma's
-
-### tvOS
-
-**Verbeterd**
-
-- Titel Live TV staat vast boven de knoppen
-
-## Versie 1.0.8 · Build 176
-_15 november 2026_
-
-### iOS, iPadOS en Android
-
-**Nieuw**
-
-- Helderheid regelen door in de speler te vegen (Android ook volume)
-
-### iOS, iPadOS, Android en Website
-
-**Nieuw**
-
-- Data besparen op mobiel netwerk
 
 ### iOS, iPadOS, macOS, Android, Android TV en Website
 
@@ -571,6 +427,8 @@ _15 november 2026_
 
 **Nieuw**
 
+- In Diagnose zie je per server hoeveel zenders terugkijken hebben en tot hoeveel dagen
+- Sport: club- en competitielogo's en vlaggen van landenteams bij de wedstrijden en in Mijn teams en competities
 - Automatisch de volgende aflevering afspelen kun je per profiel aan- of uitzetten
 - Zoeken vindt ook programma's in de beschrijvingen van de tv-gids
 - Nieuw en populair: binnenkort, nieuwe seizoenen en populair, met een herinnering op de releasedatum
@@ -580,7 +438,15 @@ _15 november 2026_
 
 **Verbeterd**
 
+- De tv-gids gaat terug tot de terugkijktermijn van je server en tot 7 dagen vooruit
+- Moment bewaren is weer weggehaald
 - Lichtere posters en kleine animaties
+
+**Opgelost**
+
+- Terugkijken in de tv-gids werkt: zenders met terugkijken worden in alle servervarianten herkend en eerdere programma's spelen met een tik vanaf het begin
+- Terugkijken start het juiste programma, ook als je server in een andere tijdzone staat
+- Tv-gids per zender staat op volgorde, zonder dubbele programma's
 
 ### tvOS
 
@@ -590,7 +456,12 @@ _15 november 2026_
 
 **Verbeterd**
 
+- Titel Live TV staat vast boven de knoppen
 - Links en rechts op de afstandsbediening spoelen direct 10 seconden zonder pauzeren, ook bij live terugkijken
+
+**Opgelost**
+
+- De afspeel/pauzeknop van de Siri Remote werkt weer in de speler
 
 ### Server
 
@@ -606,27 +477,8 @@ _15 november 2026_
 **Nieuw**
 
 - Bingr Radio heeft een eigen kleine weergave in CarPlay en op de Apple Watch
-
-### iOS, iPadOS en Android
-
-**Verbeterd**
-
-- Downloaden staat altijd onder Meer: bij series dit seizoen, de volgende 3 afleveringen of de hele serie, en bij films zie je waarom een stream niet te downloaden is
-
-### macOS
-
-**Nieuw**
-
-- Widget Bingr Radio op de Mac met de zender die nu speelt en je favoriete zenders
-
-## Versie 1.0.7 · Build 174
-_15 november 2026_
-
-### iOS
-
-**Nieuw**
-
 - Bingr Radio op het toegangsscherm en in het Dynamic Island, met pauze en vorige/volgende zender
+- Radio in CarPlay: kies een zender uit je favorieten of de lijst, met Now Playing en vorige/volgende zender
 
 **Verbeterd**
 
@@ -637,45 +489,31 @@ _15 november 2026_
 **Nieuw**
 
 - Widget Bingr Radio met je favoriete zenders en wat er nu speelt
-
-### iOS, iPadOS, Android en Website
-
-**Verbeterd**
-
-- Detailpagina op de telefoon past weer op het scherm: de metaregel breekt af en onder Afspelen staan Mijn lijst, Trailer, Bronnen, Gezien en Meer
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
+- Bediening vergrendelen in de speler; houd het slot vast om te ontgrendelen
 
 **Verbeterd**
 
-- Altijd de beste trailer uit alle bronnen (officiële trailer, eerst in je eigen taal, dan Engels), ook per seizoen
-
-### tvOS
-
-**Verbeterd**
-
-- Melding met een link naar de App Store als de YouTube-app ontbreekt voor trailers
-
-### Website
-
-**Verbeterd**
-
-- Android-downloads via bingr.online/apk in plaats van Google Play, ook op support.bingr.online
-
-## Versie 1.0.7 · Build 173
-_15 november 2026_
-
-### iOS, iPadOS, tvOS en macOS
-
-**Opgelost**
-
-- Crash bij het live voorbeeld in Sport en de tv-gids opgelost
+- Downloaden staat altijd onder Meer: bij series dit seizoen, de volgende 3 afleveringen of de hele serie, en bij films zie je waarom een stream niet te downloaden is
 
 ### iOS, iPadOS, Android en Website
 
 **Nieuw**
 
 - Dubbeltikken om 10 seconden terug of vooruit te gaan, vaker tikken spoelt verder
+
+**Verbeterd**
+
+- Detailpagina op de telefoon past weer op het scherm: de metaregel breekt af en onder Afspelen staan Mijn lijst, Trailer, Bronnen, Gezien en Meer
+
+### iOS, iPadOS, tvOS en macOS
+
+**Nieuw**
+
+- Radio: luister naar de radiozenders van je server, ook op de achtergrond en vanaf het vergrendelscherm
+
+**Opgelost**
+
+- Crash bij het live voorbeeld in Sport en de tv-gids opgelost
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 
@@ -688,15 +526,31 @@ _15 november 2026_
 - Eindtijd naast de tijdbalk
 - Ondertitels even aan na kort terugspoelen
 - Slaaptimer in de speler en bij radio
+- Sport: een eigen tabblad met de wedstrijden uit je tv-gids, Nu live met live voorbeeld, en per dag Vandaag, Morgen en verder
+- Belletje bij een wedstrijd: een melding bij de start, 5 of 15 minuten eerder, met Tik om live te kijken
+- Mijn teams en competities: automatisch een belletje bij elke wedstrijd van je club of competitie
+- Categorieën opschonen: Bingr zoekt categorieën die bij elkaar horen (zoals Netflix, Netflix Films en Netflix Documentaires, of Disney+ en Disney Plus) en voegt ze pas samen als jij akkoord geeft, met ongedaan maken
+- Kijk je nog?: na 3 afleveringen of een paar uur zonder bediening pauzeert Bingr, zodat je stream vrijkomt (in te stellen bij Afspelen)
+- Zenders verbergen en films of series blokkeren per profiel, ook voor een kinderprofiel achter de pincode
+- Eigen crashrapporten zonder persoonsgegevens, uit te zetten bij Privacy
 
 **Verbeterd**
 
+- Altijd de beste trailer uit alle bronnen (officiële trailer, eerst in je eigen taal, dan Engels), ook per seizoen
 - Sport heeft zoeken en het profielmenu, en Categorieën staat in het profielmenu
+- Categorieën: filter per land of regio, favoriete categorieën vastpinnen en verbergen
+- Te veel streams of apparaten: stop de stream op een ander apparaat met één tik, en de langst ongebruikte apparaten staan bovenaan
 
 **Opgelost**
 
 - Trakt synchroniseert weer betrouwbaar
 - OpenSubtitles blijft ingelogd
+
+### tvOS
+
+**Verbeterd**
+
+- Melding met een link naar de App Store als de YouTube-app ontbreekt voor trailers
 
 ### tvOS en Android TV
 
@@ -704,80 +558,29 @@ _15 november 2026_
 
 - Rustigere bediening op de tv: knoppen linksonder, de belangrijkste knop het grootst
 
-### Website
-
-**Verbeterd**
-
-- Homepage: Bingr Radio met CarPlay en Android Auto bij de apparaten
-
-## Versie 1.0.7 · Build 172
-_15 november 2026_
-
-### iOS
+### macOS
 
 **Nieuw**
 
-- Radio in CarPlay: kies een zender uit je favorieten of de lijst, met Now Playing en vorige/volgende zender
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Nieuw**
-
-- Sport: een eigen tabblad met de wedstrijden uit je tv-gids, Nu live met live voorbeeld, en per dag Vandaag, Morgen en verder
-- Belletje bij een wedstrijd: een melding bij de start, 5 of 15 minuten eerder, met Tik om live te kijken
-- Mijn teams en competities: automatisch een belletje bij elke wedstrijd van je club of competitie
-- Categorieën opschonen: Bingr zoekt categorieën die bij elkaar horen (zoals Netflix, Netflix Films en Netflix Documentaires, of Disney+ en Disney Plus) en voegt ze pas samen als jij akkoord geeft, met ongedaan maken
+- Widget Bingr Radio op de Mac met de zender die nu speelt en je favoriete zenders
 
 ### Website
 
 **Nieuw**
 
 - Homepage: Radio met CarPlay en Android Auto
+- Homepage: Radio, ook in de auto, en Downloaden en offline kijken
+
+**Verbeterd**
+
+- Android-downloads via bingr.online/apk in plaats van Google Play, ook op support.bingr.online
+- Homepage: Bingr Radio met CarPlay en Android Auto bij de apparaten
 
 ### Server
 
 **Nieuw**
 
 - Pushmeldingen voor wedstrijden op het gekozen moment, met de naam van de wedstrijd en de competitie
-
-## Versie 1.0.7 · Build 171
-_15 november 2026_
-
-### iOS, iPadOS en Android
-
-**Nieuw**
-
-- Bediening vergrendelen in de speler; houd het slot vast om te ontgrendelen
-
-### iOS, iPadOS, tvOS en macOS
-
-**Nieuw**
-
-- Radio: luister naar de radiozenders van je server, ook op de achtergrond en vanaf het vergrendelscherm
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Nieuw**
-
-- Kijk je nog?: na 3 afleveringen of een paar uur zonder bediening pauzeert Bingr, zodat je stream vrijkomt (in te stellen bij Afspelen)
-- Zenders verbergen en films of series blokkeren per profiel, ook voor een kinderprofiel achter de pincode
-- Eigen crashrapporten zonder persoonsgegevens, uit te zetten bij Privacy
-
-**Verbeterd**
-
-- Categorieën: filter per land of regio, favoriete categorieën vastpinnen en verbergen
-- Te veel streams of apparaten: stop de stream op een ander apparaat met één tik, en de langst ongebruikte apparaten staan bovenaan
-
-### Website
-
-**Nieuw**
-
-- Homepage: Radio, ook in de auto, en Downloaden en offline kijken
-
-### Server
-
-**Nieuw**
-
 - Eigen crashrapporten, zonder derde partij: opgeschoond en na 90 dagen verwijderd
 
 **Verbeterd**
@@ -785,20 +588,6 @@ _15 november 2026_
 - Te veel apparaten of streams: laatst actief, wat er speelt en stoppen op een ander apparaat
 
 ## Versie 1.0.6 · Build 170
-_13 november 2026_
-
-### tvOS
-
-**Verbeterd**
-
-- Doorspoelen met het touchoppervlak voelt soepeler: fijne controle bij rustig swipen, verder bij snel vegen, uitrollen na loslaten en het beeld loopt mee
-- Links of rechts ingedrukt houden op de tijdbalk spoelt met een vast ritme steeds sneller door en stopt direct bij loslaten
-
-**Opgelost**
-
-- Na het bevestigen van een nieuwe positie springt de tijdbalk niet meer eerst terug
-
-## Versie 1.0.6 · Build 169
 _13 november 2026_
 
 ### iOS, iPadOS en macOS
@@ -817,8 +606,14 @@ _13 november 2026_
 
 **Verbeterd**
 
+- Doorspoelen met het touchoppervlak voelt soepeler: fijne controle bij rustig swipen, verder bij snel vegen, uitrollen na loslaten en het beeld loopt mee
+- Links of rechts ingedrukt houden op de tijdbalk spoelt met een vast ritme steeds sneller door en stopt direct bij loslaten
 - Doorspoelen via de tijdbalk: ga met ↑ naar de balk, swipe of klik ←/→ naar een andere plek en bevestig met Select of Play/Pauze; Terug annuleert
 - Met verborgen bediening opent een swipe over het touchoppervlak meteen de tijdbalk
+
+**Opgelost**
+
+- Na het bevestigen van een nieuwe positie springt de tijdbalk niet meer eerst terug
 
 ### Website
 
@@ -829,76 +624,11 @@ _13 november 2026_
 ## Versie 1.0.5 · Build 168
 _7 november 2026_
 
-### Website
-
-**Verbeterd**
-
-- Nieuwe bezoekers zien alleen Lifetime en kopen op /upgrade/ eerst, daarna maken ze hun account
-
-### Server
-
-**Nieuw**
-
-- Nieuwe accounts kunnen per platform eerst Lifetime moeten kopen; bestaande gratis accounts blijven gratis tot 1 december 2026
-
-## Versie 1.0.5 · Build 167
-_7 november 2026_
-
 ### iOS, iPadOS, tvOS en macOS
 
 **Nieuw**
 
 - Lifetime kopen in de app, met Herstel aankopen
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Verbeterd**
-
-- Vergelijking van de abonnementen toont tot wanneer Gratis loopt
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV, Website en Server
-
-**Nieuw**
-
-- Bingr wordt per 1 december 2026 alleen Lifetime: een melding met de datum, en wie nog Gratis heeft krijgt een persoonlijke kortingscode van 30% (in de mail, op de website en in de Android-apps)
-- Nieuw bij Bingr: eerst Lifetime kopen, daarna je account maken
-- Scherm Activeer Lifetime na de overgang; je servers, lijsten, profielen en instellingen blijven bewaard
-
-### Website
-
-**Verbeterd**
-
-- Upgradepagina met veld voor de kortingscode en de prijs na korting
-- Nieuwe versie van de voorwaarden en de privacyverklaring
-
-## Versie 1.0.5 · Build 166
-_6 november 2026_
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Verbeterd**
-
-- De tv-gids toont alleen nog dagen waarvoor er gids-info is; eerdere dagen alleen bij zenders met terugkijken
-
-### tvOS en Android TV
-
-**Verbeterd**
-
-- Tv-gids op de tv vernieuwd: over de hele breedte met ±6 zenders in beeld, één regel met Categorie, Zoeken, de dagen en Lijst, en een strakkere NU-kaart met het beeld van rand tot rand
-
-## Versie 1.0.5 · Build 165
-_6 november 2026_
-
-### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
-
-**Verbeterd**
-
-- Live tv opent nu altijd in de tv-gids; met de bestaande knop wissel je naar de lijst, zolang je in Live tv bent
-
-## Versie 1.0.5 · Build 164
-_6 november 2026_
-
-### iOS, iPadOS, tvOS en macOS
 
 **Verbeterd**
 
@@ -918,7 +648,18 @@ _6 november 2026_
 
 **Verbeterd**
 
+- Vergelijking van de abonnementen toont tot wanneer Gratis loopt
+- De tv-gids toont alleen nog dagen waarvoor er gids-info is; eerdere dagen alleen bij zenders met terugkijken
+- Live tv opent nu altijd in de tv-gids; met de bestaande knop wissel je naar de lijst, zolang je in Live tv bent
 - Het live voorbeeld speelt zonder geluid en telt mee als stream; andere zenders tonen een recent stilstaand beeld of hun logo
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV, Website en Server
+
+**Nieuw**
+
+- Bingr wordt per 1 december 2026 alleen Lifetime: een melding met de datum, en wie nog Gratis heeft krijgt een persoonlijke kortingscode van 30% (in de mail, op de website en in de Android-apps)
+- Nieuw bij Bingr: eerst Lifetime kopen, daarna je account maken
+- Scherm Activeer Lifetime na de overgang; je servers, lijsten, profielen en instellingen blijven bewaard
 
 ### iPadOS, macOS en Website
 
@@ -932,35 +673,26 @@ _6 november 2026_
 
 - Tv-gids op de tv met een dagbalk en zenderkolommen: de NU-kaart speelt de zender live als je erop staat, OK opent volledig scherm
 
-## Versie 1.0.4 · Build 163
-_2 november 2026_
+**Verbeterd**
 
-### tvOS
+- Tv-gids op de tv vernieuwd: over de hele breedte met ±6 zenders in beeld, één regel met Categorie, Zoeken, de dagen en Lijst, en een strakkere NU-kaart met het beeld van rand tot rand
 
-**Nieuw**
-
-- De kaart Meer apps van de ontwikkelaar staat nu ook op de Apple TV; een klik toont een QR-code naar lrvdlinden.app
-
-## Versie 1.0.4 · Build 162
-_2 november 2026_
-
-### iOS, iPadOS en macOS
+### Website
 
 **Verbeterd**
 
-- De kaart Meer apps van de ontwikkelaar heeft nu het logo en de kleuren van lrvdlinden.app
+- Nieuwe bezoekers zien alleen Lifetime en kopen op /upgrade/ eerst, daarna maken ze hun account
+- Upgradepagina met veld voor de kortingscode en de prijs na korting
+- Nieuwe versie van de voorwaarden en de privacyverklaring
 
-## Versie 1.0.4 · Build 161
-_2 november 2026_
-
-### iOS, iPadOS, macOS, Android, Windows en Website
+### Server
 
 **Nieuw**
 
-- Onderaan in Instellingen staat nu de kaart Meer apps van de ontwikkelaar, die lrvdlinden.app opent
+- Nieuwe accounts kunnen per platform eerst Lifetime moeten kopen; bestaande gratis accounts blijven gratis tot 1 december 2026
 
-## Versie 1.0.4 · Build 160
-_1 november 2026_
+## Versie 1.0.4 · Build 163
+_2 november 2026_
 
 ### iOS, iPadOS en macOS
 
@@ -968,17 +700,50 @@ _1 november 2026_
 
 - Bingr vraagt af en toe om een beoordeling in de App Store, alleen op een rustig moment op Home en hooguit één keer per week
 
-## Versie 1.0.3 · Build 159
-_1 november 2026_
+**Verbeterd**
 
-### Server
+- De kaart Meer apps van de ontwikkelaar heeft nu het logo en de kleuren van lrvdlinden.app
+
+### iOS, iPadOS, macOS, Android, Windows en Website
 
 **Nieuw**
 
-- Maandrecap "Jouw maand op Bingr" voor Lifetime: op de 1e van de maand om 20:00 je kijkmaand per mail, met je toptitels, je eerste en laatste titel en de volgende aflevering
+- Onderaan in Instellingen staat nu de kaart Meer apps van de ontwikkelaar, die lrvdlinden.app opent
 
-## Versie 1.0.3 · Build 158
-_31 oktober 2026_
+### tvOS
+
+**Nieuw**
+
+- De kaart Meer apps van de ontwikkelaar staat nu ook op de Apple TV; een klik toont een QR-code naar lrvdlinden.app
+
+## Versie 1.0.3 · Build 159
+_1 november 2026_
+
+### Alle apps, de website en de server
+
+**Verbeterd**
+
+- Met Gratis kun je op 2 apparaten ingelogd zijn; zijn het er meer, dan blijven de 2 apparaten ingelogd die je het laatst gebruikte
+- Verder kijken, kinderprofielen en ondertitels via OpenSubtitles horen nu bij Lifetime; Mijn lijst en profielen blijven gratis
+
+### Alle apps en de website
+
+**Nieuw**
+
+- Gezien geldt nu op al je servers: dezelfde film of aflevering staat overal als gezien, en wat je al gezien had gaat mee
+- Een serie waarvan je alle uitgezonden afleveringen hebt gezien, staat als gezien
+
+**Verbeterd**
+
+- Met Gratis wordt je voortgang wel bewaard en blijft hervatten werken, zodat Verder kijken er na het upgraden meteen is; bestaande kinderprofielen blijven beschermd en ondertitels uit de stream blijven gratis
+- Gezien en niet-gezien gaan via een wachtrij naar Trakt en komen er ook aan na een netwerkstoring of herstart, met dezelfde grens voor gezien als in Bingr
+- Trakt-vinkjes kloppen beter: koppelen via het TMDB-nummer van je server en IMDb, ook titels zonder IMDb-nummer, en zoeken gebruikt alleen een treffer met de juiste titel en het juiste jaar
+- Wijzigingen in Trakt komen sneller binnen: elke 15 minuten en bij terugkeer naar de app
+
+**Opgelost**
+
+- Trakt blijft gekoppeld: de koppeling wordt alleen vernieuwd als het nodig is en een mislukte vernieuwing logt je niet meer op al je apparaten uit
+- Titels als NCIS: Hawaii, Blade Runner 2049 en Sub Zero worden niet meer ingekort
 
 ### iOS, iPadOS, tvOS en macOS
 
@@ -998,39 +763,11 @@ _31 oktober 2026_
 
 - Profielen met veel bekeken titels vullen de opslag van de browser niet meer, zodat je ingelogd blijft en je apparaat niet opnieuw meetelt
 
-## Versie 1.0.3 · Build 157
-_30 oktober 2026_
-
-### Alle apps, de website en de server
-
-**Verbeterd**
-
-- Met Gratis kun je op 2 apparaten ingelogd zijn; zijn het er meer, dan blijven de 2 apparaten ingelogd die je het laatst gebruikte
-- Verder kijken, kinderprofielen en ondertitels via OpenSubtitles horen nu bij Lifetime; Mijn lijst en profielen blijven gratis
-
-### Alle apps en de website
-
-**Verbeterd**
-
-- Met Gratis wordt je voortgang wel bewaard en blijft hervatten werken, zodat Verder kijken er na het upgraden meteen is; bestaande kinderprofielen blijven beschermd en ondertitels uit de stream blijven gratis
-
 ### Website
 
 **Verbeterd**
 
 - De vergelijking van Gratis en Lifetime op bingr.online en de hulp op support.bingr.online zijn bijgewerkt
-
-## Versie 1.0.3 · Build 156
-_30 oktober 2026_
-
-### Server
-
-**Nieuw**
-
-- Maandoverzicht per e-mail: op de laatste dag van de maand om 18:00 wat er de volgende maand nieuw komt in de bioscoop, op streaming en digitaal en aan nieuwe series en seizoenen
-
-## Versie 1.0.3 · Build 155
-_30 oktober 2026_
 
 ### Website en Server
 
@@ -1039,6 +776,11 @@ _30 oktober 2026_
 - Bij de downloadknoppen zie je nu in een rode badge welke versie live staat en welke bèta het nieuwst is
 
 ### Server
+
+**Nieuw**
+
+- Maandrecap "Jouw maand op Bingr" voor Lifetime: op de 1e van de maand om 20:00 je kijkmaand per mail, met je toptitels, je eerste en laatste titel en de volgende aflevering
+- Maandoverzicht per e-mail: op de laatste dag van de maand om 18:00 wat er de volgende maand nieuw komt in de bioscoop, op streaming en digitaal en aan nieuwe series en seizoenen
 
 **Verbeterd**
 
@@ -1049,37 +791,7 @@ _30 oktober 2026_
 
 - Pushmeldingen naar iPhone, iPad en Mac komen weer allemaal aan; Apple weigerde er veel omdat de server te vaak opnieuw inlogde
 
-## Versie 1.0.3 · Build 154
-_30 oktober 2026_
-
-### Alle apps en de website
-
-**Nieuw**
-
-- Gezien geldt nu op al je servers: dezelfde film of aflevering staat overal als gezien, en wat je al gezien had gaat mee
-- Een serie waarvan je alle uitgezonden afleveringen hebt gezien, staat als gezien
-
-**Verbeterd**
-
-- Gezien en niet-gezien gaan via een wachtrij naar Trakt en komen er ook aan na een netwerkstoring of herstart, met dezelfde grens voor gezien als in Bingr
-- Trakt-vinkjes kloppen beter: koppelen via het TMDB-nummer van je server en IMDb, ook titels zonder IMDb-nummer, en zoeken gebruikt alleen een treffer met de juiste titel en het juiste jaar
-- Wijzigingen in Trakt komen sneller binnen: elke 15 minuten en bij terugkeer naar de app
-
-**Opgelost**
-
-- Trakt blijft gekoppeld: de koppeling wordt alleen vernieuwd als het nodig is en een mislukte vernieuwing logt je niet meer op al je apparaten uit
-- Titels als NCIS: Hawaii, Blade Runner 2049 en Sub Zero worden niet meer ingekort
-
 ## Versie 1.0.2 · Build 153
-_30 oktober 2026_
-
-### Alle apps en de website
-
-**Opgelost**
-
-- Landaanduidingen tussen streepjes zoals ┃NL┃, ｜DE｜, |4K| en | MULTI / LINGO | staan nergens meer: niet in zendernamen, categorieën, titels, afleveringen, de tv-gids, de speler, zoeken of meldingen
-
-## Versie 1.0.2 · Build 152
 _30 oktober 2026_
 
 ### Alle apps en de website
@@ -1087,6 +799,10 @@ _30 oktober 2026_
 **Nieuw**
 
 - Nieuwe rij Nu in de bioscoop op Home: de populairste films die nu in de bioscoop draaien, meteen af te spelen als ze op je server staan
+
+**Opgelost**
+
+- Landaanduidingen tussen streepjes zoals ┃NL┃, ｜DE｜, |4K| en | MULTI / LINGO | staan nergens meer: niet in zendernamen, categorieën, titels, afleveringen, de tv-gids, de speler, zoeken of meldingen
 
 ### iOS, iPadOS, tvOS en macOS
 
@@ -1134,172 +850,40 @@ _25 oktober 2026_
 **Nieuw**
 
 - Nieuwe rij Zenders op Home met de logo's van je eigen zenders: je recente zenders en favorieten eerst, met het programma van nu eronder; klikken start de zender meteen
+- Op Home een rij Ontdek categorieën met posters, een gekleurde balk en het logo van de streamingdienst
+- Support in de app (Instellingen → Support): je tickets in Open, In behandeling en Gesloten bekijken, reageren, sluiten en een nieuw ticket maken, met een badge bij een nieuw antwoord
+- Diagnose in Instellingen: startdiagnose en app-diagnose met je apparaat, systeem, netwerk, opslag en geheugen, zonder persoonsgegevens met één knop naar support te sturen
+- Servers vernieuwen in het profielmenu, boven Wissel profiel
+- Na het kiezen van een profiel vraagt Bingr of je je servers nu wilt bijwerken (Nu bijwerken of Later); je bewaarde lijst staat meteen klaar
+- Nieuwe instelling Servers laden bij openen: Vragen, Altijd of Nooit, alleen handmatig (per apparaat)
 
 **Verbeterd**
 
 - Een titel of zender die op meerdere servers staat, staat maar één keer in de rijen op Home, uit de bron in je taal; de andere servers kies je op de detailpagina
-
-### iOS, iPadOS, tvOS en macOS
-
-**Verbeterd**
-
-- Grote servers met veel verborgen categorieën laden veel zuiniger: wat verborgen is wordt alleen geteld, niet ingelezen (vooral op Apple TV)
-- Categorieën en Beheren tonen het aantal titels of zenders per categorie, ook van verborgen categorieën, met nette namen
-- Bij dezelfde titel in samengevoegde categorieën gaat de bron in je audio- of app-taal voor
-
-### Windows en Website
-
-**Verbeterd**
-
-- Synchroniseren van Mijn lijst, voortgang en geschiedenis gebeurt op de achtergrond, zonder haperingen, ook bij een groot profiel
-
-## Versie 1.0.1 · Build 150
-_25 oktober 2026_
-
-### Alle apps en de website
-
-**Verbeterd**
-
 - Categorieën met dezelfde naam worden één categorie, zonder dubbele titels en met de talen als label; aan- en uitzetten geldt voor alle bronnen tegelijk
+- Zoeken vindt meer: losse woorden in elke volgorde, zonder accenten en voorvoegsels en met een kleine typefout
+- Zoeken doorzoekt ook de catalogi van Stremio-add-ons
+- Een heel grote catalogus wordt in kleine stukjes ingelezen en toegepast, zodat de app blijft reageren en minder geheugen gebruikt
+- Diagnose in de taal van de app, met de langste hapering, het bijwerken per server, geleverd naast zichtbaar en haperingen tijdens het afspelen
+- De startdiagnose toont bovenaan of de start goed, traag of vastgelopen was, met app-tijd los van wachten op jou en de vorige start
+- Bij vastlopen legt de diagnose vast welke taak het was en of de app op de voorgrond stond
+- De diagnose toont per server of zenders, films en series geleverd zijn, leeg waren, mislukten of allemaal verborgen zijn, plus de soort verbinding en de opslag als één totaal
+- Een diagnose naar support bevat altijd de startdiagnose van deze en de vorige start
+- Instellingen opnieuw ingedeeld in tabs: Algemeen, Afspelen, Taal en ondertitels, Servers, Profielen en kinderslot, Account, Koppelingen, Support, Diagnose en Over
+- De tv-gids wordt samen met je servers bijgewerkt; is hij verlopen, dan zie je een melding met Bijwerken
+- Windows-apparaten heten Windows, met een eigen icoon, in de apparatenlijst en bij Wie kijkt er nu
+- Geen automatisch verversen op tijd meer: de vernieuwtermijn (elke dag, week enz.) is vervallen; je kiest zelf wanneer, of vernieuwt handmatig
+- Bijwerken gaat één server tegelijk op de achtergrond, de open server eerst, en nooit tijdens het afspelen
+- Nieuw op Bingr staat op de plek van Nieuw toegevoegd, met Film of Serie op elke tegel
+- Verder kijken toont de cover van de film of serie
 
 **Opgelost**
 
 - Taal-, land- en kwaliteitsaanduidingen zoals "| NL |", "MULTI / LINGO", "[EN]" of "4K" verdwijnen overal uit de namen van categorieën, en namen in hoofdletters krijgen nette hoofdletters
 - Ontdek categorieën toont Netflix niet meer twee keer en toont de logo's van streamingdiensten weer
-
-### iOS, iPadOS, tvOS, macOS, Android en Android TV
-
-**Verbeterd**
-
-- Bij Over staat nu ook de bronvermelding Streamingdata: JustWatch
-
-## Versie 1.0.1 · Build 149
-_25 oktober 2026_
-
-### Alle apps en de website
-
-**Nieuw**
-
-- Op Home een rij Ontdek categorieën met posters, een gekleurde balk en het logo van de streamingdienst
-
-**Verbeterd**
-
-- Zoeken vindt meer: losse woorden in elke volgorde, zonder accenten en voorvoegsels en met een kleine typefout
-- Zoeken doorzoekt ook de catalogi van Stremio-add-ons
-
-**Opgelost**
-
 - Geen haperingen meer bij sync toepassen en bewaren: datums worden niet meer per item opnieuw opgemaakt
-
-### iOS, iPadOS, tvOS en macOS
-
-**Verbeterd**
-
-- Bewaren van grote catalogi gebruikt veel minder geheugen
-
-### iOS, iPadOS, tvOS, Android en Android TV
-
-**Opgelost**
-
-- Een heel grote server stopt netjes met een melding in plaats van de app te laten wegvallen
-
-### iOS, iPadOS, tvOS, macOS, Windows en Website
-
-**Verbeterd**
-
-- Zoeken toont ook treffers uit verborgen categorieën, onderaan
-
-### iOS, iPadOS, tvOS, macOS, Android en Android TV
-
-**Opgelost**
-
-- Diagnose: de bereikbaarheid van je eigen server en de fase toepassen worden goed gemeten
-
-### Android, Android TV, Windows en Website
-
-**Verbeterd**
-
-- Grote servers laden sneller en met veel minder geheugen; verborgen categorieën worden niet meer ingelezen
-
-## Versie 1.0.1 · Build 148
-_25 oktober 2026_
-
-### Alle apps en de website
-
-**Verbeterd**
-
-- Een heel grote catalogus wordt in kleine stukjes ingelezen en toegepast, zodat de app blijft reageren en minder geheugen gebruikt
-- Diagnose in de taal van de app, met de langste hapering, het bijwerken per server, geleverd naast zichtbaar en haperingen tijdens het afspelen
-
-### iOS, iPadOS, tvOS en macOS
-
-**Opgelost**
-
-- Live tv via VLC en HLS bouwt een grotere buffer op, zodat netwerkschommelingen niet meer tot een hapering leiden
-
-### iOS, iPadOS, tvOS, macOS, Android en Android TV
-
-**Opgelost**
-
-- Live tv hapert niet meer kort na een paar seconden afspelen: het audio- of ondertitelspoor wordt niet meer opnieuw gekozen als dat niet nodig is
-
-### Server
-
-**Verbeterd**
-
-- Een diagnose bij een supportvraag laat nu zien waar de app bij het starten en bijwerken op wacht, hoeveel van je catalogus verborgen is en of het afspelen haperde
-- Mails van Bingr: de afbeelding staat niet meer in een donker kader en een afbeelding die niet laadt geeft geen groot leeg vlak meer
-
-## Versie 1.0.1 · Build 147
-_24 oktober 2026_
-
-### Alle apps en de website
-
-**Verbeterd**
-
-- De startdiagnose toont bovenaan of de start goed, traag of vastgelopen was, met app-tijd los van wachten op jou en de vorige start
-- Bij vastlopen legt de diagnose vast welke taak het was en of de app op de voorgrond stond
-- De diagnose toont per server of zenders, films en series geleverd zijn, leeg waren, mislukten of allemaal verborgen zijn, plus de soort verbinding en de opslag als één totaal
-- Een diagnose naar support bevat altijd de startdiagnose van deze en de vorige start
-
-**Opgelost**
-
 - Na het starten loopt Bingr niet meer vast bij een grote bibliotheek: zwaar werk zoals sorteren, filteren, Mijn lijst, de tv-gids, opslaan en pincodes gebeurt op de achtergrond of in kleine stukjes
-
-### iOS, iPadOS, tvOS, macOS, Windows en Website
-
-**Opgelost**
-
-- Series en films van grote of trage Xtream-servers worden los van elkaar opgehaald, met meer tijd en een nieuwe poging; een trage serieslijst houdt films en zenders niet meer op
-
-### Website en Server
-
-**Verbeterd**
-
-- Statuspagina: een mislukte build geeft niet meer meteen een grote storing; alleen de echte build telt, en pas na twee mislukte builds op rij (of na 2 uur) is het een storing
-
-### Server
-
-**Verbeterd**
-
-- Support: de diagnose uit de app is uitgebreider en adressen en servernamen worden er beter uit gehaald
-
-## Versie 1.0.1 · Build 146
-_24 oktober 2026_
-
-### Alle apps en de website
-
-**Nieuw**
-
-- Support in de app (Instellingen → Support): je tickets in Open, In behandeling en Gesloten bekijken, reageren, sluiten en een nieuw ticket maken, met een badge bij een nieuw antwoord
-- Diagnose in Instellingen: startdiagnose en app-diagnose met je apparaat, systeem, netwerk, opslag en geheugen, zonder persoonsgegevens met één knop naar support te sturen
-- Servers vernieuwen in het profielmenu, boven Wissel profiel
-
-**Verbeterd**
-
-- Instellingen opnieuw ingedeeld in tabs: Algemeen, Afspelen, Taal en ondertitels, Servers, Profielen en kinderslot, Account, Koppelingen, Support, Diagnose en Over
-- De tv-gids wordt samen met je servers bijgewerkt; is hij verlopen, dan zie je een melding met Bijwerken
-- Windows-apparaten heten Windows, met een eigen icoon, in de apparatenlijst en bij Wie kijkt er nu
+- Titels die je na zoeken aan Mijn lijst toevoegt (ook van een andere server of een aanbeveling) staan er meteen in, ook op je andere apparaten
 
 ### Alle apps, de website en de server
 
@@ -1307,74 +891,8 @@ _24 oktober 2026_
 
 - Pincodes worden alleen nog als beveiligde hash bewaard en gesynchroniseerd en zijn niet meer terug te lezen
 - Profielen synchroniseren versleuteld via de Bingr-server
-
-### iOS, iPadOS, macOS, Android, Windows en Website
-
-**Nieuw**
-
-- Pushmelding bij een antwoord van support; tikken opent het ticket
-
-### Windows en Website
-
-**Verbeterd**
-
-- Na 5 foute pincodes geldt ook in de webspeler een oplopende wachttijd
-
-### Website
-
-**Verbeterd**
-
-- Privacyverklaring: we bewaren het land waaruit je de apps gebruikt (alleen de landcode, geen IP-adres)
-- Statuspagina: Windows erbij (build en download)
-
-### Server
-
-**Verbeterd**
-
-- Kijkgeschiedenis, statistieken en supportberichten staan versleuteld opgeslagen
-
-**Opgelost**
-
-- Profielfoto's zijn beter afgeschermd per account
-
-## Versie 1.0.1 · Build 145
-_24 oktober 2026_
-
-### Alle apps en de website
-
-**Nieuw**
-
-- Na het kiezen van een profiel vraagt Bingr of je je servers nu wilt bijwerken (Nu bijwerken of Later); je bewaarde lijst staat meteen klaar
-- Nieuwe instelling Servers laden bij openen: Vragen, Altijd of Nooit, alleen handmatig (per apparaat)
-
-**Verbeterd**
-
-- Geen automatisch verversen op tijd meer: de vernieuwtermijn (elke dag, week enz.) is vervallen; je kiest zelf wanneer, of vernieuwt handmatig
-- Bijwerken gaat één server tegelijk op de achtergrond, de open server eerst, en nooit tijdens het afspelen
-
-### tvOS en Android TV
-
-**Verbeterd**
-
-- Op de tv staat de focus bij de vraag standaard op Later
-
-## Versie 1.0.1 · Build 144
-_23 oktober 2026_
-
-### iOS, iPadOS, tvOS en macOS
-
-**Verbeterd**
-
-- Je servers, pincodes en instellingen gaan alleen nog via je Bingr-account naar je andere apparaten, niet meer via de sleutelhanger of iCloud
-
-### tvOS
-
-**Opgelost**
-
-- De Apple TV-app start weer: Bingr gebruikt de sleutelhanger niet meer
-
-## Versie 1.0.1 · Build 143
-_23 oktober 2026_
+- Inloggen is beter beschermd tegen raden, met een duidelijke melding bij te veel pogingen
+- Een nieuw wachtwoord moet minstens 8 tekens hebben
 
 ### iOS, iPadOS, tvOS en macOS
 
@@ -1384,39 +902,19 @@ _23 oktober 2026_
 
 **Verbeterd**
 
+- Grote servers met veel verborgen categorieën laden veel zuiniger: wat verborgen is wordt alleen geteld, niet ingelezen (vooral op Apple TV)
+- Categorieën en Beheren tonen het aantal titels of zenders per categorie, ook van verborgen categorieën, met nette namen
+- Bij dezelfde titel in samengevoegde categorieën gaat de bron in je audio- of app-taal voor
+- Bewaren van grote catalogi gebruikt veel minder geheugen
+- Je servers, pincodes en instellingen gaan alleen nog via je Bingr-account naar je andere apparaten, niet meer via de sleutelhanger of iCloud
 - Servers worden pas ververst als de app al even open is, één voor één en nooit tijdens het kijken
 
 **Opgelost**
 
+- Live tv via VLC en HLS bouwt een grotere buffer op, zodat netwerkschommelingen niet meer tot een hapering leiden
 - Het pincodescherm van een beveiligd profiel verschijnt meteen
 - Verder kijken toont de poster van de film of serie, ook bij titels die je eerder al keek
-
-### tvOS
-
-**Opgelost**
-
-- De Apple TV-app haalt bij het openen niets meer op als er al een lijst bewaard is, gebruikt minder geheugen en loopt niet meer vast bij het starten
-
-## Versie 1.0.1 · Build 142
-_23 oktober 2026_
-
-### Alle apps en de website
-
-**Verbeterd**
-
-- Nieuw op Bingr staat op de plek van Nieuw toegevoegd, met Film of Serie op elke tegel
-- Verder kijken toont de cover van de film of serie
-
-**Opgelost**
-
-- Titels die je na zoeken aan Mijn lijst toevoegt (ook van een andere server of een aanbeveling) staan er meteen in, ook op je andere apparaten
-
-### Alle apps, de website en de server
-
-**Verbeterd**
-
-- Inloggen is beter beschermd tegen raden, met een duidelijke melding bij te veel pogingen
-- Een nieuw wachtwoord moet minstens 8 tekens hebben
+- Trailers zijn veiliger: alleen geldige YouTube-trailers worden geladen
 
 ### iOS, iPadOS, macOS en Android
 
@@ -1424,16 +922,17 @@ _23 oktober 2026_
 
 - Tv koppelen toont eerst welk apparaat het is en vraagt om bevestiging
 
-### iOS, iPadOS, tvOS en macOS
+### iOS, iPadOS, tvOS, Android en Android TV
 
 **Opgelost**
 
-- Trailers zijn veiliger: alleen geldige YouTube-trailers worden geladen
+- Een heel grote server stopt netjes met een melding in plaats van de app te laten wegvallen
 
 ### iOS, iPadOS, tvOS, macOS, Android en Android TV
 
 **Verbeterd**
 
+- Bij Over staat nu ook de bronvermelding Streamingdata: JustWatch
 - Bij het openen ververst eerst alleen de open server; je andere servers volgen later op de achtergrond
 - Kinderslot uitzetten, de pincode wijzigen en een vergrendelde groep ontgrendelen vragen nu de huidige pincode
 - Na 5 foute pincodes geldt een oplopende wachttijd
@@ -1441,38 +940,26 @@ _23 oktober 2026_
 - Inloggegevens van je servers en je accountsessie worden versleuteld bewaard (sleutelhanger op Apple)
 - Verbindingen met Bingr en de eigen diensten gaan altijd via HTTPS
 
-### tvOS
+**Opgelost**
+
+- Diagnose: de bereikbaarheid van je eigen server en de fase toepassen worden goed gemeten
+- Live tv hapert niet meer kort na een paar seconden afspelen: het audio- of ondertitelspoor wordt niet meer opnieuw gekozen als dat niet nodig is
+
+### iOS, iPadOS, tvOS, macOS, Windows en Website
+
+**Verbeterd**
+
+- Zoeken toont ook treffers uit verborgen categorieën, onderaan
 
 **Opgelost**
 
-- De Apple TV-app stopt niet meer direct na het openen
+- Series en films van grote of trage Xtream-servers worden los van elkaar opgehaald, met meer tijd en een nieuwe poging; een trage serieslijst houdt films en zenders niet meer op
 
-### macOS
+### iOS, iPadOS, macOS, Android, Windows en Website
 
-**Verbeterd**
+**Nieuw**
 
-- De Mac-app gebruikt alleen uitgaande verbindingen; eigen ondertitels gaan niet naar de Chromecast, ondertitels uit de stream wel
-
-### Windows en Website
-
-**Verbeterd**
-
-- De webspeler is strenger beveiligd: alle scripts komen van Bingr zelf
-
-### Website en Server
-
-**Verbeterd**
-
-- Een supportticket koppel je aan je account en is alleen voor jou zichtbaar
-
-### Server
-
-**Verbeterd**
-
-- De webproxy werkt alleen nog voor je eigen servers, met limieten per account
-
-## Versie 1.0.1 · Build 140
-_23 oktober 2026_
+- Pushmelding bij een antwoord van support; tikken opent het ticket
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 
@@ -1494,10 +981,46 @@ _23 oktober 2026_
 - Servers automatisch vernieuwen volgt weer je instelling en werkt al je servers bij, ook als de app lang openstaat
 - Wat je aan Mijn lijst toevoegt, blijft er nu altijd in staan, ook op je andere apparaten
 
+### tvOS
+
+**Opgelost**
+
+- De Apple TV-app start weer: Bingr gebruikt de sleutelhanger niet meer
+- De Apple TV-app haalt bij het openen niets meer op als er al een lijst bewaard is, gebruikt minder geheugen en loopt niet meer vast bij het starten
+- De Apple TV-app stopt niet meer direct na het openen
+
+### tvOS en Android TV
+
+**Verbeterd**
+
+- Op de tv staat de focus bij de vraag standaard op Later
+
+### macOS
+
+**Verbeterd**
+
+- De Mac-app gebruikt alleen uitgaande verbindingen; eigen ondertitels gaan niet naar de Chromecast, ondertitels uit de stream wel
+
+### Android, Android TV, Windows en Website
+
+**Verbeterd**
+
+- Grote servers laden sneller en met veel minder geheugen; verborgen categorieën worden niet meer ingelezen
+
+### Windows en Website
+
+**Verbeterd**
+
+- Synchroniseren van Mijn lijst, voortgang en geschiedenis gebeurt op de achtergrond, zonder haperingen, ook bij een groot profiel
+- Na 5 foute pincodes geldt ook in de webspeler een oplopende wachttijd
+- De webspeler is strenger beveiligd: alle scripts komen van Bingr zelf
+
 ### Website
 
 **Verbeterd**
 
+- Privacyverklaring: we bewaren het land waaruit je de apps gebruikt (alleen de landcode, geen IP-adres)
+- Statuspagina: Windows erbij (build en download)
 - Bingr staat in de App Store voor iPhone en iPad: op bingr.online en support.bingr.online staat nu een App Store-knop naast TestFlight
 - Windows staat op bingr.online, met een downloadknop voor de testversie (bingr.online/windows) en uitleg over Windows SmartScreen; de changelog toont het Windows-logo
 
@@ -1505,29 +1028,42 @@ _23 oktober 2026_
 
 - Na het wisselen van profiel via het profielmenu openden pagina's in de webspeler niet meer
 
+### Website en Server
+
+**Verbeterd**
+
+- Statuspagina: een mislukte build geeft niet meer meteen een grote storing; alleen de echte build telt, en pas na twee mislukte builds op rij (of na 2 uur) is het een storing
+- Een supportticket koppel je aan je account en is alleen voor jou zichtbaar
+
 ### Server
+
+**Verbeterd**
+
+- Een diagnose bij een supportvraag laat nu zien waar de app bij het starten en bijwerken op wacht, hoeveel van je catalogus verborgen is en of het afspelen haperde
+- Mails van Bingr: de afbeelding staat niet meer in een donker kader en een afbeelding die niet laadt geeft geen groot leeg vlak meer
+- Support: de diagnose uit de app is uitgebreider en adressen en servernamen worden er beter uit gehaald
+- Kijkgeschiedenis, statistieken en supportberichten staan versleuteld opgeslagen
+- De webproxy werkt alleen nog voor je eigen servers, met limieten per account
 
 **Opgelost**
 
+- Profielfoto's zijn beter afgeschermd per account
 - Mails aan support@bingr.online worden weer altijd een ticket, ook als ze al gelezen waren; reacties komen in het bestaande ticket en niets wordt dubbel geïmporteerd
 
 ## Versie 1.0.0 · Build 139
 _22 oktober 2026_
-
-### iOS, iPadOS, tvOS en macOS
-
-**Nieuw**
-
-- Bingr staat officieel in de App Store
-
-## Versie 1.0.0 · Build 138
-_19 oktober 2026_
 
 ### Alle apps en de website
 
 **Verbeterd**
 
 - Voorbereiding op de eerste release (versie 1.0.0)
+
+### iOS, iPadOS, tvOS en macOS
+
+**Nieuw**
+
+- Bingr staat officieel in de App Store
 
 ### Website
 

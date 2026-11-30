@@ -1,0 +1,30 @@
+name: Changelog
+
+# Controle van docs/changelog.json (afspraak van Léon, 30-11-2026): per versie precies één item, met het hoogste buildnummer
+# van die versie. Faalt bij meer dan één item per versie, een fout in een punt of een buildnummer dat niet afloopt.
+# Licht (ubuntu, seconden) en los van Build: een changelog-wijziging start geen Apple-build (build.yml negeert docs/** en
+# deze scripts). Geen geheimen nodig.
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/changelog.json', 'tools/check_changelog.py', 'tools/make_changelog.py', '.github/workflows/changelog.yml']
+  pull_request:
+    paths: ['docs/changelog.json', 'tools/check_changelog.py', 'tools/make_changelog.py', '.github/workflows/changelog.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controleren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+      - name: Eén item per versie
+        run: python3 tools/check_changelog.py --next
+      - name: CHANGELOG.md is actueel
+        run: |
+          python3 tools/make_changelog.py
+          git diff --exit-code -- CHANGELOG.md || { echo "::error::CHANGELOG.md is niet gemaakt uit docs/changelog.json: draai python3 tools/make_changelog.py en commit het resultaat"; exit 1; }

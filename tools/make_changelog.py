@@ -1,6 +1,11 @@
 """Maakt CHANGELOG.md uit docs/changelog.json (bron voor app-repo's en website).
 
-Formaat docs/changelog.json: lijst van builds (nieuwste eerst):
+Formaat docs/changelog.json: lijst van versies (nieuwste eerst), PER VERSIE PRECIES ÉÉN ITEM (afspraak van Léon, 30-11-2026):
+`build` = het hoogste buildnummer van die versie, `date` = de datum van die build, `items` = alle punten van de versie
+(nieuwste build eerst). Een nieuwe build van dezelfde versie verhoogt `build` en `date` van dat item en zet de nieuwe
+punten bovenaan; een nieuwe versie (door Léon genoemd) krijgt een nieuw item. tools/check_changelog.py bewaakt dit.
+De sectie in CHANGELOG.md heet "## Versie <x.y.z> · Build <hoogste build>"; de Android- en Windows-workflows halen hun
+release-notities uit de sectie van hun buildnummer (dus alle punten van de versie voor dat platform).
   {"build": 51, "version": "1.0.0", "date": "2026-10-12",
    "items": [{"type": "new"|"improved"|"fixed",
               "platforms": ["ios","ipados","tvos","macos","android","androidtv","windows","web","server"],
@@ -17,9 +22,15 @@ Gebruik: python3 tools/make_changelog.py                   → CHANGELOG.md (App
          python3 tools/make_changelog.py --windows <pad>   → <pad>/CHANGELOG.md (Windows, repo bingr-windows)
          python3 tools/make_changelog.py --site <map>      → <map>/assets/changelog.json"""
 import json, sys, pathlib, shutil
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import check_changelog
 root = pathlib.Path(__file__).resolve().parent.parent
 data = json.loads((root / "docs/changelog.json").read_text())
 args = sys.argv[1:]
+_err, _warn = check_changelog.problems(data)
+if _err:
+    for e in _err: print(f"FOUT: {e}", file=sys.stderr)
+    sys.exit("docs/changelog.json klopt niet (zie tools/check_changelog.py): niets gegenereerd")
 def arg(n): return args[args.index(n) + 1] if n in args else None
 
 LABEL = {"ios": "iOS", "ipados": "iPadOS", "tvos": "tvOS", "macos": "macOS", "android": "Android", "androidtv": "Android TV",
@@ -55,7 +66,7 @@ def md(keep, title, intro, core=None):
     # serverpunten verschijnen dan alleen bij builds van die apps.
     core = core or keep
     out = [f"# Changelog · {title}", "", intro, "",
-           "Per build, ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.", ""]
+           "Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.", ""]
     for e in data:
         items = [i for i in e["items"] if platforms(i, e["build"]) & keep]
         if not items or not any(platforms(i, e["build"]) & core for i in items): continue
