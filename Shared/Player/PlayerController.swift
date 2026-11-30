@@ -70,6 +70,9 @@ final class PlayerController: ObservableObject {
     var onFinished: (@MainActor () -> Void)?
     /// Multiview-tegels: geen voortgang/scrobble
     var isPreview = false
+    /// Begin van de aftiteling (IntroDB of eigen markering), als bekend: vanaf daar telt een aflevering als gezien, ook
+    /// als de volgende aflevering vanzelf start voordat 85% bereikt is
+    var creditsStartProvider: (@MainActor () -> Double?)?
     /// Zendervoorbeeld: zonder geluid, lage bitrate, geen beeld-in-beeld en geen schermaanpassing
     var silent = false
 
@@ -484,6 +487,10 @@ final class PlayerController: ObservableObject {
                 case .ok: self?.notice = L("Trakt: watching %@", it.subtitle.map { "\(ContentLanguage.shown(it.title)) · \($0)" } ?? ContentLanguage.shown(it.title))
                 case .notFound: self?.notice = L("Trakt: title not found, not synced")
                 case .failed: self?.notice = L("Trakt: could not connect")
+                case .reauth: self?.notice = L("Trakt: sign in again under My Bingr, not synced")
+                case .notLinked: self?.notice = L("Trakt: not signed in, not synced")
+                case .off: self?.notice = L("Trakt: sync is off (My Bingr → Trakt)")
+                case .paused: self?.notice = L("Trakt sync is paused: Trakt is a Lifetime feature.")
                 case .skipped: break
                 }
             }
@@ -1063,7 +1070,8 @@ final class PlayerController: ObservableObject {
         let prof = playbackProfileID ?? store.activeProfileID
         // gezien: bijna uitgekeken, of alleen de aftiteling nog over — per profiel, ook zonder Trakt
         // build 154: `WatchedThreshold` (Build154.swift), dezelfde grens als op Android en web
-        if WatchedThreshold.reached(position: position, duration: duration, currentTime: currentTime) {
+        let inCredits = creditsStartProvider?().map { $0 > 0 && $0 < duration && currentTime >= $0 } ?? false
+        if WatchedThreshold.reached(position: position, duration: duration, currentTime: currentTime, inCredits: inCredits) {
             store.clearProgress(item.id, profile: prof)
             // build 154: id-sleutel én inhoudssleutels (gezien op alle servers), en via de wachtrij naar Trakt
             Watched154.setItem(item, true, profile: prof)

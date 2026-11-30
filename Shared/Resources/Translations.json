@@ -1449,7 +1449,12 @@
   "This can't be played in the car.": "لا يمكن تشغيل هذا في السيارة.",
   "Too many streams at once.": "عدد كبير جدًا من البثوث في وقت واحد.",
   "Video": "فيديو",
-  "Video is only available when the car is parked.": "الفيديو متاح فقط عندما تكون السيارة متوقفة."
+  "Video is only available when the car is parked.": "الفيديو متاح فقط عندما تكون السيارة متوقفة.",
+  "Trakt: not signed in, not synced": "Trakt: لم يتم تسجيل الدخول، لن تتم المزامنة",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: سجّل الدخول مجددًا من Bingr الخاص بي، لن تتم المزامنة",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: المزامنة متوقفة (Bingr الخاص بي ← Trakt)",
+  "Waiting for Trakt": "في انتظار Trakt",
+  "Not found on Trakt": "غير موجود على Trakt"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2901,7 +2906,12 @@
   "This can't be played in the car.": "Das kann im Auto nicht abgespielt werden.",
   "Too many streams at once.": "Zu viele Streams gleichzeitig.",
   "Video": "Video",
-  "Video is only available when the car is parked.": "Video ist nur verfügbar, wenn das Auto steht."
+  "Video is only available when the car is parked.": "Video ist nur verfügbar, wenn das Auto steht.",
+  "Trakt: not signed in, not synced": "Trakt: nicht angemeldet, nicht synchronisiert",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: unter Mein Bingr erneut anmelden, nicht synchronisiert",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: Synchronisierung ist aus (Mein Bingr → Trakt)",
+  "Waiting for Trakt": "Wartet auf Trakt",
+  "Not found on Trakt": "Nicht auf Trakt gefunden"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4353,7 +4363,12 @@
   "This can't be played in the car.": "Esto no se puede reproducir en el coche.",
   "Too many streams at once.": "Demasiadas transmisiones a la vez.",
   "Video": "Vídeo",
-  "Video is only available when the car is parked.": "El vídeo solo está disponible con el coche parado."
+  "Video is only available when the car is parked.": "El vídeo solo está disponible con el coche parado.",
+  "Trakt: not signed in, not synced": "Trakt: sin sesión, no se sincroniza",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: vuelve a iniciar sesión en Mi Bingr, no se sincroniza",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: la sincronización está desactivada (Mi Bingr → Trakt)",
+  "Waiting for Trakt": "Esperando a Trakt",
+  "Not found on Trakt": "No encontrado en Trakt"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5805,7 +5820,12 @@
   "This can't be played in the car.": "Ceci ne peut pas être lu dans la voiture.",
   "Too many streams at once.": "Trop de flux en même temps.",
   "Video": "Vidéo",
-  "Video is only available when the car is parked.": "La vidéo n’est disponible que lorsque la voiture est à l’arrêt."
+  "Video is only available when the car is parked.": "La vidéo n’est disponible que lorsque la voiture est à l’arrêt.",
+  "Trakt: not signed in, not synced": "Trakt : non connecté, non synchronisé",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt : reconnectez-vous dans Mon Bingr, non synchronisé",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt : la synchronisation est désactivée (Mon Bingr → Trakt)",
+  "Waiting for Trakt": "En attente de Trakt",
+  "Not found on Trakt": "Introuvable sur Trakt"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7257,7 +7277,12 @@
   "This can't be played in the car.": "Non può essere riprodotto in auto.",
   "Too many streams at once.": "Troppi stream contemporaneamente.",
   "Video": "Video",
-  "Video is only available when the car is parked.": "Il video è disponibile solo con l’auto ferma."
+  "Video is only available when the car is parked.": "Il video è disponibile solo con l’auto ferma.",
+  "Trakt: not signed in, not synced": "Trakt: accesso non effettuato, non sincronizzato",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: accedi di nuovo in Il mio Bingr, non sincronizzato",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: la sincronizzazione è disattivata (Il mio Bingr → Trakt)",
+  "Waiting for Trakt": "In attesa di Trakt",
+  "Not found on Trakt": "Non trovato su Trakt"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8709,7 +8734,12 @@
   "This can't be played in the car.": "Dit kan niet in de auto worden afgespeeld.",
   "Too many streams at once.": "Te veel streams tegelijk.",
   "Video": "Video",
-  "Video is only available when the car is parked.": "Video is alleen beschikbaar als de auto stilstaat."
+  "Video is only available when the car is parked.": "Video is alleen beschikbaar als de auto stilstaat.",
+  "Trakt: not signed in, not synced": "Trakt: niet ingelogd, niet gesynchroniseerd",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: log opnieuw in via Mijn Bingr, niet gesynchroniseerd",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: synchroniseren staat uit (Mijn Bingr → Trakt)",
+  "Waiting for Trakt": "Wacht op Trakt",
+  "Not found on Trakt": "Niet gevonden op Trakt"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10161,7 +10191,12 @@
   "This can't be played in the car.": "Tego nie można odtworzyć w samochodzie.",
   "Too many streams at once.": "Zbyt wiele strumieni jednocześnie.",
   "Video": "Wideo",
-  "Video is only available when the car is parked.": "Wideo jest dostępne tylko, gdy samochód stoi."
+  "Video is only available when the car is parked.": "Wideo jest dostępne tylko, gdy samochód stoi.",
+  "Trakt: not signed in, not synced": "Trakt: nie zalogowano, nie zsynchronizowano",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: zaloguj się ponownie w Mój Bingr, nie zsynchronizowano",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: synchronizacja jest wyłączona (Mój Bingr → Trakt)",
+  "Waiting for Trakt": "Oczekuje na Trakt",
+  "Not found on Trakt": "Nie znaleziono w Trakt"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11613,7 +11648,12 @@
   "This can't be played in the car.": "Isto não pode ser reproduzido no carro.",
   "Too many streams at once.": "Demasiadas transmissões ao mesmo tempo.",
   "Video": "Vídeo",
-  "Video is only available when the car is parked.": "O vídeo só está disponível com o carro parado."
+  "Video is only available when the car is parked.": "O vídeo só está disponível com o carro parado.",
+  "Trakt: not signed in, not synced": "Trakt: sem sessão iniciada, não sincronizado",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: inicie sessão novamente em O meu Bingr, não sincronizado",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: a sincronização está desativada (O meu Bingr → Trakt)",
+  "Waiting for Trakt": "A aguardar o Trakt",
+  "Not found on Trakt": "Não encontrado no Trakt"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13065,7 +13105,12 @@
   "This can't be played in the car.": "Bu, araçta oynatılamaz.",
   "Too many streams at once.": "Aynı anda çok fazla yayın var.",
   "Video": "Video",
-  "Video is only available when the car is parked.": "Video yalnızca araç park halindeyken kullanılabilir."
+  "Video is only available when the car is parked.": "Video yalnızca araç park halindeyken kullanılabilir.",
+  "Trakt: not signed in, not synced": "Trakt: oturum açılmadı, eşitlenmedi",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt: Bingr'im bölümünden yeniden oturum açın, eşitlenmedi",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt: eşitleme kapalı (Bingr'im → Trakt)",
+  "Waiting for Trakt": "Trakt bekleniyor",
+  "Not found on Trakt": "Trakt'ta bulunamadı"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14517,6 +14562,11 @@
   "This can't be played in the car.": "无法在车内播放。",
   "Too many streams at once.": "同时播放的流过多。",
   "Video": "视频",
-  "Video is only available when the car is parked.": "仅在车辆停放时可观看视频。"
+  "Video is only available when the car is parked.": "仅在车辆停放时可观看视频。",
+  "Trakt: not signed in, not synced": "Trakt：未登录，未同步",
+  "Trakt: sign in again under My Bingr, not synced": "Trakt：请在“我的 Bingr”中重新登录，未同步",
+  "Trakt: sync is off (My Bingr → Trakt)": "Trakt：同步已关闭（我的 Bingr → Trakt）",
+  "Waiting for Trakt": "等待 Trakt",
+  "Not found on Trakt": "在 Trakt 上未找到"
  }
 }
