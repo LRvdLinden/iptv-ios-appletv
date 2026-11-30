@@ -102,11 +102,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     // MARK: build 202: hoofdscherm, lege staten en video
 
-    /// De auto meldt een andere beperking (bijv. rijden): opnieuw bepalen wat er getoond mag worden
-    func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
-                              limitedUserInterfacesChanged limitedUserInterfaces: CPSessionConfiguration.LimitedUserInterface) {
-        MainActor.assumeIsolated { self.scheduleRebuild() }
-    }
+    // De delegate-methode limitedUserInterfacesChanged is weggelaten: de Swift-naam van het type is in de SDK niet te
+    // gebruiken (CI-fout). De controle gebeurt vlak voor het afspelen en bij elke herbouw van het hoofdscherm.
 
     @MainActor
     private func rootDenial() -> Build202CarPlay.Denied? {

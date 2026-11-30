@@ -107,8 +107,8 @@ Beslislogica: `Build202CarPlay.denial` en `rootState` (getest in de zelftest).
   haalt. Apple zegt dat een audio-app met video AirPlay-video moet ondersteunen en dat de gebruiker daarbij het autoscherm kiest als
   route op de iPhone (WWDC26/212); of de CarPlay-lijst zelf een route kan kiezen is onbekend. Valt het tegen, dan is de
   terugval: audio-only via Now Playing.
-- Of de auto "geparkeerd" aan de app meldt: de app leest alleen `supportsVideoPlayback` (en luistert naar
-  `limitedUserInterfacesChanged` om opnieuw te bepalen). Er is geen aparte park-API; de controle vlak voor het starten is de beste
+- Of de auto "geparkeerd" aan de app meldt: de app leest alleen `supportsVideoPlayback` (de wijzigingsmelding
+  `limitedUserInterfacesChanged` is niet gebouwd: het Swift-type was in de SDK niet te gebruiken). Er is geen aparte park-API; de controle vlak voor het starten is de beste
   benadering. Apple: "Video availability is controlled by the system and can change at any time".
 - Een nieuwe delegatemethode voor veranderingen van `supportsVideoPlayback` is niet gevonden; de lijst wordt opnieuw bepaald bij elke
   wijziging (profiel, plan, bibliotheek, beperking) en bij het kiezen.
