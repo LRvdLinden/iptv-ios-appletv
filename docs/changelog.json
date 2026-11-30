@@ -1,7 +1,7 @@
 [
   {
     "build": 208,
-    "version": "1.1.4",
+    "version": "1.1.5",
     "date": "2026-11-30",
     "items": [
       {
@@ -18,7 +18,14 @@
         ],
         "nl": "Nieuw: is een stream op een server bezet (het maximale aantal verbindingen van de provider is bereikt), dan zoekt Bingr dezelfde zender, film of aflevering automatisch op je andere servers en speelt die daar af, met een korte melding. Zijn alle streams van alle servers bezet, dan krijg je de melding Alle streams bezet. Wat je al kijkt, blijft gewoon doorspelen.",
         "en": "New: when a stream on a server is busy (the provider's maximum number of connections is reached), Bingr automatically looks for the same channel, movie or episode on your other servers and plays it there, with a short notice. If all streams on all servers are busy, you get an All streams busy message. Whatever you are already watching keeps playing."
-      },
+      }
+    ]
+  },
+  {
+    "build": 207,
+    "version": "1.1.4",
+    "date": "2026-11-30",
+    "items": [
       {
         "type": "improved",
         "platforms": [
