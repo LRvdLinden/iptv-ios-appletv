@@ -16,6 +16,11 @@ struct MultiviewScreen: View {
     @State private var stoppedChannels: [Channel] = []
     /// Build 171: "Kijk je nog?" (alle beelden)
     @StateObject private var still = StillWatchingModel()
+    /// Build 208: bezette server (provider-verbindingslimiet): de melding "Alle streams bezet", de banner na het
+    /// overschakelen naar een andere server en "Opnieuw proberen". De tegels die al spelen blijven altijd doorspelen.
+    @State private var allBusy: Busy208.Report?
+    @State private var busyNotice: String?
+    @State private var busyRetry: (() -> Void)?
 
     final class StreamOwner {}
 
@@ -67,10 +72,27 @@ struct MultiviewScreen: View {
                 }, onClose: { closeAll() })
             }
 
+            if let busyNotice {
+                BusyBanner208(text: busyNotice)
+                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, tvScaled(48))
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+
+            // build 208: alle servers bezet; de beelden die al spelen blijven doorspelen
+            if let r = allBusy {
+                AllBusyView208(report: r, onRetry: {
+                    allBusy = nil
+                    busyRetry?()
+                }, onClose: { allBusy = nil })
+                .zIndex(6)
+                .transition(.opacity)
+            }
+
             StillWatchingOverlay(model: still, onStop: { closeAll() })   // build 171
         }
         #if os(tvOS)
-        .onExitCommand { closeAll() }
+        .onExitCommand { if allBusy != nil { allBusy = nil } else { closeAll() } }
         #endif
         .onDisappear {
             still.stop()
@@ -121,7 +143,39 @@ struct MultiviewScreen: View {
 
     private func add(_ c: Channel) {
         guard tiles.count < 4 else { return }
-        let ctrl = PlayerController(item: Playables.channel(c, now: playlists.library.nowPlaying(c)))
+        guard !Screenshots.isActive else { startTile(c, url: nil); return }
+        // build 208: eerst controleren of de provider van deze zender nog een verbinding vrij heeft; de tegels die al
+        // spelen worden daarbij nooit aangeraakt. Onbekend (geen Xtream, geen antwoord) = gewoon starten.
+        Task { @MainActor in
+            guard let srv = playlists.source(for: c.sourceID), srv.kind == .xtream,
+                  await BusyFallback208.probe(srv, releasing: BusyFallback208.releasing(server: srv.id, replacingNow: false)) == true
+            else { startTile(c, url: nil); return }
+            let found = await AlternativeSources.liveMatches(for: c.id, playlists: playlists)
+            var busy: Set<UUID> = []
+            let outcome = await BusyFallback208.resolve(title: c.name, original: srv, alternatives: found, tried: [],
+                                                        busy: &busy, somethingPlaying: !tiles.isEmpty)
+            switch outcome {
+            case .play(let alt, let busyName):
+                guard tiles.count < 4, app.showMultiview else { return }
+                let b = Busy208.banner(from: busyName, title: c.name, to: alt.source.name)
+                startTile(alt.channel ?? c, url: alt.url)
+                withAnimation { busyNotice = L("%@ is busy. Bingr is now playing %@ via %@.", b.from, b.title, b.to) }
+                let shown = busyNotice
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                withAnimation { if busyNotice == shown { busyNotice = nil } }
+            case .allBusy(let report):
+                guard app.showMultiview else { return }
+                busyRetry = { add(c) }
+                withAnimation { allBusy = report }
+            }
+        }
+    }
+
+    private func startTile(_ c: Channel, url altURL: URL?) {
+        guard tiles.count < 4 else { return }
+        var item = Playables.channel(c, now: playlists.library.nowPlaying(c))
+        if let altURL { item.url = altURL; item.stalkerCmd = nil }
+        let ctrl = PlayerController(item: item)
         ctrl.isPreview = true
         let t = Tile(channel: c, controller: ctrl)
         tiles.append(t)

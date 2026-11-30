@@ -1455,7 +1455,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: سجّل الدخول مجددًا من Bingr الخاص بي، لن تتم المزامنة",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: المزامنة متوقفة (Bingr الخاص بي ← Trakt)",
   "Waiting for Trakt": "في انتظار Trakt",
-  "Not found on Trakt": "غير موجود على Trakt"
+  "Not found on Trakt": "غير موجود على Trakt",
+  "All streams busy": "جميع البثوث مشغولة",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "لا يوجد بث متاح على أي من خوادمك لـ %@. ما تشاهده الآن يستمر في العمل كالمعتاد.",
+  "None of your servers has a free stream for %@. Try again later.": "لا يوجد بث متاح على أي من خوادمك لـ %@. حاول مرة أخرى لاحقًا.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ مشغول. يشغّل Bingr الآن %@ عبر %@.",
+  "busy": "مشغول",
+  "not available": "غير متاح",
+  "Retry search": "أعد المحاولة"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2913,7 +2920,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: unter Mein Bingr erneut anmelden, nicht synchronisiert",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: Synchronisierung ist aus (Mein Bingr → Trakt)",
   "Waiting for Trakt": "Wartet auf Trakt",
-  "Not found on Trakt": "Nicht auf Trakt gefunden"
+  "Not found on Trakt": "Nicht auf Trakt gefunden",
+  "All streams busy": "Alle Streams belegt",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Auf keinem deiner Server ist ein Stream für %@ frei. Was du schon schaust, läuft einfach weiter.",
+  "None of your servers has a free stream for %@. Try again later.": "Auf keinem deiner Server ist ein Stream für %@ frei. Versuche es später noch einmal.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ ist belegt. Bingr spielt %@ jetzt über %@ ab.",
+  "busy": "belegt",
+  "not available": "nicht verfügbar",
+  "Retry search": "Erneut versuchen"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4371,7 +4385,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: vuelve a iniciar sesión en Mi Bingr, no se sincroniza",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: la sincronización está desactivada (Mi Bingr → Trakt)",
   "Waiting for Trakt": "Esperando a Trakt",
-  "Not found on Trakt": "No encontrado en Trakt"
+  "Not found on Trakt": "No encontrado en Trakt",
+  "All streams busy": "Todas las transmisiones ocupadas",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Ninguno de tus servidores tiene una transmisión libre para %@. Lo que ya estás viendo sigue reproduciéndose.",
+  "None of your servers has a free stream for %@. Try again later.": "Ninguno de tus servidores tiene una transmisión libre para %@. Inténtalo de nuevo más tarde.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ está ocupado. Bingr reproduce ahora %@ a través de %@.",
+  "busy": "ocupado",
+  "not available": "no disponible",
+  "Retry search": "Reintentar"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5829,7 +5850,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt : reconnectez-vous dans Mon Bingr, non synchronisé",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt : la synchronisation est désactivée (Mon Bingr → Trakt)",
   "Waiting for Trakt": "En attente de Trakt",
-  "Not found on Trakt": "Introuvable sur Trakt"
+  "Not found on Trakt": "Introuvable sur Trakt",
+  "All streams busy": "Tous les flux sont occupés",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Aucun de vos serveurs n’a de flux libre pour %@. Ce que vous regardez déjà continue de jouer.",
+  "None of your servers has a free stream for %@. Try again later.": "Aucun de vos serveurs n’a de flux libre pour %@. Réessayez plus tard.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ est occupé. Bingr lit maintenant %@ via %@.",
+  "busy": "occupé",
+  "not available": "indisponible",
+  "Retry search": "Réessayer"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7287,7 +7315,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: accedi di nuovo in Il mio Bingr, non sincronizzato",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: la sincronizzazione è disattivata (Il mio Bingr → Trakt)",
   "Waiting for Trakt": "In attesa di Trakt",
-  "Not found on Trakt": "Non trovato su Trakt"
+  "Not found on Trakt": "Non trovato su Trakt",
+  "All streams busy": "Tutti gli stream occupati",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Nessuno dei tuoi server ha uno stream libero per %@. Quello che stai già guardando continua normalmente.",
+  "None of your servers has a free stream for %@. Try again later.": "Nessuno dei tuoi server ha uno stream libero per %@. Riprova più tardi.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ è occupato. Bingr riproduce ora %@ tramite %@.",
+  "busy": "occupato",
+  "not available": "non disponibile",
+  "Retry search": "Riprova"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8745,7 +8780,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: log opnieuw in via Mijn Bingr, niet gesynchroniseerd",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: synchroniseren staat uit (Mijn Bingr → Trakt)",
   "Waiting for Trakt": "Wacht op Trakt",
-  "Not found on Trakt": "Niet gevonden op Trakt"
+  "Not found on Trakt": "Niet gevonden op Trakt",
+  "All streams busy": "Alle streams bezet",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Er is op geen van je servers een vrije stream voor %@. Wat je al kijkt, speelt gewoon door.",
+  "None of your servers has a free stream for %@. Try again later.": "Er is op geen van je servers een vrije stream voor %@. Probeer het later opnieuw.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ is bezet. Bingr speelt %@ nu af via %@.",
+  "busy": "bezet",
+  "not available": "niet beschikbaar",
+  "Retry search": "Opnieuw proberen"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10203,7 +10245,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: zaloguj się ponownie w Mój Bingr, nie zsynchronizowano",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: synchronizacja jest wyłączona (Mój Bingr → Trakt)",
   "Waiting for Trakt": "Oczekuje na Trakt",
-  "Not found on Trakt": "Nie znaleziono w Trakt"
+  "Not found on Trakt": "Nie znaleziono w Trakt",
+  "All streams busy": "Wszystkie strumienie zajęte",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Na żadnym z Twoich serwerów nie ma wolnego strumienia dla %@. To, co już oglądasz, gra dalej.",
+  "None of your servers has a free stream for %@. Try again later.": "Na żadnym z Twoich serwerów nie ma wolnego strumienia dla %@. Spróbuj ponownie później.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ jest zajęty. Bingr odtwarza teraz %@ przez %@.",
+  "busy": "zajęty",
+  "not available": "niedostępny",
+  "Retry search": "Spróbuj ponownie"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11661,7 +11710,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: inicie sessão novamente em O meu Bingr, não sincronizado",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: a sincronização está desativada (O meu Bingr → Trakt)",
   "Waiting for Trakt": "A aguardar o Trakt",
-  "Not found on Trakt": "Não encontrado no Trakt"
+  "Not found on Trakt": "Não encontrado no Trakt",
+  "All streams busy": "Todas as transmissões ocupadas",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Nenhum dos teus servidores tem uma transmissão livre para %@. O que já estás a ver continua a reproduzir.",
+  "None of your servers has a free stream for %@. Try again later.": "Nenhum dos teus servidores tem uma transmissão livre para %@. Tenta novamente mais tarde.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ está ocupado. O Bingr está a reproduzir %@ através de %@.",
+  "busy": "ocupado",
+  "not available": "indisponível",
+  "Retry search": "Tentar novamente"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13119,7 +13175,14 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt: Bingr'im bölümünden yeniden oturum açın, eşitlenmedi",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt: eşitleme kapalı (Bingr'im → Trakt)",
   "Waiting for Trakt": "Trakt bekleniyor",
-  "Not found on Trakt": "Trakt'ta bulunamadı"
+  "Not found on Trakt": "Trakt'ta bulunamadı",
+  "All streams busy": "Tüm yayınlar meşgul",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "Sunucularının hiçbirinde %@ için boş bir yayın yok. Şu an izlediğin yayın oynatılmaya devam ediyor.",
+  "None of your servers has a free stream for %@. Try again later.": "Sunucularının hiçbirinde %@ için boş bir yayın yok. Daha sonra tekrar dene.",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ meşgul. Bingr şimdi %@ içeriğini %@ üzerinden oynatıyor.",
+  "busy": "meşgul",
+  "not available": "kullanılamıyor",
+  "Retry search": "Tekrar dene"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14577,6 +14640,13 @@
   "Trakt: sign in again under My Bingr, not synced": "Trakt：请在“我的 Bingr”中重新登录，未同步",
   "Trakt: sync is off (My Bingr → Trakt)": "Trakt：同步已关闭（我的 Bingr → Trakt）",
   "Waiting for Trakt": "等待 Trakt",
-  "Not found on Trakt": "在 Trakt 上未找到"
+  "Not found on Trakt": "在 Trakt 上未找到",
+  "All streams busy": "所有流都已占满",
+  "None of your servers has a free stream for %@. What you are already watching keeps playing.": "你的所有服务器都没有可用于 %@ 的空闲流。你正在观看的内容会继续播放。",
+  "None of your servers has a free stream for %@. Try again later.": "你的所有服务器都没有可用于 %@ 的空闲流。请稍后再试。",
+  "%@ is busy. Bingr is now playing %@ via %@.": "%@ 已满。Bingr 现在播放 %@，来源：%@。",
+  "busy": "已占满",
+  "not available": "不可用",
+  "Retry search": "重试"
  }
 }

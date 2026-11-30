@@ -55,6 +55,21 @@ struct PlayerScreen: View {
     @State private var bannerHide: Task<Void, Never>?
     /// Tegelijk kijken: limiet bereikt (403 `stream_limit`) → "Too many people are watching"
     @State private var streamLimit: AccountService.StreamLimit?
+    /// Build 208: alle servers bezet (provider-verbindingslimiet): de melding "Alle streams bezet". Staat los van
+    /// `streamLimit` (limiet van het Bingr-account).
+    @State private var allBusy: Busy208.Report?
+    /// Sluiten sluit dan ook de speler (er speelt hier niets), anders alleen de melding
+    @State private var allBusyCloses = false
+    /// "Opnieuw proberen" in de melding
+    @State private var busyRetry: (() -> Void)?
+    /// Servers die voor deze titel al als bezet bekend zijn (overslaan)
+    @State private var busyServers: Set<UUID> = []
+    @State private var busyRunning = false
+    @State private var busyToken: UUID?
+    /// De server waarvandaan nu gespeeld wordt als dat niet de server van het item is (na overschakelen)
+    @State private var servingFrom: PlaylistSource?
+    /// Server van de stream die deze speler nu heeft (die telt mee bij de provider tot hij loslaat)
+    @State private var ownServer: UUID?
     /// Build 52: andere bronnen voor deze zender/titel, en welke al geprobeerd zijn (automatisch overschakelen)
     @State private var alternatives: [AlternativeSource] = []
     @State private var triedAlternatives: Set<String> = []
@@ -179,7 +194,7 @@ struct PlayerScreen: View {
             #endif
 
             #if os(tvOS)
-            if !showControls && streamLimit == nil && player.errorText == nil && !still.isActive && !sleepStopped
+            if !showControls && streamLimit == nil && allBusy == nil && player.errorText == nil && !still.isActive && !sleepStopped
                 && startOverPrompt == nil && !(panel?.isOverlay ?? false) { tvCatcher }
             // build 169: swipen over het touchoppervlak = voorbeeldpositie op de tijdbalk
             // build 170: aanraking stopt het uitrollen; ←/→ ingedrukt houden op de balk herhaalt met een vast ritme
@@ -193,7 +208,7 @@ struct PlayerScreen: View {
                                onHoldEnded: { scrub.holdEnded(); userPoke() })
                 .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
             #endif
-            if showControls && streamLimit == nil && !still.isActive && !isLocked && !sleepStopped && !(panel?.isOverlay ?? false) {
+            if showControls && streamLimit == nil && allBusy == nil && !still.isActive && !isLocked && !sleepStopped && !(panel?.isOverlay ?? false) {
                 controls.padding(.top, controlsTop179).transition(.opacity)
             }
 
@@ -245,8 +260,22 @@ struct PlayerScreen: View {
             if let l = streamLimit {
                 StreamLimitView(limit: l, onRetry: {
                     streamLimit = nil
-                    Task { await start(player.item) }
+                    Task { await start(player.item, serving: servingFrom) }
                 }, onClose: { close() })
+                .transition(.opacity)
+            }
+
+            // build 208: alle servers bezet (provider-verbindingslimiet); wat al speelt, speelt door
+            if let r = allBusy {
+                AllBusyView208(report: r, onRetry: {
+                    allBusy = nil
+                    busyServers = []
+                    busyRetry?()
+                }, onClose: {
+                    allBusy = nil
+                    if allBusyCloses { close() }
+                })
+                .zIndex(6)
                 .transition(.opacity)
             }
 
@@ -331,7 +360,8 @@ struct PlayerScreen: View {
             }
         }
         .onExitCommand {
-            if sleepStopped { close() }
+            if allBusy != nil { allBusy = nil; if allBusyCloses { close() } }   // build 208: alleen de melding sluiten
+            else if sleepStopped { close() }
             else if startOverPrompt != nil { startOverPrompt = nil }
             else if streamLimit != nil || still.isActive { close() }
             else if panel != nil { panel = nil }
@@ -777,13 +807,13 @@ struct PlayerScreen: View {
     private var currentSeconds: Double { player.duration * player.position }
 
     private var tvPanEnabled: Bool {
-        canScrub && streamLimit == nil && panel == nil && player.errorText == nil
+        canScrub && streamLimit == nil && allBusy == nil && panel == nil && player.errorText == nil
             && (tvFocus == .catcher || tvFocus == .bar("timeline"))
     }
 
     /// Build 170: ←/→ ingedrukt houden herhaalt alleen op de tijdbalk.
     private var tvHoldEnabled: Bool {
-        canScrub && streamLimit == nil && panel == nil && player.errorText == nil && tvFocus == .bar("timeline")
+        canScrub && streamLimit == nil && allBusy == nil && panel == nil && player.errorText == nil && tvFocus == .bar("timeline")
     }
 
     /// Focusbare tijdbalk (zoals de standaardspeler van Apple TV): op focus dikker met een kop op de positie;
@@ -1146,7 +1176,12 @@ struct PlayerScreen: View {
             Task { await fetchSubtitles(current, language: lang) }
         }
         // build 52: live → automatisch naar een back-upbron; anders de foutmelding met keuzes
-        player.onGiveUp = { autoFailover() }
+        player.onGiveUp = { giveUp208() }
+        // build 208: provider vol na een mislukte stream → dezelfde titel op een andere server
+        player.onProviderBusy = {
+            guard allBusy == nil, !busyRunning else { return }
+            Task { await busyAfterFailure() }
+        }
         // build 179 (X2): MAC-portal: vóór het herverbinden een verse link (de oude is maar één keer geldig)
         player.refreshURL = {
             let cur = player.item
@@ -1154,7 +1189,7 @@ struct PlayerScreen: View {
             return await playlists.resolve(cur)
         }
         // limiet van de IPTV-provider (alleen Xtream; bij M3U e.d. geeft dit nil)
-        let src = providerSource(it)
+        let src = servingFrom ?? providerSource(it)
         player.providerLimitCheck = { await ProviderLimit.failureMessage(src) }
         player.onFinished = {
             // zoals Netflix: gewoon door naar de volgende aflevering (build 176: tenzij uit voor dit profiel; dan blijft de kaart)
@@ -1170,7 +1205,18 @@ struct PlayerScreen: View {
         }
     }
 
-    private func start(_ it: PlayableItem, askStartOver: Bool = false) async {
+    /// `serving`: de server waarvandaan gespeeld wordt als dat niet die van het item is (build 208, na overschakelen).
+    /// `prechecked`: de bezet-controle is al gedaan (build 208).
+    private func start(_ it: PlayableItem, askStartOver: Bool = false, serving: PlaylistSource? = nil,
+                       prechecked: Bool = false) async {
+        // build 208: eerst controleren of de server van deze titel vol zit, VOORDAT er iets van de speler wordt
+        // aangeraakt; vol → een andere server, of de melding "Alle streams bezet"
+        if !prechecked {
+            let again = { Task { await start(it, askStartOver: askStartOver, serving: serving) }; () }
+            if await busyPrecheck(it, serving: serving, replacing: ownServer != nil, stopCurrent: false,
+                                  somethingPlaying: false, retry: again) { return }
+        }
+        servingFrom = serving
         still.programmatic()   // build 171: geen bediening
         startOverPrompt = nil
         PlaybackTiming.mark("player screen")
@@ -1224,6 +1270,7 @@ struct PlayerScreen: View {
                 player.fail(L("No playable streams found for this title.")); return
             }
             player.start(url: first.url)
+            ownServer = nil
         } else {
             let resolved = await playlists.resolve(it)
             guard !player.dismissed, player.item.id == it.id, streamLimit == nil else { return }
@@ -1231,6 +1278,7 @@ struct PlayerScreen: View {
             PlaybackTiming.mark("stream url")
             player.liveURL = url
             player.start(url: url)
+            ownServer = (serving ?? serverOf(it))?.id   // build 208
         }
         poke()
         await findNext(it)
@@ -1399,10 +1447,17 @@ struct PlayerScreen: View {
     private func tune(_ next: Channel) async {
         if let pid = playlists.source?.id { CloudStore.shared.pushRecentChannel(pid, next.id) }
         let it = Playables.channel(next, now: playlists.library.nowPlaying(next))
+        // build 208: eerst controleren of de nieuwe zender vrij is; zo niet (en niets anders vrij) speelt de huidige door
+        if await busyPrecheck(it, serving: nil, replacing: player.url != nil, stopCurrent: true, somethingPlaying: true,
+                              retry: { Task { await tune(next) } }) {
+            zapTarget = nil; banner = nil
+            return
+        }
+        BusyFallback208.noteReleased(ownServer)
         player.stop(keepDisplay: true)
         zapTarget = nil
         showBanner(next, pending: false)
-        await start(it)
+        await start(it, prechecked: true)
     }
 
     private func showBanner(_ c: Channel, pending: Bool) {
@@ -1430,6 +1485,8 @@ struct PlayerScreen: View {
         #if os(iOS)
         LiveTVActivity179.shared.stop()   // build 179
         #endif
+        busyToken = nil   // build 208: een lopende zoektocht naar een andere server vervalt
+        BusyFallback208.noteReleased(ownServer)
         player.stop(); StreamSession.shared.stop(owner: player); dismiss()
     }
 
@@ -1649,7 +1706,7 @@ struct PlayerScreen: View {
             // build 60: VLC hervat op seconden (`:start-time`); niet de oude startpositie van de titel gebruiken
             it.resumeSeconds = player.duration > 0 ? player.lastGoodPosition * player.duration : nil
         }
-        Task { await start(it) }
+        Task { await start(it, serving: servingFrom) }
     }
 
     /// De bron van deze titel als dat de open bron is (anders onbekend: geen providercontrole).
@@ -1690,7 +1747,7 @@ struct PlayerScreen: View {
         }
     }
 
-    private func switchTo(_ alt: AlternativeSource, automatic: Bool) async {
+    private func switchTo(_ alt: AlternativeSource, automatic: Bool, notice: String? = nil) async {
         triedAlternatives.insert(alt.id)
         var url = alt.url
         if alt.isCurrentSource, let cmd = alt.stalkerCmd {
@@ -1717,8 +1774,122 @@ struct PlayerScreen: View {
         player.liveURL = url
         player.resetRecovery()
         player.start(url: url)
+        // build 208: vanaf nu telt de server van deze bron (providerlimiet, eigen verbinding)
+        servingFrom = alt.isCurrentSource ? nil : alt.source
+        ownServer = alt.source.id
+        let src = servingFrom ?? providerSource(it)
+        player.providerLimitCheck = { await ProviderLimit.failureMessage(src) }
         let label = alt.isCurrentSource ? alt.name : alt.source.name
+        if let notice { flash(notice, seconds: 5); return }
         flash(automatic ? L("Switched to %@", label) : label)
+    }
+
+    // MARK: bezette server (build 208)
+
+    /// Server van een item: zijn eigen server (`sourceID`), anders de open bron.
+    private func serverOf(_ it: PlayableItem) -> PlaylistSource? { playlists.source(for: it.sourceID) }
+
+    private enum BusyMode { case start(stopCurrent: Bool), recover }
+
+    /// Voorcontrole vóór een nieuwe stream: zit de provider van de server van dit item vol (`active_cons` >=
+    /// `max_connections`, alleen Xtream)? Dan een andere server zoeken of de melding "Alle streams bezet" tonen.
+    /// De controle gebeurt voordat de huidige stream wordt aangeraakt: speelt er al iets, dan blijft dat spelen.
+    /// Geeft true terug als dit het starten heeft overgenomen (overgeschakeld, melding of vervallen); de aanroeper
+    /// start dan niet zelf. Onbekend (geen Xtream, geen antwoord) = niet blokkeren.
+    private func busyPrecheck(_ it: PlayableItem, serving: PlaylistSource?, replacing: Bool, stopCurrent: Bool,
+                              somethingPlaying: Bool, retry: @escaping () -> Void) async -> Bool {
+        guard it.stremio == nil, it.replayStart == nil, it.url?.isFileURL != true,
+              let srv = serving ?? serverOf(it), srv.kind == .xtream else { return false }
+        let token = UUID()
+        busyToken = token
+        let releasing = BusyFallback208.releasing(server: srv.id, replacingNow: replacing && ownServer == srv.id)
+        let busy = await BusyFallback208.probe(srv, releasing: releasing)
+        guard busyToken == token, !player.dismissed else { return true }   // intussen gesloten of een nieuwe poging
+        guard busy == true else { return false }
+        return await runBusy(it, from: srv, token: token, mode: .start(stopCurrent: stopCurrent),
+                             somethingPlaying: somethingPlaying, retry: retry)
+    }
+
+    /// Na een mislukte stream waarvan de provider zegt vol te zitten: dezelfde titel op een andere server.
+    private func busyAfterFailure() async {
+        let it = player.item
+        guard let srv = servingFrom ?? serverOf(it), srv.kind == .xtream, !player.dismissed else { return }
+        let token = UUID()
+        busyToken = token
+        _ = await runBusy(it, from: srv, token: token, mode: .recover, somethingPlaying: false, retry: {
+            triedAlternatives = []
+            Task { await busyAfterFailure() }
+        })
+    }
+
+    /// Live: de zender is weggevallen. Bij een Xtream-server eerst controleren of de provider vol zit; dan niet blind
+    /// de volgende bron proberen maar de bezet-flow (andere server of melding). Anders de gewone back-upbron.
+    private func giveUp208() -> Bool {
+        guard player.isLive, let srv = servingFrom ?? serverOf(player.item), srv.kind == .xtream,
+              player.url?.isFileURL != true else { return autoFailover() }
+        Task { @MainActor in
+            let busy = await BusyFallback208.probe(srv, releasing: 0)
+            guard !player.dismissed else { return }
+            // vol: de foutmelding geeft de bezet-flow (onProviderBusy); anders de gewone back-upbron
+            if busy != true, autoFailover() { return }
+            player.presentGiveUpError()
+        }
+        return true
+    }
+
+    /// Zoekt dezelfde titel op de andere servers en kiest de eerste met een vrije stream. Geslaagd: korte banner,
+    /// geen keuzescherm. Niets gevonden of alles bezet: de melding.
+    private func runBusy(_ it: PlayableItem, from srv: PlaylistSource, token: UUID, mode: BusyMode,
+                         somethingPlaying: Bool, retry: @escaping () -> Void) async -> Bool {
+        busyRunning = true
+        defer { busyRunning = false }
+        busyServers.insert(srv.id)
+        let key = it.channelID ?? it.id
+        let found: [AlternativeSource]
+        if it.type == .live, let cid = it.channelID {
+            found = await AlternativeSources.liveMatches(for: cid, playlists: playlists)
+        } else {
+            found = await AlternativeSources.vodMatches(for: it, playlists: playlists)
+        }
+        guard busyToken == token, !player.dismissed else { return true }
+        altFor = key
+        alternatives = found
+        let title = it.type == .live ? it.title : Busy208.displayTitle(title: it.title, subtitle: it.subtitle)
+        var busy = busyServers
+        let outcome = await BusyFallback208.resolve(title: title, original: srv, alternatives: found,
+                                                    tried: triedAlternatives, busy: &busy, somethingPlaying: somethingPlaying)
+        guard busyToken == token, !player.dismissed else { return true }
+        busyServers = busy
+        switch outcome {
+        case .play(let alt, let busyName):
+            let b = Busy208.banner(from: busyName, title: title, to: alt.source.name)
+            let note = L("%@ is busy. Bingr is now playing %@ via %@.", b.from, b.title, b.to)
+            switch mode {
+            case .start(let stopCurrent):
+                triedAlternatives.insert(alt.id)
+                var it2 = it
+                it2.url = alt.url
+                it2.stalkerCmd = nil
+                if it.type == .live, alt.isCurrentSource { it2.channelID = alt.itemID }
+                if stopCurrent {
+                    BusyFallback208.noteReleased(ownServer)
+                    player.stop(keepDisplay: true)
+                }
+                await start(it2, serving: alt.source, prechecked: true)
+                flash(note, seconds: 5)
+            case .recover:
+                await switchTo(alt, automatic: true, notice: note)
+            }
+        case .allBusy(let report):
+            // speelt hier niets (nieuwe speler of mislukte stream): Sluiten sluit de speler alleen als er geen beeld is
+            switch mode {
+            case .start(let stopCurrent): allBusyCloses = !stopCurrent && player.url == nil
+            case .recover: allBusyCloses = false
+            }
+            busyRetry = retry
+            withAnimation { allBusy = report }
+        }
+        return true
     }
 
     private func toggleControls() { still.interaction(); showControls.toggle(); if showControls { poke() } }
@@ -1776,9 +1947,9 @@ struct PlayerScreen: View {
         #endif
     }
 
-    private func flash(_ text: String) {
+    private func flash(_ text: String, seconds: Double = 1.8) {
         withAnimation { toast = text }
-        Task { try? await Task.sleep(nanoseconds: 1_800_000_000); withAnimation { if toast == text { toast = nil } } }
+        Task { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); withAnimation { if toast == text { toast = nil } } }
     }
 }
 

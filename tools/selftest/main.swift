@@ -4538,5 +4538,59 @@ do {
     check(failed == nil && WatchKeys.candidates(Array(local)).contains { local.contains($0) }, "206: ratings-fout laat de lokale kijkstatus ongemoeid")
 }
 
+// MARK: build 208: bezette server (provider-verbindingslimiet) en automatisch een andere server
+
+do {
+    // bezet herkennen: active_cons >= max_connections, alleen met een bekende limiet (max > 0)
+    check(!Busy208.isBusy(limit: 2, active: 1), "208: 1 van 2 verbindingen = vrij")
+    check(Busy208.isBusy(limit: 2, active: 2), "208: 2 van 2 verbindingen = bezet")
+    check(Busy208.isBusy(limit: 1, active: 3), "208: meer actief dan toegestaan = bezet")
+    check(!Busy208.isBusy(limit: 0, active: 5), "208: limiet 0 = onbekend of onbeperkt, nooit bezet")
+    check(!Busy208.isBusy(limit: -1, active: 5), "208: negatieve limiet telt als onbekend")
+    check(!Busy208.isBusy(limit: 1, active: 0), "208: niets actief = vrij")
+    // eigen stream op dezelfde server: een stream die wordt vervangen (zappen) telt niet mee, een die blijft wel
+    check(!Busy208.isBusy(limit: 1, active: 1, ownReleasing: 1), "208: zappen op dezelfde server met limiet 1 = vrij")
+    check(Busy208.isBusy(limit: 1, active: 1, ownReleasing: 0), "208: eigen stream blijft doorlopen (multiview) = bezet")
+    check(Busy208.isBusy(limit: 2, active: 3, ownReleasing: 0), "208: 3 actief bij limiet 2 zonder eigen vrijgave = bezet")
+    check(!Busy208.isBusy(limit: 2, active: 2, ownReleasing: 1), "208: 2 van 2, waarvan 1 eigen en vervangen = vrij")
+    check(Busy208.isBusy(limit: 2, active: 3, ownReleasing: 1), "208: 3 van 2, 1 vervangen = nog steeds bezet")
+    check(Busy208.isBusy(limit: 1, active: 1, ownReleasing: -4), "208: negatieve vrijgave telt als 0")
+
+    // volgende server kiezen
+    let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+    let list = [
+        Busy208.Candidate(key: "a1", serverID: a, serverName: "Server A"),
+        Busy208.Candidate(key: "b1", serverID: b, serverName: "Server B"),
+        Busy208.Candidate(key: "b2", serverID: b, serverName: "Server B"),
+        Busy208.Candidate(key: "c1", serverID: c, serverName: "Server C")
+    ]
+    eq(Busy208.nextCandidate(list, busyServers: [], triedKeys: [])?.key, "a1", "208: zonder bezette servers de eerste treffer")
+    eq(Busy208.nextCandidate(list, busyServers: [a], triedKeys: [])?.key, "b1", "208: bezette server overslaan, volgorde behouden")
+    eq(Busy208.nextCandidate(list, busyServers: [a, b], triedKeys: [])?.key, "c1", "208: twee bezette servers overslaan")
+    eq(Busy208.nextCandidate(list, busyServers: [a], triedKeys: ["b1"])?.key, "b2", "208: al geprobeerde treffer overslaan")
+    eq(Busy208.nextCandidate(list, busyServers: [a, b, c], triedKeys: [])?.key, nil as String?, "208: alles bezet = niets")
+    eq(Busy208.nextCandidate(list, busyServers: [], triedKeys: ["a1", "b1", "b2", "c1"])?.key, nil as String?, "208: alles geprobeerd = niets")
+    eq(Busy208.nextCandidate([], busyServers: [], triedKeys: [])?.key, nil as String?, "208: geen treffers = niets")
+    eq(Busy208.nextCandidate(list, busyServers: [d], triedKeys: [])?.key, "a1", "208: onbekende bezette server heeft geen invloed")
+
+    // de melding: elke server van het account, bezet als de titel erop staat, anders niet beschikbaar
+    let servers: [(id: UUID, name: String)] = [(a, "Server A"), (b, "Server B"), (c, "Server C")]
+    let r = Busy208.report(title: "Heat", servers: servers, hasTitle: [a, b], somethingPlaying: true)
+    eq(r.title, "Heat", "208: titel in de melding")
+    eq(r.rows.map(\.serverName), ["Server A", "Server B", "Server C"], "208: servers in de volgorde van het account")
+    eq(r.rows.map(\.status), [.busy, .busy, .unavailable], "208: bezet of niet beschikbaar per server")
+    eq(Busy208.closing(for: r), .keepsPlaying, "208: er speelt iets = 'speelt gewoon door'")
+    let r2 = Busy208.report(title: "Heat", servers: servers, hasTitle: [a], somethingPlaying: false)
+    eq(Busy208.closing(for: r2), .tryLater, "208: niets speelt = 'probeer het later opnieuw'")
+    eq(Busy208.report(title: "X", servers: [], hasTitle: [], somethingPlaying: false).rows.count, 0, "208: geen servers = lege lijst")
+
+    // banner: servernamen en titel zijn data en blijven ongewijzigd
+    let bn = Busy208.banner(from: "Server A", title: "Heat", to: "Server B")
+    eq(bn, Busy208.Banner(from: "Server A", title: "Heat", to: "Server B"), "208: banner met servernamen en titel")
+    eq(Busy208.displayTitle(title: "Heat", subtitle: nil), "Heat", "208: film zonder ondertitel")
+    eq(Busy208.displayTitle(title: "Severance", subtitle: "S1:E2 · Half Loop"), "Severance · S1:E2 · Half Loop", "208: aflevering met nummer")
+    eq(Busy208.displayTitle(title: "Heat", subtitle: "  "), "Heat", "208: lege ondertitel telt niet")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

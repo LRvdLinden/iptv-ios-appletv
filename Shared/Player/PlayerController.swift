@@ -145,6 +145,8 @@ final class PlayerController: ObservableObject {
     /// Limiet van de IPTV-provider controleren als het afspelen mislukt: geeft een melding als alle verbindingen van
     /// de provider (Xtream) in gebruik zijn, anders nil. Staat los van de streamlimiet van Bingr.
     var providerLimitCheck: (@MainActor () async -> String?)?
+    /// Build 208: de provider zit vol (na een mislukte stream): het spelerscherm zoekt een andere server.
+    var onProviderBusy: (@MainActor () -> Void)?
 
     static var choice: EngineChoice {
         EngineChoice(rawValue: UserDefaults.standard.string(forKey: "player.engine") ?? "") ?? .auto
@@ -695,6 +697,14 @@ final class PlayerController: ObservableObject {
             reloadPending = true; reconnecting = true
             return
         }
+        presentGiveUpError(url: url)
+    }
+
+    /// Build 208: de foutmelding na opgeven; ook vanuit het spelerscherm als dat eerst zelf nog een andere server
+    /// probeerde (live) en niets vond.
+    func presentGiveUpError(url: URL? = nil) {
+        guard let url = url ?? self.url else { return }
+        reloadPending = false; reconnecting = false
         let generic = L("This stream can't be played right now.")
         errorText = generic
         isBuffering = false
@@ -706,6 +716,8 @@ final class PlayerController: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let m = await check(), let self, !self.stopped, self.url == url, self.errorText == generic else { return }
                 self.errorText = m
+                // build 208: het scherm zoekt dan dezelfde titel op een andere server (of meldt "Alle streams bezet")
+                self.onProviderBusy?()
             }
         }
     }

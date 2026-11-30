@@ -274,9 +274,9 @@ struct XtreamClient {
 
     /// Verbindingslimiet van de provider (user_info.max_connections / active_cons), of nil als de server die niet
     /// meestuurt. Korte time-out: wordt alleen gebruikt om de juiste foutmelding te kiezen.
-    func connections() async -> ProviderConnections? {
+    func connections(timeout: TimeInterval = 6) async -> ProviderConnections? {
         guard let u = api() else { return nil }
-        var req = URLRequest(url: u); req.timeoutInterval = 6
+        var req = URLRequest(url: u); req.timeoutInterval = timeout
         guard let res = try? await HTTP.data(req), (200..<300).contains(res.1.statusCode),
               let r = try? JSONDecoder.lenient.decode(AuthResponse.self, from: res.0),
               let c = ProviderConnections(r.user_info) else { return nil }
