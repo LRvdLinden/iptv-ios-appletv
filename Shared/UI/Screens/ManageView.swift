@@ -317,8 +317,8 @@ struct RenameSheet: View {
             }
             .navigationTitle(L("Rename"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { onSave(text.trimmingCharacters(in: .whitespaces)); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { BarButton202(L("Save"), icon: "checkmark") { onSave(text.trimmingCharacters(in: .whitespaces)); dismiss() } }
             }
         }
         .onAppear { text = title }

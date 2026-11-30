@@ -104,7 +104,7 @@ struct AddPlaylistView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
             }
             .confirmationDialog(L("Delete?"), isPresented: $confirmDelete) {
                 Button(L("Delete"), role: .destructive) {

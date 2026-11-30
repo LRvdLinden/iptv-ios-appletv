@@ -56,6 +56,12 @@ struct DetailView: View {
     @State private var showLanguages = false
     /// Build 174: breedte van de pagina (telefoon: vaste knoppenrij met Meer)
     @State private var pageWidth: CGFloat = 0
+    /// Build 202 (iPhone Duo): bovenste veilige gebied van de pagina; de vaste 58 pt (sluit- en trailerknop) en 50 pt
+    /// (titelbalk) gelden tot dit duidelijk groter is (Duo202.overlayTop)
+    @State private var safeTop: CGFloat = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var hSizeClass
+    #endif
     /// Build 174: Apple TV zonder YouTube-app → melding met de App Store-link
     @State private var youtubeMissing = false
     #if !os(tvOS)
@@ -223,8 +229,9 @@ struct DetailView: View {
         }
         .background(GeometryReader { g in
             Color.clear
-                .onAppear { pageWidth = g.size.width }
+                .onAppear { pageWidth = g.size.width; safeTop = g.safeAreaInsets.top }
                 .onChange(of: g.size.width) { _, w in pageWidth = w }
+                .onChange(of: g.safeAreaInsets.top) { _, t in safeTop = t }
         })
         // build 174: andere bronnen alvast opzoeken (telefoon: de knop Bronnen alleen als er meer dan deze ene is)
         .task(id: "\(target.id)-\(loading)-\(playlists.libraryVersion)") { await prefetchSources() }
@@ -325,10 +332,10 @@ struct DetailView: View {
                     .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.top, 58).padding(.trailing, 16)
+            .padding(.top, CGFloat(Duo202.overlayTop(base: 58, safeTop: Double(safeTop)))).padding(.trailing, 16)
             heroTrailerControls
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.top, 58).padding(.leading, 16)
+                .padding(.top, CGFloat(Duo202.overlayTop(base: 58, safeTop: Double(safeTop)))).padding(.leading, 16)
             #endif
         }
         .frame(height: headerHeight)
@@ -488,7 +495,8 @@ struct DetailView: View {
         #else
         if pageWidth > 0 { return Detail174.isCompact(width: Double(pageWidth)) }
         #if os(iOS)
-        return UIDevice.current.userInterfaceIdiom == .phone
+        // build 202: size class in plaats van het toesteltype (iPhone Duo: binnenscherm = regulier)
+        return Duo202.compactBeforeMeasured(regularWidth: hSizeClass.map { $0 == .regular })
         #else
         return false
         #endif
@@ -1542,7 +1550,7 @@ struct DetailView: View {
 
     #if !os(tvOS)
     private var stickyBar: some View {
-        DetailStickyBar(title: title, threshold: -(headerHeight - 120), scroll: scroll) { dismiss() }
+        DetailStickyBar(title: title, threshold: -(headerHeight - 120), scroll: scroll, safeTop: safeTop) { dismiss() }
     }
     #endif
 
@@ -1568,7 +1576,7 @@ struct DetailView: View {
                 }
             }
             .navigationTitle(L("Other sources"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { showSources = false } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { showSources = false } } }
         }
     }
 
@@ -1601,7 +1609,7 @@ struct DetailView: View {
                 }
             }
             .navigationTitle(L("Other language"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { showLanguages = false } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { showLanguages = false } } }
         }
     }
 
@@ -1909,6 +1917,7 @@ private struct DetailStickyBar: View {
     let title: String
     let threshold: CGFloat
     let scroll: ScrollTracker
+    var safeTop: CGFloat = 0   // build 202 (iPhone Duo): zie Duo202.overlayTop
     let onClose: () -> Void
     var body: some View {
         let show = scroll.y < threshold
@@ -1926,7 +1935,7 @@ private struct DetailStickyBar: View {
             }
         }
         .frame(height: 56)
-        .padding(.top, 50)
+        .padding(.top, CGFloat(Duo202.overlayTop(base: 50, safeTop: Double(safeTop))))
         .background(.ultraThinMaterial.opacity(show ? 1 : 0))
         .animation(.easeInOut(duration: 0.2), value: show)
         .ignoresSafeArea(edges: .top)

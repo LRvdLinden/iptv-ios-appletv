@@ -237,7 +237,7 @@ struct ChannelPicker: View {
             }
             .searchable(text: $q, prompt: L("Search channel"))
             .navigationTitle(L("Add channel"))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } } }
         }
     }
 

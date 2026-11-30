@@ -57,8 +57,8 @@ struct ConnectionsSetupView: View {
             }
             .navigationTitle(L("Set up connections"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { save() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { BarButton202(L("Save"), icon: "checkmark") { save() } }
             }
         }
     }

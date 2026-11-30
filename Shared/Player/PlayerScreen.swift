@@ -1832,7 +1832,7 @@ struct StremioSourcesPanel: View {
                 }
             }
             .navigationTitle(L("Sources"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Close")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Close"), icon: "xmark") { dismiss() } } }
         }
     }
 }

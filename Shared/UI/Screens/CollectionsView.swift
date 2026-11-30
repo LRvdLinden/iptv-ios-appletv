@@ -264,9 +264,9 @@ struct CollectionEditor: View {
             }
             .navigationTitle(existing == nil ? L("New collection") : L("Edit collection"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { BarButton202(L("Cancel"), icon: "xmark") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Save")) { save() }
+                    BarButton202(L("Save"), icon: "checkmark") { save() }
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                   || (kind == .smart && (query.trimmingCharacters(in: .whitespaces).isEmpty || !(channels || movies || series))))
                 }
@@ -448,7 +448,7 @@ struct AddToCollectionSheet: View {
                 } header: { Text(ContentLanguage.shown(target.title)) }
             }
             .navigationTitle(L("Add to collection"))
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { BarButton202(L("Done"), icon: "checkmark") { dismiss() } } }
             .sheet(isPresented: $creating) { CollectionEditor(existing: nil, initialItem: target.item) }
         }
     }

@@ -68,3 +68,81 @@ op gebouwd is. Geen `defaultTabBarPlacement(.sidebar)`: Apple raadt aan de stand
 Voor de iPhone Duo vraagt App Store Connect (Screenshot specifications) eigen maten. Volgens de schermen:
 binnenscherm **1878×2670** (portret) / **2670×1878** (landschap) en buitenscherm **1398×2034** / **2034×1398**.
 Controleer in App Store Connect welke van de twee als verplichte maat geldt; nog niet gemaakt.
+
+## Build 202 (versie 1.1.4): controle tegen de officiële documentatie en aanvullingen
+
+Gelezen op 30-11-2026: de pagina *Get ready for iPhone Duo* (developer.apple.com/iphone-duo), het artikel *Preparing
+your app for iPhone Duo* (documentation/technologyoverviews), de pagina *Three steps to make your app shine on iPhone
+Duo* (iphone-duo/prepare) en de samenvatting van de Group Lab (forums, thread 847644; alleen de eerste ± 100.000 tekens
+zijn gelezen).
+
+### Wat Apple vraagt (samengevat)
+
+- **Bouwen met Xcode 27.1 of nieuwer.** iOS 26-SDK of ouder: de app draait op iPhone-formaat (op het binnenscherm
+  gecentreerd met lege ruimte, op het buitenscherm links van statusbalk en camera). iOS 27-SDK: vult het binnenscherm
+  grotendeels. Iets vanaf 27.1: rand tot rand, werkbalken en tabbalk verticaal onder de statusbalk. Er is **geen
+  Info.plist-sleutel of capability** voor de iPhone Duo; `UIRequiresFullScreen` wordt gehonoreerd (Bingr: false, goed),
+  `UISupportedInterfaceOrientations` ook, maar het binnenscherm houdt zich er niet altijd aan (size classes zijn
+  betrouwbaarder). `UIApplicationSupportsMultipleScenes` hoeft niet aan: scenes zijn alleen nodig voor meerdere
+  vensters (alleen op het binnenscherm) en scene-accessoires (camera); Split View werkt zonder.
+- **Patronen om op te ruimen** (iphone-duo/prepare, stap 2): `UIScreen.main` voor afmetingen; layout op basis van
+  `UIDevice.current.orientation` / `interfaceOrientation`; `userInterfaceIdiom == .phone` of `.pad` en vaste
+  toestelmaten voor layoutkeuzes; `.scaleAspectFill`-beelden die op brede schermen te veel afsnijden; maten eenmalig
+  bij het opstarten lezen (een vouw verandert de maat tijdens het gebruik).
+- **Balken**: gebruik de balken van de navigatiecontainers; een werkbalkitem met alleen een titel of met een eigen view
+  wordt niet verticaal getoond, een item met symbool en titel wel (symbool verticaal, symbool of titel horizontaal,
+  beide in het overloopmenu). `toolbarVerticalEdge` (SwiftUI) laat zien of de balken verticaal staan. Sheets krijgen
+  hun balk op het buitenscherm standaard verticaal.
+- **Gereserveerde gebieden** (`ReservedRegion`: vouw = division, camera = occlusion) voor eigen views; `ArrangementView`
+  is optioneel. Fold en ontvouwen zijn size-class-wijzigingen, geen scene-wissel (de app blijft draaien).
+- **App Store**: iPhone Duo-screenshots in App Store Connect geven het label *Made for iPhone Duo*; apart een
+  featuring-nominatie indienen met de vermelding dat alle standen ondersteund worden.
+
+### Audit van Bingr (iOS-target, Shared/ + iOS/)
+
+Al in orde sinds build 179 (opnieuw nagelopen): geen `UIScreen.main` (alleen `scene.screen` in de diagnose en de
+helderheid), geen `UIWindow(frame:)` (extern scherm gebruikt `UIWindow(windowScene:)`), geen layout op
+`UIDevice.orientation`/`interfaceOrientation`, tabbladen, tv-gids, sport en rasters per size class, detailpagina op
+paginabreedte, speler met `ReservedRegion` voor de tafelstand, radio-minispeler naast de verticale tabbalk. De vaste
+breedtes en hoogtes (420, 520, 760 pt en dergelijke) staan allemaal binnen `#if os(tvOS)`; de iOS-kaarten (hero 330 ×
+470) staan gecentreerd en passen op elke breedte vanaf 320 pt.
+
+Gevonden en aangepast in build 202:
+
+1. **Werkbalkknoppen met alleen een titel** (Annuleer, Sluit, Klaar, Bewaar; 31 plekken in sheets en panelen, onder
+   andere Instellingen, bronnen en talen, spelerpanelen, afspeellijst toevoegen). Op het buitenscherm krijgen sheets een
+   verticale balk en daar toont het systeem een knop met alleen een titel niet. Nieuw: `BarButton202` (Shared/UI).
+   Normaal gewoon een knop met alleen de titel, precies als voorheen; alleen als `toolbarVerticalEdge` gezet is
+   (iOS 27.1-SDK) titel + symbool (xmark of checkmark). Zelfde compiler-afscherming als build 179
+   (`#if compiler(>=6.4) && canImport(SwiftUICore, _version: 8.0.85)`), dus de gewone CI blijft compileren.
+2. **Vaste afstand tot de bovenrand** op de detailpagina (sluitknop en trailerknoppen 58 pt, titelbalk 50 pt, gekozen
+   voor de statusbalk van een iPhone). `Duo202.overlayTop`: de vaste waarde blijft tot het bovenste veilige gebied
+   duidelijk groter is (meer dan vaste waarde + 16 pt; bestaande iPhones en iPads hooguit ± 62 pt), dan volgt de knop
+   het veilige gebied. Op bestaande toestellen verandert er dus niets.
+3. **Idiom-aanname** op de detailpagina (`userInterfaceIdiom == .phone` zolang de breedte nog onbekend is) is een size
+   class geworden (`Duo202.compactBeforeMeasured`). Dode code `ChannelPreview.isPhone` verwijderd.
+
+4. **Brede tv-gids**: het live voorbeeld was altijd 440 pt breed; op het binnenscherm in portret (± 626 pt) bleef er
+   naast het beeld geen ruimte voor de tekst. `Duo202.guideHeroWidth`: 440 pt zoals altijd vanaf ± 744 pt gidsbreedte
+   (iPad mini portret en groter), daaronder smaller (minimaal 240 pt, zelfde 16:9). Dat raakt ook een iPad in Split View
+   op twee derde (nu smaller beeld, meer ruimte voor de tekst).
+
+Bewust niet aangepast: `TitlePreview176.device`, `AccountService` en `CrashReporter` gebruiken het toesteltype voor
+beleid en rapportage (trailers op de kaart sparen data en batterij op telefoons; apparaatnaam), niet voor layout. De
+hero-kaart op Home blijft 330 × 470 (gecentreerd), een grotere kaart op het binnenscherm zou iPad veranderen.
+`backgroundExtensionEffect` voor de kopafbeelding onder een verticale balk is niet toegevoegd: de kop loopt al over de
+volle breedte en onder de bovenrand, een verticale balk valt over de rand van het beeld; te beoordelen op het toestel.
+`UIApplicationSupportsMultipleScenes` blijft false (meerdere vensters vragen een eigen scene-ontwerp voor speler,
+downloads en CarPlay; Split View werkt wel).
+
+### Niet te controleren zonder toestel of Xcode 27.1
+
+- Schermmaten: de pagina's die ik kon lezen noemen **geen** punten of pixels; Apple schrijft zelfs dat je ze tijdens het
+  draaien moet meten. De maten bovenaan dit document (626×890 en 466×678 pt) komen uit build 179 en uit de HIG en tech
+  talks, die ik nu niet kon openen (buiten de toegestane lijst); `Duo179.points` is alleen een hulpfunctie, de layout
+  gebruikt ze nergens. Ook de pixelmaten voor de screenshots zijn niet opnieuw bevestigd.
+- Of `toolbarVerticalEdge` binnen de `ToolbarItem` van een sheet al gezet is (omgeving van de inhoud), en of het
+  systeem een `Label` daar als symbool toont. Zo niet: de knoppen blijven zoals voorheen (geen regressie, wel geen fix).
+- Of `GeometryProxy.safeAreaInsets.top` van de achtergrond van de detailpagina het volledige bovenste veilige gebied
+  geeft (anders 0 en dus de vaste waarde, zoals voorheen).
+- Er is niets gecompileerd (geen Swift/Xcode in deze omgeving): de nieuwe code is alleen nagelezen.
