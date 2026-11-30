@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.4 · Build 206
+## Versie 1.1.4 · Build 207
 _30 november 2026_
 
 ### iOS
@@ -64,6 +64,12 @@ _30 november 2026_
 **Nieuw**
 
 - Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.
+
+### Website
+
+**Verbeterd**
+
+- Verbeterd: de pagina Kies je plan heeft nu een eigen afbeelding voor het delen van links, net als de changelog.
 
 ### Server
 
