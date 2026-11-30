@@ -1,9 +1,83 @@
 [
   {
-    "build": 205,
+    "build": 206,
     "version": "1.1.4",
     "date": "2026-11-30",
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.",
+        "en": "New: ratings on the detail screens: the Trakt score with the number of votes and a small bar chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore (when known), also for seasons and episodes. You do not need a Trakt account for this."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.",
+        "en": "New: ratings on the detail screens: the Trakt score with the number of votes and a small bar chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore (when known), also for seasons and episodes. You do not need a Trakt account for this."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Trakt: koppelen en inloggen gaan nu via auth.trakt.tv, zoals Trakt het voorschrijft. Is die server even niet bereikbaar, dan valt Bingr terug op de oude weg.",
+        "en": "Trakt: linking and signing in now go through auth.trakt.tv, as Trakt prescribes. If that server is briefly unreachable, Bingr falls back to the old route."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Trakt: een oude koppeling die Trakt niet meer accepteert (sessie niet gevonden, van vóór de nieuwe Trakt-aanmelding) geeft nu meteen de melding 'Opnieuw koppelen met Trakt' in plaats van eindeloos opnieuw te proberen.",
+        "en": "Trakt: an old link that Trakt no longer accepts (session not found, from before Trakt's new sign-in) now immediately shows 'Link with Trakt again' instead of retrying endlessly."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Trakt: stoppen met kijken in de eerste seconden van een film of aflevering geeft geen foutmelding meer in de diagnose.",
+        "en": "Trakt: stopping within the first seconds of a movie or episode no longer shows an error in the diagnostics."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Trakt: je gezien-lijsten worden niet meer opnieuw geladen als je op Trakt alleen iets beoordeelt of ergens op reageert. Dat scheelt dataverbruik en tijd.",
+        "en": "Trakt: your watched lists are no longer reloaded when you only rate something or comment on Trakt. That saves data and time."
+      },
       {
         "type": "improved",
         "platforms": [

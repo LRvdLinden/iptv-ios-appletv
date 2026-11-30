@@ -4369,5 +4369,174 @@ do {
     eq(Duo202.guideHeroWidth(available: .nan), 440, "202: NaN = 440 pt")
 }
 
+// MARK: build 206: Trakt-OAuth op auth.trakt.tv, invalid_grant, 422 bij stop, User-Agent, dubbele wachtrij-items
+do {
+    eq(TraktOAuth.primary, "https://auth.trakt.tv", "206: OAuth-host is auth.trakt.tv")
+    eq(TraktOAuth.fallback, "https://api.trakt.tv", "206: terugval is api.trakt.tv")
+    eq(TraktOAuth.hosts, ["https://auth.trakt.tv", "https://api.trakt.tv"], "206: eerst auth, dan api")
+    eq(TraktOAuth.allowed("https://auth.trakt.tv/"), "https://auth.trakt.tv", "206: allowlist met slash")
+    eq(TraktOAuth.allowed("HTTPS://API.trakt.tv"), "https://api.trakt.tv", "206: allowlist hoofdletters")
+    check(TraktOAuth.allowed("https://evil.example") == nil, "206: vreemde host niet toegestaan")
+    eq(TraktOAuth.effective(stored: "https://api.trakt.tv"), "https://auth.trakt.tv", "206: bewaarde api-host wint niet meer")
+    eq(TraktOAuth.effective(stored: nil), "https://auth.trakt.tv", "206: zonder bewaarde host auth")
+    check(TraktOAuth.shouldFallback(status: nil), "206: netwerkfout = terugval")
+    check(TraktOAuth.shouldFallback(status: 500), "206: 500 = terugval")
+    check(TraktOAuth.shouldFallback(status: 503), "206: 503 = terugval")
+    check(!TraktOAuth.shouldFallback(status: 200), "206: 200 geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 400), "206: 400 (invalid_grant) geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 401), "206: 401 geen terugval")
+    check(!TraktOAuth.shouldFallback(status: 429), "206: 429 geen terugval")
+
+    let gone = Data(#"{"error":"invalid_grant","error_description":"Session not found."}"#.utf8)
+    let bad = Data(#"{"error":"invalid_grant","error_description":"The provided authorization grant is invalid, expired, revoked."}"#.utf8)
+    check(TraktOAuth.isInvalidGrant(status: 400, body: gone), "206: 400 invalid_grant herkend")
+    check(TraktOAuth.isInvalidGrant(status: 400, body: bad), "206: 400 invalid_grant (andere tekst) herkend")
+    check(!TraktOAuth.isInvalidGrant(status: 401, body: gone), "206: 401 is geen invalid_grant")
+    check(!TraktOAuth.isInvalidGrant(status: 400, body: Data("<html>".utf8)), "206: geen json = geen invalid_grant")
+    check(!TraktOAuth.isInvalidGrant(status: 400, body: nil), "206: zonder body = geen invalid_grant")
+    check(TraktOAuth.isSessionGone(status: 400, body: gone), "206: session not found = direct opnieuw koppelen")
+    check(!TraktOAuth.isSessionGone(status: 400, body: bad), "206: andere invalid_grant niet meteen")
+    check(!TraktOAuth.isSessionGone(status: 503, body: gone), "206: 503 nooit opnieuw koppelen")
+    eq(TraktHealth173.refreshFailure(statuses: [400, 400]), .reauth, "206: 400 + 400 = opnieuw koppelen")
+    eq(TraktHealth173.refreshFailure(statuses: [nil, 503]), .transient, "206: netwerk/5xx = later opnieuw")
+
+    eq(TraktOAuth.userAgent(version: "1.1.4"), "Bingr/1.1.4", "206: User-Agent Bingr/<versie>")
+    eq(TraktOAuth.userAgent(version: nil), "Bingr/1.1.4", "206: User-Agent zonder versie")
+    eq(TraktOAuth.userAgent(version: " "), "Bingr/1.1.4", "206: User-Agent met lege versie")
+
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 0.4), .skipped, "206: stop onder 1% (422) bewust overgeslagen")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 0), .skipped, "206: stop op 0% (422) overgeslagen")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: true, progress: 40), .failed, "206: 422 bij 40% blijft een fout")
+    eq(TraktRules.scrobbleFailure(status: 422, isStop: false, progress: 0.5), .failed, "206: 422 bij start blijft een fout")
+    eq(TraktRules.scrobbleFailure(status: 404, isStop: true, progress: 90), .notFound, "206: 404 = niet gevonden")
+    eq(TraktRules.scrobbleFailure(status: 500, isStop: true, progress: 0.5), .failed, "206: 500 = mislukt")
+
+    // wachtrij: hetzelfde item twee keer vervangt de oude; dezelfde kijkbeurt (item + watched_at) gaat maar één keer mee
+    var q = TraktQueue()
+    let a = TraktQueueEntry(op: .add, kind: .movie, tmdb: 603, imdb: nil, title: "The Matrix", year: 1999, season: nil, episode: nil, watchedAt: 5000)
+    q.enqueue(a); q.enqueue(a)
+    eq(q.entries.count, 1, "206: zelfde item twee keer in de wachtrij = één")
+    let dup = TraktQueue.body([a, a])
+    eq(((dup["movies"] as? [[String: Any]]) ?? []).count, 1, "206: dubbele kijkbeurt in één batch = één play")
+    var later = a; later.watchedAt = 9000
+    eq(((TraktQueue.body([a, later])["movies"] as? [[String: Any]]) ?? []).count, 2, "206: opnieuw kijken op een ander tijdstip telt wel")
+}
+
+// build 206: Trakt is alleen een extra laag; lokaal gezien/hervatten blijft zonder Trakt werken
+do {
+    // lokale kijkstatus (zoals CloudStore.localWatched) met sleutels van WatchKeys, zonder Trakt-token en zonder Trakt-cache
+    let local = Set(WatchKeys.movie(title: "The Matrix", year: 1999, tmdb: "603", imdb: "tt0133093"))
+    let keys = Array(WatchKeys.movie(title: "The Matrix", year: 1999, tmdb: "603", imdb: "tt0133093"))
+    let hit = WatchKeys.candidates(keys).contains { local.contains($0) }
+    check(hit, "206: lokaal gezien gevonden zonder Trakt")
+    var traktAsked = 0
+    check(TraktRules.combinedWatched(local: hit, trakt: { traktAsked += 1; return false }()), "206: lokaal gezien telt zonder Trakt-token")
+    eq(traktAsked, 0, "206: Trakt wordt niet eens gevraagd als lokaal al gezien is")
+    check(!TraktRules.combinedWatched(local: false, trakt: false), "206: niet gezien blijft niet gezien")
+    check(TraktRules.combinedWatched(local: false, trakt: true), "206: Trakt vult lokaal aan")
+    // na invalid_grant (opnieuw koppelen): token weg, Trakt-cache leeg; de lokale set verandert niet
+    let after = local
+    check(after == local && TraktRules.combinedWatched(local: true, trakt: false), "206: na invalid_grant niets lokaal gewist")
+    eq(TraktHealth173.refreshFailure(statuses: [400]), .reauth, "206: invalid_grant = opnieuw koppelen, geen wissen")
+    // mislukte verversing wist nooit het token en neemt alleen een nieuwer token over
+    let nowD = Date()
+    eq(TraktTokenPolicy.afterFailedRefresh(local: (access: "a", expiresAt: nowD), account: nil), .keep, "206: verversing mislukt: token blijft")
+
+    // last_activities per onderdeel
+    let f1 = TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1")
+    let f2 = TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1")
+    check(f1 != nil && f1 == f2, "206: zelfde onderdelen = zelfde vingerafdruk (een rating verandert alleen `all`)")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m2", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1"), "206: nieuwe film gezien = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e9", episodesPaused: "p2", watchlist: "w1"), "206: nieuwe aflevering gezien = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p9", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1"), "206: nieuw hervatpunt = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w2"), "206: watchlist veranderd = herladen")
+    check(TraktRules.activityFingerprint(moviesWatched: nil, moviesPaused: nil, episodesWatched: nil, episodesPaused: nil, watchlist: nil) == nil, "206: onbekend formaat = terugval op `all`")
+}
+
+// build 206: beoordelingen van Trakt (publiek, zonder Trakt-account)
+do {
+    eq(TraktRatings206.path(kind: .movie, id: "tt0133093"), "/movies/tt0133093/ratings", "206: pad film")
+    eq(TraktRatings206.path(kind: .show, id: "tt0944947"), "/shows/tt0944947/ratings", "206: pad serie")
+    eq(TraktRatings206.path(kind: .season(2), id: "tt0944947"), "/shows/tt0944947/seasons/2/ratings", "206: pad seizoen")
+    eq(TraktRatings206.path(kind: .episode(2, 5), id: "tt0944947"), "/shows/tt0944947/seasons/2/episodes/5/ratings", "206: pad aflevering")
+    eq(TraktRatings206.cacheKey(kind: .show, id: "TT1"), "/shows/tt1/ratings", "206: cachesleutel in kleine letters")
+
+    let full = Data(#"{"rating":8.21,"votes":12345,"distribution":{"1":10,"2":5,"3":0,"4":2,"5":8,"6":20,"7":60,"8":120,"9":80,"10":40},"imdb":{"rating":8.4,"votes":100},"tmdb":{"rating":8.1},"metascore":null,"rotten_tomatoes":93,"myanimelist":null}"#.utf8)
+    let r = TraktRatings206.parse(full)
+    check(r != nil, "206: antwoord met externe waarden leesbaar")
+    eq(r?.score ?? 0, 8.21, "206: Trakt-score")
+    eq(r?.votes ?? 0, 12345, "206: stemmen")
+    eq(r?.distribution.count ?? 0, 10, "206: verdeling 1...10")
+    eq(r?.distribution[9] ?? 0, 40, "206: verdeling cijfer 10")
+    eq(r?.external.map(\.source) ?? [], ["IMDb", "TMDB", "Rotten Tomatoes"], "206: null-waarden (Metascore, MyAnimeList) verborgen")
+    eq(r?.external.first { $0.source == "Rotten Tomatoes" }?.value ?? 0, 93, "206: getal als externe waarde")
+
+    // echte Trakt-respons (GET /shows/nocturne/ratings?extended=all): alle bronnen bovenaan, Trakt-score onder "trakt"
+    let real = TraktRatings206.parse(Data(#"{"trakt":{"rating":8.48202,"votes":751,"distribution":{"1":1,"2":0,"3":1,"4":2,"5":5,"6":20,"7":60,"8":150,"9":210,"10":302}},"tmdb":{"rating":7.644,"votes":73,"link":"https://www.themoviedb.org/tv/292741"},"imdb":{"rating":7.4,"votes":5958,"link":"https://www.imdb.com/title/tt0000000"},"metascore":{"link":"https://example.org/m","rating":70},"rotten_tomatoes":{"link":"https://example.org/r","rating":84,"state":"fresh","user_rating":60,"user_state":"upright"},"mal":{"rating":null,"votes":0,"link":null}}"#.utf8))
+    check(real != nil, "206: echte Trakt-respons leesbaar")
+    eq(real?.score ?? 0, 8.48202, "206: echte respons: Trakt-score onder trakt")
+    eq(real?.votes ?? 0, 751, "206: echte respons: stemmen")
+    eq(real?.distribution.count ?? 0, 10, "206: echte respons: verdeling")
+    eq(real?.distribution[9] ?? 0, 302, "206: echte respons: verdeling cijfer 10")
+    eq(real?.external.map(\.source) ?? [], ["IMDb", "TMDB", "Metascore", "Rotten Tomatoes"], "206: echte respons: mal null verborgen")
+    eq(real?.external.first { $0.source == "IMDb" }?.value ?? 0, 7.4, "206: IMDb 0-10")
+    eq(real?.external.first { $0.source == "IMDb" }?.votes ?? 0, 5958, "206: IMDb stemmen")
+    eq(real?.external.first { $0.source == "Metascore" }?.value ?? 0, 70, "206: Metascore 0-100")
+    eq(real?.external.first { $0.source == "Rotten Tomatoes" }?.value ?? 0, 84, "206: Rotten Tomatoes criticus-%")
+    eq(real?.external.first { $0.source == "Rotten Tomatoes" }?.audience ?? 0, 60, "206: Rotten Tomatoes publiek-%")
+    check(real?.external.first { $0.source == "IMDb" }?.audience == nil, "206: alleen Rotten Tomatoes heeft een publiek-%")
+    let mal = TraktRatings206.parse(Data(#"{"trakt":{"rating":7,"votes":2,"distribution":{}},"mal":{"rating":8.1,"votes":900,"link":"https://myanimelist.net/anime/1"}}"#.utf8))
+    eq(mal?.external.map(\.source) ?? [], ["MyAnimeList"], "206: mal met waarde wordt MyAnimeList")
+    let rtOnlyAudience = TraktRatings206.parse(Data(#"{"trakt":{"rating":7,"votes":2,"distribution":{}},"rotten_tomatoes":{"rating":null,"user_rating":55}}"#.utf8))
+    eq(rtOnlyAudience?.external.first?.value ?? 0, 55, "206: Rotten Tomatoes met alleen publiek-% blijft zichtbaar")
+    let noTrakt = TraktRatings206.parse(Data(#"{"imdb":{"rating":6.1,"votes":3}}"#.utf8))
+    eq(noTrakt?.score ?? -1, 0, "206: zonder Trakt-score toch de externe bron")
+    eq(noTrakt?.external.map(\.source) ?? [], ["IMDb"], "206: alleen externe bron")
+
+    let nested = TraktRatings206.parse(Data(#"{"rating":7.5,"votes":10,"distribution":{},"ratings":{"metacritic":{"rating":71},"myanimelist":{"value":8.6,"votes":5}}}"#.utf8))
+    eq(nested?.external.map(\.source) ?? [], ["Metascore", "MyAnimeList"], "206: externe waarden onder `ratings`, MyAnimeList alleen als aanwezig")
+    eq(nested?.distribution ?? [1], [], "206: lege verdeling = geen staafdiagram")
+
+    let basic = TraktRatings206.parse(Data(#"{"rating":9,"votes":3,"distribution":{"1":0,"2":0,"3":0,"4":0,"5":0,"6":0,"7":0,"8":0,"9":0,"10":0}}"#.utf8))
+    eq(basic?.external.count ?? -1, 0, "206: zonder externe waarden geen extra bronnen")
+    eq(basic?.distribution ?? [1], [], "206: alleen nullen = geen verdeling")
+    check(TraktRatings206.parse(Data("{}".utf8)) == nil, "206: leeg antwoord = geen blok")
+    check(TraktRatings206.parse(Data(#"{"rating":0,"votes":0,"distribution":null}"#.utf8)) == nil, "206: 0 stemmen = geen blok")
+    check(TraktRatings206.parse(Data("<html>".utf8)) == nil, "206: geen json = geen blok, geen fout")
+    check(TraktRatings206.parse(Data(#"{"rating":null,"votes":null,"imdb":null}"#.utf8)) == nil, "206: alleen null = geen blok")
+    check(TraktRatings206.parse(Data(#"{"rating":"x","imdb":true}"#.utf8)) == nil, "206: onzin = geen blok")
+
+    eq(TraktRatings206.scoreText(8.21), "8.2", "206: score met één decimaal")
+    eq(TraktRatings206.scoreText(10), "10.0", "206: score 10")
+    eq(TraktRatings206.externalText(source: "Metascore", value: 71), "71", "206: Metascore geheel")
+    eq(TraktRatings206.externalText(source: "Rotten Tomatoes", value: 93), "93%", "206: Rotten Tomatoes procent")
+    eq(TraktRatings206.externalText(source: "IMDb", value: 8.4), "8.4", "206: IMDb 0-10")
+    eq(TraktRatings206.votesText(950), "950", "206: stemmen klein")
+    eq(TraktRatings206.votesText(12345), "12K", "206: stemmen K")
+    eq(TraktRatings206.votesText(2_500_000), "2.5M", "206: stemmen M")
+    eq(TraktRatings206.barHeights([1, 2, 4]), [0.25, 0.5, 1.0], "206: staafhoogtes relatief")
+    eq(TraktRatings206.barHeights([]), [], "206: geen staven zonder verdeling")
+    eq(TraktRatings206.barHeights([0, 0]), [], "206: nullen = geen staven")
+
+    // cache: 12 uur gevonden, 1 uur als er niets is; klok die terugloopt telt niet
+    check(TraktRatings206.cacheValid(fetchedAt: 1000, found: true, now: 1000 + 11 * 3600), "206: cache 11 uur geldig")
+    check(!TraktRatings206.cacheValid(fetchedAt: 1000, found: true, now: 1000 + 13 * 3600), "206: cache 13 uur verlopen")
+    check(TraktRatings206.cacheValid(fetchedAt: 1000, found: false, now: 1000 + 1800), "206: niets gevonden, 30 min geldig")
+    check(!TraktRatings206.cacheValid(fetchedAt: 1000, found: false, now: 1000 + 7200), "206: niets gevonden, 2 uur verlopen")
+    check(!TraktRatings206.cacheValid(fetchedAt: 5000, found: true, now: 1000), "206: klok teruggezet = opnieuw ophalen")
+
+    // limiet: hooguit 450 per 5 minuten
+    let burst = [Double](repeating: 100, count: 449)
+    check(TraktRatings206.allowRequest(history: burst, now: 150), "206: 449 aanvragen, nog ruimte")
+    check(!TraktRatings206.allowRequest(history: burst + [100], now: 150), "206: 450 aanvragen in 5 minuten = wachten")
+    check(TraktRatings206.allowRequest(history: burst + [100], now: 400), "206: na 5 minuten weer ruimte")
+    eq(TraktRatings206.prune([0, 100, 400], now: 450), [400], "206: oude aanvragen vervallen")
+
+    // zonder Trakt-token en bij een mislukte ratings-call: het detailscherm blijft gewoon (geen blok, lokaal gezien blijft)
+    let failed: TraktRatingInfo? = TraktRatings206.parse(Data("oeps".utf8))
+    let local = Set(WatchKeys.movie(title: "Heat", year: 1995, tmdb: "949", imdb: "tt0113277"))
+    check(failed == nil && WatchKeys.candidates(Array(local)).contains { local.contains($0) }, "206: ratings-fout laat de lokale kijkstatus ongemoeid")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

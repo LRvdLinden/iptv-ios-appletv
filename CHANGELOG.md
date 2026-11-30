@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.4 · Build 205
+## Versie 1.1.4 · Build 206
 _30 november 2026_
 
 ### iOS
@@ -31,6 +31,16 @@ _30 november 2026_
 
 - De tv-gids past het live voorbeeld aan op de beschikbare breedte, bijvoorbeeld op het binnenscherm van de iPhone Duo, en in een smal venster of Split View.
 
+### iOS, iPadOS, tvOS en macOS
+
+**Nieuw**
+
+- Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.
+
+**Verbeterd**
+
+- Trakt: je gezien-lijsten worden niet meer opnieuw geladen als je op Trakt alleen iets beoordeelt of ergens op reageert. Dat scheelt dataverbruik en tijd.
+
 ### iOS, iPadOS, tvOS, macOS en Server
 
 **Verbeterd**
@@ -41,7 +51,19 @@ _30 november 2026_
 
 **Verbeterd**
 
+- Trakt: koppelen en inloggen gaan nu via auth.trakt.tv, zoals Trakt het voorschrijft. Is die server even niet bereikbaar, dan valt Bingr terug op de oude weg.
 - Trakt: wat je kijkt komt betrouwbaarder in je Trakt-geschiedenis: ook bij een serie met afwijkend jaar, op de aftiteling, bij opnieuw kijken en bij een haperende verbinding. Als Trakt niet meedoet, zie je nu waarom.
+
+**Opgelost**
+
+- Trakt: een oude koppeling die Trakt niet meer accepteert (sessie niet gevonden, van vóór de nieuwe Trakt-aanmelding) geeft nu meteen de melding 'Opnieuw koppelen met Trakt' in plaats van eindeloos opnieuw te proberen.
+- Trakt: stoppen met kijken in de eerste seconden van een film of aflevering geeft geen foutmelding meer in de diagnose.
+
+### Android, Android TV en Website
+
+**Nieuw**
+
+- Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.
 
 ### Server
 

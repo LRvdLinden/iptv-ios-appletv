@@ -337,7 +337,7 @@ struct TraktSettingsView: View {
                 if trakt.needsReauth {
                     // build 173: blijvend ongeldig token: opnieuw inloggen (de wachtrij blijft bewaard)
                     Button { Task { await trakt.resetForReauth() } } label: {
-                        Label(L("Sign in to Trakt again"), systemImage: "person.crop.circle.badge.exclamationmark")
+                        Label(L("Link with Trakt again"), systemImage: "person.crop.circle.badge.exclamationmark")
                     }
                 }
                 Button { Task { await trakt.syncNow() } } label: {

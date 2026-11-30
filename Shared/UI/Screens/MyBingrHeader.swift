@@ -160,7 +160,7 @@ struct MyBingrHeader: View {
                 else { Image(systemName: trakt.lastError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(trakt.lastError == nil ? Theme.green : Theme.red) }
                 Text(trakt.isSyncing ? L("Syncing with Trakt…") : trakt.justSynced ? L("Up to date")
-                     : trakt.needsReauth ? L("Sign in to Trakt again")
+                     : trakt.needsReauth ? L("Link with Trakt again")
                      : trakt.lastRefresh.map { L("Trakt synced %@", $0.formatted(date: .omitted, time: .shortened)) } ?? L("Sync now"))
             }
             .font(.system(size: tvScaled(12), weight: .medium))

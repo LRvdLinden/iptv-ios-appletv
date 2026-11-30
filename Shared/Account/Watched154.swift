@@ -84,20 +84,20 @@ enum Watched154 {
 
     static func isWatched(movie m: Movie, imdb: String?) -> Bool {
         let keys = movieKeys(m, imdb: imdb)
-        return locallyWatched(CloudStore.shared.localWatched, own: [m.id], keys: keys) || TraktSync.shared.isWatched(keys: keys)
+        return TraktRules.combinedWatched(local: locallyWatched(CloudStore.shared.localWatched, own: [m.id], keys: keys), trakt: TraktSync.shared.isWatched(keys: keys))
     }
 
     static func isWatched(_ e: Episode, series: Series?, imdb: String?) -> Bool {
         let own = [e.id, CloudStore.episodeKey(series: e.seriesID, season: e.season, episode: e.number)]
         let keys = episodeKeys(e, series: series, imdb: imdb)
-        return locallyWatched(CloudStore.shared.localWatched, own: own, keys: keys) || TraktSync.shared.isWatched(keys: keys)
+        return TraktRules.combinedWatched(local: locallyWatched(CloudStore.shared.localWatched, own: own, keys: keys), trakt: TraktSync.shared.isWatched(keys: keys))
     }
 
     /// Seriekaart "gezien": `w:s:` staat erin (lokaal of op Trakt)
     static func isSeriesWatched(_ s: Series, imdb: String?) -> Bool {
         let keys = showKeys(s, imdb: imdb)
         guard !keys.isEmpty else { return false }
-        let flag = locallyWatched(CloudStore.shared.localWatched, own: [], keys: keys) || TraktSync.shared.isWatched(keys: keys)
+        let flag = TraktRules.combinedWatched(local: locallyWatched(CloudStore.shared.localWatched, own: [], keys: keys), trakt: TraktSync.shared.isWatched(keys: keys))
         // build 200: een nieuwe, onbekeken aflevering (ook op een andere server in Mijn lijst) haalt het vinkje weg
         return Build200.seriesShownWatched(flag: flag, newCount: flag ? NewEpisodeCounts.shared.count(for: s, active: service?.source?.id) : 0)
     }
@@ -207,7 +207,7 @@ enum Watched154 {
         let watchedCount = eps.filter { e in
             let keys = WatchKeys.episode(forms: forms, season: e.season, episode: e.number)
             let own = [e.id, CloudStore.episodeKey(series: e.seriesID, season: e.season, episode: e.number)]
-            return locallyWatched(set, own: own, keys: keys, profile: profile) || TraktSync.shared.isWatched(keys: keys)
+            return TraktRules.combinedWatched(local: locallyWatched(set, own: own, keys: keys, profile: profile), trakt: TraktSync.shared.isWatched(keys: keys))
         }.count
         let complete = WatchKeys.seriesComplete(watched: watchedCount, aired: TraktSync.shared.aired(forms: forms), onServer: eps.count)
         let keys = forms.map { "w:s:" + $0 }

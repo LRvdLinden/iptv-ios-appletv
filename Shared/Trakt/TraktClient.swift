@@ -29,21 +29,31 @@ actor TraktClient {
 
     // MARK: inloggen (device flow)
 
-    /// Host voor /oauth: Trakt verhuist dit naar auth.trakt.tv; api.trakt.tv blijft als terugval.
-    /// build 141: alleen een host uit `oauthHosts` (ook als hij via de account-sync binnenkomt); anders api.trakt.tv.
-    private var oauthBase: URL {
-        get {
-            let h = UserDefaults.standard.string(forKey: "trakt.oauthHost").flatMap { Self.allowedOAuthHost($0) } ?? "https://api.trakt.tv"
-            return URL(string: h)!
-        }
-        set { if let h = Self.allowedOAuthHost(newValue.absoluteString) { UserDefaults.standard.set(h, forKey: "trakt.oauthHost") } }
+    /// Build 206: /oauth/* (device code/token, token + refresh, revoke) staat op auth.trakt.tv (developer.trakt.tv).
+    /// api.trakt.tv is alleen een terugval als auth.trakt.tv niet bereikbaar is (netwerkfout of 5xx, nooit bij een 4xx
+    /// zoals invalid_grant). Een eerder bewaarde of via de account binnengekomen host api.trakt.tv wint niet meer.
+    static let oauthHosts = TraktOAuth.hosts
+    static func allowedOAuthHost(_ v: String) -> String? { TraktOAuth.allowed(v) }
+    /// User-Agent "Bingr/<versie>" op elke Trakt-aanroep
+    static var userAgent: String {
+        TraktOAuth.userAgent(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
     }
-    static let oauthHosts = ["https://api.trakt.tv", "https://auth.trakt.tv"]
-    /// build 141: vaste lijst; "https://auth.trakt.tv/" telt ook.
-    static func allowedOAuthHost(_ v: String) -> String? {
-        var h = v.trimmingCharacters(in: .whitespaces).lowercased()
-        while h.hasSuffix("/") { h.removeLast() }
-        return oauthHosts.contains(h) ? h : nil
+
+    /// POST naar /oauth/…: eerst auth.trakt.tv, alleen bij een netwerkfout of 5xx daarna api.trakt.tv.
+    /// Geeft nil bij een netwerkfout op alle hosts. Het antwoord (ook de body van een fout) blijft bewaard voor de classificatie.
+    private func oauthPost(_ path: String, _ body: [String: Any]) async throws -> (Data, HTTPURLResponse)? {
+        var last: (Data, HTTPURLResponse)?
+        for h in TraktOAuth.hosts {
+            guard let host = URL(string: h) else { continue }
+            let req = try oauthRequest(path, body, host: host)
+            let res: (Data, HTTPURLResponse)?
+            do { res = try await HTTP.data(req) }
+            catch is CancellationError { throw CancellationError() }
+            catch { res = nil }
+            if let res { last = res }
+            if !TraktOAuth.shouldFallback(status: res?.1.statusCode) { return res }
+        }
+        return last
     }
     /// PKCE-verifier voor deze koppelpoging (nieuwe Trakt-apps hebben geen client secret meer).
     private var verifier = ""
@@ -57,11 +67,12 @@ actor TraktClient {
     }
 
     private func oauthRequest(_ path: String, _ body: [String: Any], host: URL? = nil) throws -> URLRequest {
-        var req = URLRequest(url: (host ?? oauthBase).appendingPathComponent(path))
+        var req = URLRequest(url: (host ?? URL(string: TraktOAuth.primary)!).appendingPathComponent(path))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("2", forHTTPHeaderField: "trakt-api-version")
         req.setValue(Secrets.traktClientID, forHTTPHeaderField: "trakt-api-key")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return req
     }
@@ -80,17 +91,9 @@ actor TraktClient {
         verifier = Self.randomVerifier()
         let body: [String: Any] = ["client_id": Secrets.traktClientID,
                                    "code_challenge": Self.challenge(verifier), "code_challenge_method": "S256"]
-        var lastStatus = 0
-        for h in Self.oauthHosts {
-            guard let host = URL(string: h) else { continue }
-            let (d, r) = try await HTTP.data(try oauthRequest("/oauth/device/code", body, host: host))
-            if (200..<300).contains(r.statusCode), let c = try? JSONDecoder().decode(TraktDeviceCode.self, from: d) {
-                oauthBase = host
-                return c
-            }
-            lastStatus = r.statusCode
-        }
-        throw HTTPError.status(lastStatus, "Trakt")
+        guard let (d, r) = try await oauthPost("/oauth/device/code", body) else { throw HTTPError.status(0, "Trakt") }
+        if (200..<300).contains(r.statusCode), let c = try? JSONDecoder().decode(TraktDeviceCode.self, from: d) { return c }
+        throw HTTPError.status(r.statusCode, "Trakt")
     }
 
     /// Pollt tot de gebruiker de code heeft bevestigd op trakt.tv/activate.
@@ -99,13 +102,11 @@ actor TraktClient {
         var interval = UInt64(max(code.interval, 5))
         while Date() < deadline {
             try await Task.sleep(nanoseconds: interval * 1_000_000_000)
-            let req = try oauthRequest("/oauth/device/token", oauthBody(["code": code.device_code, "code_verifier": verifier]))
             // Netwerkfouten (bijv. "verbinding verbroken" terwijl je in Safari op trakt.tv/activate zit
             // en de app op de achtergrond staat) niet als fout behandelen: gewoon opnieuw proberen.
-            let d: Data, r: HTTPURLResponse
-            do { (d, r) = try await HTTP.data(req) }
-            catch is CancellationError { throw CancellationError() }
-            catch { interval = max(interval, 3); continue }
+            guard let (d, r) = try await oauthPost("/oauth/device/token", oauthBody(["code": code.device_code, "code_verifier": verifier])) else {
+                interval = max(interval, 3); continue
+            }
             switch r.statusCode {
             case 200:
                 let t = try JSONDecoder().decode(TokenResponse.self, from: d)
@@ -124,11 +125,7 @@ actor TraktClient {
 
     func logout() {
         if let t = tokens {
-            Task {
-                if let req = try? await self.oauthRequest("/oauth/revoke", self.oauthBody(["token": t.accessToken])) {
-                    _ = try? await HTTP.data(req)
-                }
-            }
+            Task { _ = try? await self.oauthPost("/oauth/revoke", self.oauthBody(["token": t.accessToken])) }
         }
         Keychain.set(nil, for: tokenKey)
     }
@@ -187,12 +184,13 @@ actor TraktClient {
         // Inloggen gaat met een apparaatcode (geen redirect). Bij verversen eist Trakt wel een
         // geregistreerde redirect-URI; we proberen de veilige https-variant en de oude "oob".
         // build 173: per poging de status (nil = netwerkfout), om "opnieuw inloggen" van "later opnieuw" te scheiden
+        // build 206: ook de body van de fout (invalid_grant / "session not found") voor de classificatie
         var statuses: [Int?] = []
+        var sessionGone = false
         for redirect in Self.redirectURIs {
-            let req = try oauthRequest("/oauth/token", oauthBody([
+            let res = try await oauthPost("/oauth/token", oauthBody([
                 "refresh_token": t.refreshToken, "redirect_uri": redirect, "grant_type": "refresh_token"]))
-            guard let res = try? await HTTP.data(req) else { statuses.append(nil); continue }
-            let (d, r) = res
+            guard let (d, r) = res else { statuses.append(nil); continue }
             statuses.append(r.statusCode)
             if r.statusCode == 200, let n = try? JSONDecoder().decode(TokenResponse.self, from: d) {
                 let user = t.username; t = n.tokens; t.username = user
@@ -202,6 +200,8 @@ actor TraktClient {
                 Task { @MainActor in TraktSync.shared.tokenRefreshed() }
                 return t.accessToken
             }
+            // refresh-token van vóór de Trakt-authenticatiemigratie: een andere redirect-URI helpt niet
+            if TraktOAuth.isSessionGone(status: r.statusCode, body: d) { sessionGone = true; break }
         }
         // mislukt: de account opnieuw lezen en een nieuwer token overnemen; anders het huidige houden (nooit wissen)
         await StateSync.beforeTraktRefresh()
@@ -210,6 +210,10 @@ actor TraktClient {
            TraktTokenPolicy.afterFailedRefresh(local: (access: t.accessToken, expiresAt: t.expiresAt),
                                                account: (access: latest.accessToken, expiresAt: latest.expiresAt)) == .adopt {
             return latest.accessToken
+        }
+        if sessionGone {
+            await AccountService.shared.traktReport("refresh_invalid_grant")   // alleen een teller, geen gegevens
+            throw TraktError.reauthRequired
         }
         if t.expiresAt > Date() { return t.accessToken }
         // build 173: weigert Trakt het refresh-token (400/401 invalid_grant), dan helpt alleen opnieuw inloggen
@@ -223,7 +227,8 @@ actor TraktClient {
     // MARK: requests
 
     private func headers(_ token: String?) -> [String: String] {
-        var h = ["Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": Secrets.traktClientID]
+        var h = ["Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": Secrets.traktClientID,
+                 "User-Agent": Self.userAgent]
         if let token { h["Authorization"] = "Bearer \(token)" }
         return h
     }
@@ -260,6 +265,15 @@ actor TraktClient {
         let (d, h) = try await send(URLRequest(url: c.url!), auth: auth)
         guard (200..<300).contains(h.statusCode) else { throw HTTPError.status(h.statusCode, "Trakt") }
         return try JSONDecoder.lenient.decode(T.self, from: d)
+    }
+
+    /// Build 206: ruwe GET (voor de publieke ratings-endpoints, zonder token met `auth: false`). 429 → `TraktError.rateLimited`.
+    func getRaw(_ path: String, query: [String: String] = [:], auth: Bool = false) async throws -> Data {
+        var c = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { c.queryItems = query.map { URLQueryItem(name: $0, value: $1) } }
+        let (d, h) = try await send(URLRequest(url: c.url!), auth: auth)
+        guard (200..<300).contains(h.statusCode) else { throw HTTPError.status(h.statusCode, "Trakt") }
+        return d
     }
 
     /// Trakt staat één POST per seconde toe (per gebruiker): scrobble start/stop en de wachtrij kort na elkaar gaven een 429.
@@ -309,7 +323,7 @@ enum TraktError: LocalizedError {
     case locked
     var errorDescription: String? {
         switch self {
-        case .reauthRequired: return L("Sign in to Trakt again")
+        case .reauthRequired: return L("Link with Trakt again")
         case .locked: return L("Your Trakt account is locked. Check trakt.tv.")
         case .refreshFailed: return L("Trakt: could not connect")
         case .rateLimited: return L("Trakt: could not connect")
