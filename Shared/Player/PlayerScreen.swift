@@ -1139,6 +1139,7 @@ struct PlayerScreen: View {
         // build 173: slaaptimer
         player.onSleep = { sleepNow() }
         player.sleepProgramEndProvider = { currentProgram?.end }
+        player.creditsStartProvider = { creditsStart }
         // build 59: ondertitels van OpenSubtitles op de achtergrond (het afspelen wacht hier niet op)
         player.onNeedSubtitles = { lang in
             let current = player.item

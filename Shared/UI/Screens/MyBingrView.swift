@@ -328,6 +328,12 @@ struct TraktSettingsView: View {
                 if let m = trakt.lastScrobble {
                     LabeledContent(L("Last sent"), value: m + (trakt.lastScrobbleDate.map { " · " + $0.formatted(date: .omitted, time: .shortened) } ?? ""))
                 }
+                if trakt.queueCount > 0 {
+                    LabeledContent(L("Waiting for Trakt"), value: "\(trakt.queueCount)")
+                }
+                if !trakt.notFoundItems.isEmpty {
+                    LabeledContent(L("Not found on Trakt"), value: trakt.notFoundItems.prefix(3).joined(separator: ", "))
+                }
                 if trakt.needsReauth {
                     // build 173: blijvend ongeldig token: opnieuw inloggen (de wachtrij blijft bewaard)
                     Button { Task { await trakt.resetForReauth() } } label: {
