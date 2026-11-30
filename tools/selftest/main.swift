@@ -1625,6 +1625,55 @@ do {
     check(!WatchedThreshold.reached(position: 0.8, duration: 6000, currentTime: 4800), "80% met 20 min over: niet gezien")
 }
 
+// MARK: Trakt-audit (Shared/Trakt/TraktRules.swift): gezien in Bingr komt in de Trakt-geschiedenis
+do {
+    let now = 1_000_000.0
+    // zoeken zonder id: gevonden = versturen; netwerkfout verbruikt geen poging; pas na drie echte missers opgeven
+    eq(TraktRules.unresolved(found: true, networkFailed: false, attempts: 0, watchedAt: now, now: now), .send, "wachtrij: gevonden")
+    eq(TraktRules.unresolved(found: false, networkFailed: true, attempts: 5, watchedAt: now, now: now), .retryLater, "wachtrij: netwerkfout, later opnieuw")
+    eq(TraktRules.unresolved(found: false, networkFailed: false, attempts: 0, watchedAt: now, now: now), .retryMiss, "wachtrij: 1e keer niet gevonden")
+    eq(TraktRules.unresolved(found: false, networkFailed: false, attempts: 1, watchedAt: now, now: now), .retryMiss, "wachtrij: 2e keer niet gevonden")
+    eq(TraktRules.unresolved(found: false, networkFailed: false, attempts: 2, watchedAt: now, now: now), .drop, "wachtrij: 3e keer niet gevonden, opgeven")
+    eq(TraktRules.unresolved(found: false, networkFailed: true, attempts: 0, watchedAt: now - 15 * 86_400, now: now), .drop, "wachtrij: te oud")
+    // stop-scrobble: gezien = minstens 85 (anders ziet Trakt een pauze); niet gezien = hooguit 79
+    eq(TraktRules.scrobbleProgress(fraction: 0.72, isStop: true, watched: true), 85, "stop gezien bij 72%: 85")
+    eq(TraktRules.scrobbleProgress(fraction: 0.97, isStop: true, watched: true), 97, "stop gezien bij 97%: blijft")
+    eq(TraktRules.scrobbleProgress(fraction: 0.9, isStop: true, watched: false), 79, "stop niet gezien: 79")
+    eq(TraktRules.scrobbleProgress(fraction: 0.5, isStop: false, watched: true), 50, "start/pauze: ongewijzigd")
+    eq(TraktRules.scrobbleProgress(fraction: 1.5, isStop: false, watched: false), 100, "voortgang hooguit 100")
+    // doorgeven vanuit de speler: niet elke 15 seconden, wel opnieuw kijken
+    check(TraktRules.markAllowed(last: nil, now: now), "eerste keer mag")
+    check(!TraktRules.markAllowed(last: now - 15, now: now), "binnen het venster niet nog eens")
+    check(TraktRules.markAllowed(last: now - 5 * 3600, now: now), "na het venster weer")
+    // antwoord van Trakt: added 0 telt niet als gelukt
+    let b1 = TraktQueueEntry(op: .add, kind: .episode, tmdb: 1, imdb: nil, title: "Black Doves", year: 2024, season: 2, episode: 5, watchedAt: 1)
+    let b2 = TraktQueueEntry(op: .add, kind: .episode, tmdb: 1, imdb: nil, title: "Black Doves", year: 2024, season: 2, episode: 6, watchedAt: 2)
+    eq(TraktRules.unconfirmed(response: ["added": ["movies": 0, "episodes": 0]], batch: [b1, b2], alreadyNotFound: []).count, 2, "added 0: beide niet bevestigd")
+    eq(TraktRules.unconfirmed(response: ["added": ["movies": 0, "episodes": 2]], batch: [b1, b2], alreadyNotFound: []).count, 0, "added 2: gelukt")
+    eq(TraktRules.unconfirmed(response: [:], batch: [b1], alreadyNotFound: []).count, 0, "onbekend antwoord: niets beweren")
+    eq(TraktRules.unconfirmed(response: ["added": ["episodes": 0]], batch: [b1, b2], alreadyNotFound: [b1]).count, 1, "al als not_found herkend: niet dubbel")
+    // A5 en A6 kort na elkaar: twee aparte wachtrij-items, in één verzoek met beide afleveringen
+    var q = TraktQueue()
+    q.enqueue(b1); q.enqueue(b2)
+    eq(q.entries.count, 2, "A5 en A6 blijven beide in de wachtrij")
+    let eps = ((TraktQueue.body(q.due(now: 10))["shows"] as? [[String: Any]])?.first?["seasons"] as? [[String: Any]])?.first?["episodes"] as? [[String: Any]]
+    eq(eps?.count, 2, "history-body bevat A5 en A6")
+    // waarom er niets naar Trakt gaat
+    eq(TraktRules.skip(everLinked: true, loggedIn: true, profileAllowed: true, scrobbleOn: true, entitled: true), .proceed, "skip: gewoon doorgaan")
+    eq(TraktRules.skip(everLinked: false, loggedIn: false, profileAllowed: true, scrobbleOn: true, entitled: true), .silent, "skip: nooit gekoppeld, stil")
+    eq(TraktRules.skip(everLinked: true, loggedIn: false, profileAllowed: true, scrobbleOn: true, entitled: true), .notLinked, "skip: eerder gekoppeld, nu niet ingelogd")
+    eq(TraktRules.skip(everLinked: true, loggedIn: true, profileAllowed: true, scrobbleOn: false, entitled: true), .off, "skip: sync uit")
+    eq(TraktRules.skip(everLinked: true, loggedIn: true, profileAllowed: true, scrobbleOn: true, entitled: false), .paused, "skip: geen Lifetime")
+    eq(TraktRules.skip(everLinked: true, loggedIn: true, profileAllowed: false, scrobbleOn: true, entitled: true), .silent, "skip: ander profiel, stil")
+    // serie met het jaar van het seizoen: precies één treffer op titel
+    let hits = [("Black Doves", 2024), ("Black Dove", 1999)]
+    check(TraktMatch.pickIgnoringYear(hits, title: "Black Doves", hitTitle: { $0.0 })?.1 == 2024, "serie zonder passend jaar: unieke titel")
+    check(TraktMatch.pickIgnoringYear([("The Office", 2001), ("The Office", 2005)], title: "The Office", hitTitle: { $0.0 }) == nil, "twee treffers: geen keus")
+    // gezien in de aftiteling (autoplay vóór 85%)
+    check(WatchedThreshold.reached(position: 0.8, duration: 2700, currentTime: 2160, inCredits: true), "aftiteling telt als gezien")
+    check(!WatchedThreshold.reached(position: 0.8, duration: 2700, currentTime: 2160, inCredits: false), "zonder aftiteling nog niet")
+}
+
 // MARK: build 157: Gratis en Lifetime aangepast (2 apparaten; Verder kijken, kinderprofielen, OpenSubtitles Lifetime)
 do {
     // Gratis van de nieuwe server: alle nieuwe vlaggen uit

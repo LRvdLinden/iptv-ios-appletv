@@ -213,7 +213,10 @@ actor TraktClient {
         }
         if t.expiresAt > Date() { return t.accessToken }
         // build 173: weigert Trakt het refresh-token (400/401 invalid_grant), dan helpt alleen opnieuw inloggen
-        if TraktHealth173.refreshFailure(statuses: statuses) == .reauth { throw TraktError.reauthRequired }
+        if TraktHealth173.refreshFailure(statuses: statuses) == .reauth {
+            await AccountService.shared.traktReport("refresh_invalid_grant")   // build 205: alleen een teller, geen gegevens
+            throw TraktError.reauthRequired
+        }
         throw TraktError.refreshFailed
     }
 
@@ -259,8 +262,19 @@ actor TraktClient {
         return try JSONDecoder.lenient.decode(T.self, from: d)
     }
 
+    /// Trakt staat één POST per seconde toe (per gebruiker): scrobble start/stop en de wachtrij kort na elkaar gaven een 429.
+    private var nextPostAt = Date.distantPast
+    private func waitForPostSlot() async {
+        let now = Date()
+        let slot = max(now, nextPostAt)
+        nextPostAt = slot.addingTimeInterval(1.05)
+        let wait = slot.timeIntervalSince(now)
+        if wait > 0.01 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+    }
+
     @discardableResult
     func postRaw(_ path: String, body: Any, auth: Bool = true) async throws -> Data {
+        await waitForPostSlot()
         var r = URLRequest(url: base.appendingPathComponent(path))
         r.httpMethod = "POST"
         r.httpBody = try JSONSerialization.data(withJSONObject: body)

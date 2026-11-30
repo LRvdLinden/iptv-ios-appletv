@@ -1,5 +1,8 @@
 import Foundation
 import Combine
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Houdt bij wat er bekeken is (2 kanten op):
 /// - haalt bekeken films/afleveringen, voortgang en watchlist van Trakt → vinkjes in de app
@@ -35,7 +38,13 @@ final class TraktSync: ObservableObject {
     /// Items die nu afspelen (scrobble start → stop/pauze), voor het periodiek ophalen
     private var playingIDs: Set<String> = []
     /// Al vanuit de speler als gezien doorgegeven (de speler bewaart elke paar seconden)
-    private var markedFromPlayer: Set<String> = []
+    /// item.id → tijdstip; zelfde item binnen `TraktRules.markWindow` niet nog eens (daarna wel: opnieuw kijken telt)
+    private var markedFromPlayer: [String: Double] = [:]
+    /// Eerder aan Trakt gekoppeld (en niet bewust uitgelogd): dan is "niet ingelogd" bij het kijken een melding waard
+    nonisolated static var everLinked: Bool { UserDefaults.standard.bool(forKey: "trakt.everLinked") }
+    private func noteLinked(_ on: Bool) { UserDefaults.standard.set(on, forKey: "trakt.everLinked") }
+    /// Meldingen die maar één keer per app-start getoond worden (sync uit / gepauzeerd)
+    private var hinted: Set<String> = []
     /// Diagnose: wachtrij en wat Trakt niet kende
     var queueCount: Int { queue.entries.count }
     var notFoundItems: [String] { queue.notFound }
@@ -142,15 +151,21 @@ final class TraktSync: ObservableObject {
     }
 
     /// IMDb-ID opzoeken bij Trakt als de titel er nog geen heeft (zodat kijken toch als "gezien" wordt doorgegeven).
-    private func resolveIMDb(_ item: PlayableItem) async -> String? {
+    /// Zonder netwerk: IMDb-id uit het item of de Trakt-index (zo gaat "gezien" meteen de wachtrij in).
+    private func localIMDb(_ item: PlayableItem) -> String? {
         if let i = item.imdbID { return i }
         let show = item.type == .episode
         // build 154: met een TMDB-id (van de server) is zoeken op titel niet nodig: Trakt krijgt `ids.tmdb`
         if let t = item.tmdbID, t > 0 { return titleIndex.imdb(tmdb: t, show: show) }
         let c = cleaned(item.title)
-        if let i = titleIndex.imdb(title: item.title, year: nil, show: show) ?? titleIndex.imdb(title: c.title, year: c.year, show: show) {
-            return i
-        }
+        return titleIndex.imdb(title: item.title, year: nil, show: show) ?? titleIndex.imdb(title: c.title, year: c.year, show: show)
+    }
+
+    private func resolveIMDb(_ item: PlayableItem) async -> String? {
+        if let i = localIMDb(item) { return i }
+        if let t = item.tmdbID, t > 0 { return nil }
+        let show = item.type == .episode
+        let c = cleaned(item.title)
         let year = item.year ?? (show ? c.year : (c.year ?? item.subtitle.flatMap { Int($0) }))
         guard let hit = await lookup(title: c.title, year: year, isShow: show), let i = hit.ids.imdb else { return nil }
         titleIndex.add(title: item.title, year: nil, imdb: i, show: show)
@@ -175,6 +190,40 @@ final class TraktSync: ObservableObject {
     private init() {
         Task { await bootstrap() }
         startPeriodic()
+        observeBackground()
+    }
+
+    /// Naar de achtergrond (iOS, tvOS): de wachtrij nog even proberen te versturen voordat de app wordt bevroren.
+    private func observeBackground() {
+        #if canImport(UIKit)
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.enteredBackground() }
+        }
+        #endif
+    }
+
+    private func enteredBackground() {
+        #if canImport(UIKit)
+        guard isLoggedIn, profileAllowed, !queue.entries.isEmpty else { return }
+        let bg = TraktBackgroundTime()
+        bg.id = UIApplication.shared.beginBackgroundTask(withName: "bingr.trakt_flush") {
+            MainActor.assumeIsolated { bg.end() }
+        }
+        Task { @MainActor in
+            await self.flushQueue()
+            bg.end()
+        }
+        #endif
+    }
+
+    /// Het token staat er, maar `isLoggedIn` niet (bijv. het token kwam binnen toen een ander profiel actief was)? Herstellen.
+    private func ensureLoggedInState() async {
+        guard profileAllowed, !isLoggedIn else { return }
+        if await client.isLoggedIn {
+            isLoggedIn = true
+            username = await client.tokens?.username
+            noteLinked(true)
+        }
     }
 
     // MARK: build 154: periodiek ophalen, terugkeer naar de voorgrond, wachtrij
@@ -236,6 +285,8 @@ final class TraktSync: ObservableObject {
     /// In de wachtrij zetten (blijft bewaard tot Trakt het heeft).
     private func enqueue(_ item: PlayableItem, imdb: String?, watched: Bool, at: Date = Date()) {
         let isEp = item.type == .episode && item.season != nil && item.episode != nil
+        // een aflevering zonder seizoen/aflevering nooit als film doorgeven (zou een film met de titel van de serie afvinken)
+        if item.type == .episode && !isEp { return }
         let c = TitleCleaner.parse(item.title)
         let year = item.year ?? c.year ?? (isEp ? nil : item.subtitle.flatMap { Int($0) })
         let e = TraktQueueEntry(op: watched ? .add : .remove, kind: isEp ? .episode : .movie, tmdb: item.tmdbID, imdb: imdb,
@@ -259,11 +310,17 @@ final class TraktSync: ObservableObject {
 
     /// De speler markeerde iets lokaal als gezien (zelfde grens als lokaal): ook naar Trakt, via de wachtrij.
     func markWatchedFromPlayer(_ item: PlayableItem) {
-        guard isLoggedIn, profileAllowed, Self.scrobbleEnabled, item.type != .live, EntitlementsService.shared.allows(.trakt),
-              !markedFromPlayer.contains(item.id) else { return }
-        markedFromPlayer.insert(item.id)
+        guard profileAllowed, isLoggedIn || Self.everLinked, Self.scrobbleEnabled, item.type != .live,
+              EntitlementsService.shared.allows(.trakt) else { return }
+        let now = Date().timeIntervalSince1970
+        guard TraktRules.markAllowed(last: markedFromPlayer[item.id], now: now) else { return }
+        markedFromPlayer[item.id] = now
         Task {
-            let imdb = await self.resolveIMDb(item)
+            await self.ensureLoggedInState()
+            guard self.isLoggedIn, self.profileAllowed else { self.markedFromPlayer[item.id] = nil; return }
+            // meteen in de wachtrij (ook zonder netwerk en zonder id: flushQueue zoekt zelf, en de wachtrij overleeft
+            // een afgesloten app); eerst zoeken bij Trakt kostte tijd waarin tvOS de app kon afsluiten
+            let imdb = self.localIMDb(item)
             self.enqueue(item, imdb: imdb, watched: true)
             self.applyLocally(item, imdb: imdb, watched: true)
             self.saveCache()
@@ -274,6 +331,9 @@ final class TraktSync: ObservableObject {
     /// De wachtrij naar Trakt: bij de start, bij terugkeer naar de voorgrond, na een verversing en elke 15 minuten,
     /// met backoff (en `Retry-After` bij een 429). Wat Trakt niet kent (`not_found`) komt in de diagnose.
     func flushQueue() async {
+        if isLoggedIn, profileAllowed, !queue.entries.isEmpty, !EntitlementsService.shared.allows(.trakt) {
+            Task { await AccountService.shared.traktReport("queue_skipped_no_entitlement") }   // build 205: alleen een teller
+        }
         guard isLoggedIn, profileAllowed, !flushing, !queue.entries.isEmpty, EntitlementsService.shared.allows(.trakt) else { return }
         flushing = true
         defer { flushing = false }
@@ -281,15 +341,19 @@ final class TraktSync: ObservableObject {
         // zonder id: eerst zoeken (alleen een treffer met de juiste titel en het juiste jaar)
         let unresolved = queue.entries.filter { !$0.hasIDs && $0.nextAt <= now }
         for e in unresolved {
-            let hit = await lookup(title: e.title ?? "", year: e.year, isShow: e.kind == .episode)
+            let r = await lookupOutcome(title: e.title ?? "", year: e.year, isShow: e.kind == .episode, ignoreYear: true)
             guard let idx = queue.entries.firstIndex(where: { $0.itemKey == e.itemKey && $0.watchedAt == e.watchedAt }) else { continue }
-            if let h = hit, (h.ids.tmdb ?? 0) > 0 || WatchKeys.cleanIMDb(h.ids.imdb) != nil {
+            let hit = r.media.flatMap { h in ((h.ids.tmdb ?? 0) > 0 || WatchKeys.cleanIMDb(h.ids.imdb) != nil) ? h : nil }
+            switch TraktRules.unresolved(found: hit != nil, networkFailed: r.failed, attempts: e.attempts, watchedAt: e.watchedAt, now: now) {
+            case .send:
                 var x = queue.entries.remove(at: idx)
-                x.tmdb = h.ids.tmdb; x.imdb = h.ids.imdb
+                x.tmdb = hit?.ids.tmdb; x.imdb = hit?.ids.imdb
                 queue.enqueue(x)
-            } else if e.attempts < 2 {
+            case .retryMiss:
                 queue.failed([e], now: now)
-            } else {
+            case .retryLater:
+                queue.entries[idx].nextAt = now + TraktRules.networkRetry
+            case .drop:
                 queue.entries.remove(at: idx)
                 queue.noteNotFound([e.title ?? "?"])
                 lastScrobble = L("Not found on Trakt: %@", e.title ?? "")
@@ -303,8 +367,10 @@ final class TraktSync: ObservableObject {
                 let d = try await client.postRaw(op == .add ? "/sync/history" : "/sync/history/remove", body: TraktQueue.body(batch))
                 let resp = (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
                 let nf = TraktQueue.notFound(in: resp, batch: batch)
-                if let first = nf.first {
-                    queue.noteNotFound(nf.map { $0.title ?? "?" })
+                // `added: 0` zonder herkende not_found telt niet als gelukt
+                let lost = op == .add ? nf + TraktRules.unconfirmed(response: resp, batch: batch, alreadyNotFound: nf) : nf
+                if let first = lost.first {
+                    queue.noteNotFound(lost.map { $0.title ?? "?" })
                     lastScrobble = L("Not found on Trakt: %@", first.title ?? "")
                     lastScrobbleDate = Date()
                 }
@@ -334,6 +400,7 @@ final class TraktSync: ObservableObject {
             guard profileAllowed else { return }
             isLoggedIn = loggedIn
             username = name
+            if loggedIn { noteLinked(true) }
             loadCache()
             if isLoggedIn { await refresh() }
         } else {
@@ -351,6 +418,7 @@ final class TraktSync: ObservableObject {
         guard profileAllowed else { return }   // tijdens het opstarten al een ander profiel gekozen
         isLoggedIn = loggedIn
         username = name
+        if loggedIn { noteLinked(true) }
         loadCache()
         if isLoggedIn { await refresh(); await flushQueue(); await loadProfile() }
     }
@@ -362,6 +430,7 @@ final class TraktSync: ObservableObject {
     func finishLogin(_ code: TraktDeviceCode) async throws {
         let t = try await client.pollForToken(code)
         isLoggedIn = true; username = t.username
+        noteLinked(true)
         await refresh(force: true)
         await loadProfile()
     }
@@ -371,6 +440,7 @@ final class TraktSync: ObservableObject {
     func applySyncedConnection(_ tokens: TraktTokens?) async {
         await client.store(tokens)
         guard tokens != nil else {
+            noteLinked(false)   // elders bewust uitgelogd
             isLoggedIn = false; username = nil
             watchedMovies = []; watchedEpisodes = [:]; watchlist = []; playback = []; titleIndex = TitleIndex()
             watchedKeys = []; airedByShow = [:]
@@ -381,6 +451,7 @@ final class TraktSync: ObservableObject {
         let wasLoggedIn = isLoggedIn
         username = tokens?.username ?? username
         // andere profielen dan het hoofdaccount zien Trakt niet (zie applyProfile)
+        noteLinked(true)
         guard profileAllowed else { return }
         isLoggedIn = true
         if !wasLoggedIn {
@@ -410,6 +481,7 @@ final class TraktSync: ObservableObject {
         case HTTPError.status(let code, _): kind = TraktHealth173.classify(status: code)
         default: kind = .transient
         }
+        if kind == .reauth { Task { await AccountService.shared.traktReport("reauth_required") } }   // build 205: alleen een teller
         // een blijvende fout wordt niet overschreven door een tijdelijke
         if failure == nil || kind != .transient { failure = kind }
         let d = UserDefaults.standard
@@ -449,6 +521,7 @@ final class TraktSync: ObservableObject {
 
     func logout() async {
         noteSuccess()
+        noteLinked(false)
         await client.logout()
         isLoggedIn = false; username = nil
         watchedMovies = []; watchedEpisodes = [:]; watchlist = []; playback = []; titleIndex = TitleIndex()
@@ -599,6 +672,7 @@ final class TraktSync: ObservableObject {
 
     func setWatched(_ item: PlayableItem, _ watched: Bool) async {
         guard isLoggedIn, profileAllowed else { return }
+        if !watched { markedFromPlayer[item.id] = nil }   // opnieuw kijken telt dan weer
         // build 154: via de blijvende wachtrij (met `watched_at` en ids tmdb/imdb), niet meer los en zonder nieuwe poging
         let imdb = await resolveIMDb(item)
         enqueue(item, imdb: imdb, watched: watched)
@@ -639,7 +713,9 @@ final class TraktSync: ObservableObject {
 
     /// Scrobble: Trakt markeert automatisch als bekeken bij stop ≥ 80%.
     /// Uitkomst van een scrobble (voor een melding in de speler en de status in Mijn Bingr).
-    enum ScrobbleResult { case ok, notFound, failed, skipped }
+    enum ScrobbleResult { case ok, notFound, failed, skipped
+        /// Niets gedaan om een reden die de kijker moet weten (zie `TraktRules.Skip`) of een blijvend ongeldig token
+        case reauth, notLinked, off, paused }
 
     /// Build 154: `watched` = de speler vond het lokaal gezien (zelfde grens als lokaal: 85%, of meer dan 70% met minder
     /// dan 3 minuten over). Bij een stop zonder die grens gaat de voortgang onder de 80% naar Trakt, zodat Trakt niet
@@ -647,16 +723,33 @@ final class TraktSync: ObservableObject {
     @discardableResult
     func scrobble(_ action: ScrobbleAction, item: PlayableItem, progress: Double, watched: Bool = false) async -> ScrobbleResult {
         if action == .start { playingIDs.insert(item.id) } else { playingIDs.remove(item.id) }
-        guard isLoggedIn, profileAllowed, Self.scrobbleEnabled, item.type != .live, EntitlementsService.shared.allows(.trakt) else { return .skipped }
+        guard item.type != .live else { return .skipped }
+        await ensureLoggedInState()
+        switch TraktRules.skip(everLinked: Self.everLinked, loggedIn: isLoggedIn, profileAllowed: profileAllowed,
+                               scrobbleOn: Self.scrobbleEnabled, entitled: EntitlementsService.shared.allows(.trakt)) {
+        case .proceed: break
+        case .silent: return .skipped
+        case .notLinked: lastScrobble = L("Trakt: not signed in, not synced"); lastScrobbleDate = Date(); return .notLinked
+        case .off, .paused:
+            // keuze of abonnement: één keer per app-start melden, anders elke aflevering opnieuw
+            let kind = TraktRules.skip(everLinked: true, loggedIn: true, profileAllowed: true, scrobbleOn: Self.scrobbleEnabled,
+                                       entitled: EntitlementsService.shared.allows(.trakt)) == .off ? "off" : "paused"
+            guard !hinted.contains(kind) else { return .skipped }
+            hinted.insert(kind)
+            return kind == "off" ? .off : .paused
+        }
+        let isEpisode = item.type == .episode && item.season != nil && item.episode != nil
+        if item.type == .episode && !isEpisode { return .notFound }   // nooit als film doorgeven
         let imdb = await resolveIMDb(item)
         let ids = Self.ids(tmdb: item.tmdbID, imdb: imdb)
         guard !ids.isEmpty else {
             lastScrobble = L("Not found on Trakt: %@", item.title)
+            lastScrobbleDate = Date()
+            // de wachtrij zoekt de titel zelf (met herhaling) en zet het gezien alsnog bij Trakt
+            if action == .stop && watched { markWatchedFromPlayer(item) }
             return .notFound
         }
-        let isEpisode = item.type == .episode && item.season != nil && item.episode != nil
-        var p = min(max(progress * 100, 0), 100)
-        if action == .stop && !watched { p = min(p, 79) }
+        let p = TraktRules.scrobbleProgress(fraction: progress, isStop: action == .stop, watched: watched)
         var body: [String: Any] = ["progress": p, "app_version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.3"]
         if isEpisode, let s = item.season, let e = item.episode {
             body["show"] = ["ids": ids]
@@ -671,6 +764,9 @@ final class TraktSync: ObservableObject {
         } catch HTTPError.status(let code, _) where code == 404 {
             // Trakt kent het item niet: niet als "gelukt" tellen
             result = .notFound
+        } catch TraktError.reauthRequired {
+            result = .reauth
+            noteFailure(TraktError.reauthRequired)
         } catch {
             result = .failed
             noteFailure(error)
@@ -680,6 +776,7 @@ final class TraktSync: ObservableObject {
             markWatchedFromPlayer(item)
         }
         switch (action, result) {
+        case (_, .reauth): lastScrobble = L("Sign in to Trakt again")
         case (_, .failed): lastScrobble = L("Could not reach Trakt for %@", name)
         case (_, .notFound): lastScrobble = L("Not found on Trakt: %@", name)
         case (.stop, .ok): lastScrobble = watched ? L("Marked as watched on Trakt: %@", name) : L("Progress saved on Trakt: %@", name)
@@ -702,17 +799,30 @@ final class TraktSync: ObservableObject {
     private struct SearchHit: Decodable { let type: String; let movie: TraktMedia?; let show: TraktMedia? }
 
     func lookup(title: String, year: Int?, isShow: Bool) async -> TraktMedia? {
-        guard Secrets.isSet(Secrets.traktClientID) else { return nil }
+        await lookupOutcome(title: title, year: year, isShow: isShow).media
+    }
+
+    /// Zoeken met onderscheid tussen "Trakt kent het niet" (`media` nil) en "geen antwoord" (`failed`: netwerk, 429, 5xx).
+    /// `ignoreYear`: een serie met precies één treffer op titel telt ook als het jaar van de server niet klopt.
+    func lookupOutcome(title: String, year: Int?, isShow: Bool, ignoreYear: Bool = false) async -> (media: TraktMedia?, failed: Bool) {
+        guard Secrets.isSet(Secrets.traktClientID) else { return (nil, false) }
+        var failed = false
+        var lastMedia: [TraktMedia] = []
         // build 154: een treffer alleen met de juiste titel (norm) en het juiste jaar (±1), niet blind de eerste
         func search(_ years: Int?) async -> TraktMedia? {
             var q = ["query": title, "extended": "full", "limit": "10"]
             if let years { q["years"] = String(years) }
-            let hits: [SearchHit]? = try? await client.get("/search/\(isShow ? "show" : "movie")", query: q, auth: false)
+            let hits: [SearchHit]?
+            do { hits = try await client.get("/search/\(isShow ? "show" : "movie")", query: q, auth: false) }
+            catch { hits = nil; failed = true }
             let media = (hits ?? []).compactMap { $0.movie ?? $0.show }
+            lastMedia = media
             return TraktMatch.pick(media, title: title, year: year, hitTitle: { $0.title }, hitYear: { $0.year })
         }
-        if let year, let m = await search(year) { return m }
-        return await search(nil)
+        if let year, let m = await search(year) { return (m, false) }
+        if let m = await search(nil) { return (m, false) }
+        if ignoreYear, isShow, let m = TraktMatch.pickIgnoringYear(lastMedia, title: title, hitTitle: { $0.title }) { return (m, false) }
+        return (nil, failed)
     }
 
     func lookup(imdb: String) async -> TraktMedia? {
@@ -801,3 +911,16 @@ final class TraktSync: ObservableObject {
         lastActivity = c.v == Self.cacheVersion ? c.a : nil
     }
 }
+
+#if canImport(UIKit)
+/// Extra tijd op de achtergrond om de Trakt-wachtrij te versturen; eindigt hooguit één keer.
+@MainActor
+private final class TraktBackgroundTime {
+    var id = UIBackgroundTaskIdentifier.invalid
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+#endif
