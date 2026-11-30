@@ -42,6 +42,12 @@ _30 november 2026_
 
 - De tv-gids past het live voorbeeld aan op de beschikbare breedte, bijvoorbeeld op het binnenscherm van de iPhone Duo, en in een smal venster of Split View.
 
+### iOS, iPadOS, tvOS en macOS
+
+**Verbeterd**
+
+- Trakt: je gezien-lijsten worden niet meer opnieuw geladen als je op Trakt alleen iets beoordeelt of ergens op reageert. Dat scheelt dataverbruik en tijd.
+
 ### iOS, iPadOS, tvOS, macOS en Server
 
 **Verbeterd**

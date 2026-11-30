@@ -533,7 +533,16 @@ final class TraktSync: ObservableObject {
 
     // MARK: ophalen
 
-    private struct LastActivities: Decodable { let all: String? }
+    private struct LastActivities: Decodable {
+        struct Part: Decodable { let watched_at: String?; let paused_at: String?; let updated_at: String? }
+        let all: String?; let movies: Part?; let episodes: Part?; let watchlist: Part?
+        /// Build 206: alleen de onderdelen die Bingr gebruikt (gezien, hervatpunten, watchlist); een rating of comment verandert dit niet
+        var fingerprint: String? {
+            TraktRules.activityFingerprint(moviesWatched: movies?.watched_at, moviesPaused: movies?.paused_at,
+                                           episodesWatched: episodes?.watched_at, episodesPaused: episodes?.paused_at,
+                                           watchlist: watchlist?.updated_at) ?? all
+        }
+    }
     private struct WatchedMovie: Decodable { struct M: Decodable { let title: String?; let year: Int?; let ids: TraktIDs }; let movie: M }
     private struct WatchedShow: Decodable {
         struct S: Decodable { let title: String?; let year: Int?; let ids: TraktIDs; let aired_episodes: Int? }
@@ -575,7 +584,7 @@ final class TraktSync: ObservableObject {
         }
         do {
             let act: LastActivities = try await client.get("/sync/last_activities")
-            if !force, let a = act.all, a == lastActivity, !watchedMovies.isEmpty || !watchedEpisodes.isEmpty || !watchedKeys.isEmpty {
+            if !force, let a = act.fingerprint, a == lastActivity, !watchedMovies.isEmpty || !watchedEpisodes.isEmpty || !watchedKeys.isEmpty {
                 lastRefresh = Date(); noteSuccess(); return
             }
             async let m: [WatchedMovie] = client.get("/sync/watched/movies")
@@ -641,7 +650,7 @@ final class TraktSync: ObservableObject {
                 if let ss = x.show, let i = ss.ids.imdb { tIndex.add(title: ss.title, year: ss.year, imdb: i, show: true, tmdb: ss.ids.tmdb) }
             }
             titleIndex = tIndex
-            lastActivity = act.all
+            lastActivity = act.fingerprint
             lastRefresh = Date()
             noteSuccess()
             saveCache()

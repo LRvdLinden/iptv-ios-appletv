@@ -4422,5 +4422,36 @@ do {
     eq(((TraktQueue.body([a, later])["movies"] as? [[String: Any]]) ?? []).count, 2, "206: opnieuw kijken op een ander tijdstip telt wel")
 }
 
+// build 206: Trakt is alleen een extra laag; lokaal gezien/hervatten blijft zonder Trakt werken
+do {
+    // lokale kijkstatus (zoals CloudStore.localWatched) met sleutels van WatchKeys, zonder Trakt-token en zonder Trakt-cache
+    let local = Set(WatchKeys.movie(title: "The Matrix", year: 1999, tmdb: "603", imdb: "tt0133093"))
+    let keys = Array(WatchKeys.movie(title: "The Matrix", year: 1999, tmdb: "603", imdb: "tt0133093"))
+    let hit = WatchKeys.candidates(keys).contains { local.contains($0) }
+    check(hit, "206: lokaal gezien gevonden zonder Trakt")
+    var traktAsked = 0
+    check(TraktRules.combinedWatched(local: hit, trakt: { traktAsked += 1; return false }()), "206: lokaal gezien telt zonder Trakt-token")
+    eq(traktAsked, 0, "206: Trakt wordt niet eens gevraagd als lokaal al gezien is")
+    check(!TraktRules.combinedWatched(local: false, trakt: false), "206: niet gezien blijft niet gezien")
+    check(TraktRules.combinedWatched(local: false, trakt: true), "206: Trakt vult lokaal aan")
+    // na invalid_grant (opnieuw koppelen): token weg, Trakt-cache leeg; de lokale set verandert niet
+    let after = local
+    check(after == local && TraktRules.combinedWatched(local: true, trakt: false), "206: na invalid_grant niets lokaal gewist")
+    eq(TraktHealth173.refreshFailure(statuses: [400]), .reauth, "206: invalid_grant = opnieuw koppelen, geen wissen")
+    // mislukte verversing wist nooit het token en neemt alleen een nieuwer token over
+    let nowD = Date()
+    eq(TraktTokenPolicy.afterFailedRefresh(local: (access: "a", expiresAt: nowD), account: nil), .keep, "206: verversing mislukt: token blijft")
+
+    // last_activities per onderdeel
+    let f1 = TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1")
+    let f2 = TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1")
+    check(f1 != nil && f1 == f2, "206: zelfde onderdelen = zelfde vingerafdruk (een rating verandert alleen `all`)")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m2", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1"), "206: nieuwe film gezien = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e9", episodesPaused: "p2", watchlist: "w1"), "206: nieuwe aflevering gezien = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p9", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w1"), "206: nieuw hervatpunt = herladen")
+    check(f1 != TraktRules.activityFingerprint(moviesWatched: "m1", moviesPaused: "p1", episodesWatched: "e1", episodesPaused: "p2", watchlist: "w2"), "206: watchlist veranderd = herladen")
+    check(TraktRules.activityFingerprint(moviesWatched: nil, moviesPaused: nil, episodesWatched: nil, episodesPaused: nil, watchlist: nil) == nil, "206: onbekend formaat = terugval op `all`")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

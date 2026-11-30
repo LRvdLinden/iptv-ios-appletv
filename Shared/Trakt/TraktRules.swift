@@ -146,6 +146,21 @@ enum TraktOAuth {
 }
 
 extension TraktRules {
+    /// Build 206: vingerafdruk van /sync/last_activities per onderdeel dat Bingr gebruikt (movies.watched_at, movies.paused_at,
+    /// episodes.watched_at, episodes.paused_at, watchlist.updated_at), zodat een rating of comment (alleen `all` verandert)
+    /// de gezien-lijsten niet opnieuw laadt. Zonder een van die velden (onbekend formaat): nil, dan telt `all`.
+    static func activityFingerprint(moviesWatched: String?, moviesPaused: String?, episodesWatched: String?,
+                                    episodesPaused: String?, watchlist: String?) -> String? {
+        let parts = [moviesWatched, moviesPaused, episodesWatched, episodesPaused, watchlist]
+        guard parts.contains(where: { $0 != nil }) else { return nil }
+        return "v206|" + parts.map { $0 ?? "-" }.joined(separator: "|")
+    }
+
+    /// Wat Bingr laat zien als gezien: de lokale kijkstatus (Bingr rekent zelf, ook zonder Trakt-account en voor andere
+    /// profielen dan het hoofdaccount) óf wat Trakt erbij weet. Trakt is alleen een extra laag: een Trakt-fout, geen token
+    /// of opnieuw koppelen (invalid_grant) maakt nooit iets lokaal ongezien en de Trakt-kant wordt dan niet eens gevraagd.
+    static func combinedWatched(local: Bool, trakt: @autoclosure () -> Bool) -> Bool { local || trakt() }
+
     enum ScrobbleStatus: Equatable { case ok, notFound, skipped, failed }
 
     /// Uitkomst van een mislukte scrobble-aanroep. Een stop met voortgang onder 1% geeft bij Trakt een 422: dat is bewust

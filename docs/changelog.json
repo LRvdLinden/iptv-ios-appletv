@@ -55,6 +55,17 @@
           "ios",
           "ipados",
           "tvos",
+          "macos"
+        ],
+        "nl": "Trakt: je gezien-lijsten worden niet meer opnieuw geladen als je op Trakt alleen iets beoordeelt of ergens op reageert. Dat scheelt dataverbruik en tijd.",
+        "en": "Trakt: your watched lists are no longer reloaded when you only rate something or comment on Trakt. That saves data and time."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
           "macos",
           "android",
           "androidtv",
