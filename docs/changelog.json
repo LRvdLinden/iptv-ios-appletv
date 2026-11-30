@@ -1,5 +1,42 @@
 [
   {
+    "build": 205,
+    "version": "1.1.4",
+    "date": "2026-11-30",
+    "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "Trakt: wat je kijkt komt betrouwbaarder in je Trakt-geschiedenis: ook bij een serie met afwijkend jaar, op de aftiteling, bij opnieuw kijken en bij een haperende verbinding. Als Trakt niet meedoet, zie je nu waarom.",
+        "en": "Trakt: what you watch reaches your Trakt history more reliably: also for a series with a different year, on the end credits, when rewatching and on a flaky connection. If Trakt is not syncing, you now see why."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "server"
+        ],
+        "nl": "De Trakt-koppeling in je account blijft behouden als meerdere apparaten tegelijk verversen.",
+        "en": "The Trakt connection in your account is kept when several devices refresh at the same time."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "windows"
+        ],
+        "nl": "Trakt: wat je kijkt in de webspeler komt betrouwbaarder in je Trakt-geschiedenis, ook bij opnieuw kijken en bij een haperende verbinding.",
+        "en": "Trakt: what you watch in the web player reaches your Trakt history more reliably, also when rewatching and on a flaky connection."
+      }
+    ]
+  },
+  {
     "build": 204,
     "version": "1.1.4",
     "date": "2026-11-30",
