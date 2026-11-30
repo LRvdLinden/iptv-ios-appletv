@@ -6,7 +6,11 @@ import Foundation
 /// Trakt-account. Trakt-score (0-10), aantal stemmen, verdeling en (als aanwezig) IMDb, TMDB, Metascore, Rotten Tomatoes en
 /// MyAnimeList. Niets van Trakt-afbeeldingen (nooit hotlinken).
 struct TraktRatingInfo: Codable, Equatable {
-    struct External: Codable, Equatable { var source: String; var value: Double; var votes: Int? }
+    struct External: Codable, Equatable {
+        var source: String; var value: Double; var votes: Int?
+        /// Rotten Tomatoes: `rating` is het criticus-%, dit het publiek-% (`user_rating`)
+        var audience: Double? = nil
+    }
     var score: Double
     var votes: Int
     /// Aantal stemmen per cijfer 1...10 (index 0 = cijfer 1); leeg als Trakt het niet geeft
@@ -34,7 +38,7 @@ enum TraktRatings206 {
     static let externalSources: [(key: String, name: String)] = [
         ("imdb", "IMDb"), ("tmdb", "TMDB"), ("metascore", "Metascore"), ("metacritic", "Metascore"),
         ("rotten_tomatoes", "Rotten Tomatoes"), ("rottentomatoes", "Rotten Tomatoes"), ("tomatometer", "Rotten Tomatoes"),
-        ("myanimelist", "MyAnimeList")]
+        ("myanimelist", "MyAnimeList"), ("mal", "MyAnimeList")]
 
     private static func number(_ v: Any?) -> Double? {
         if let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() { return n.doubleValue }
@@ -42,23 +46,29 @@ enum TraktRatings206 {
         return nil
     }
 
-    /// Eén externe waarde: een getal, of een object met `rating`/`value`/`score` (en `votes`). null of onleesbaar = nil.
-    private static func external(_ v: Any?) -> (Double, Int?)? {
-        if let n = number(v) { return n > 0 ? (n, nil) : nil }
+    /// Eén externe waarde: een getal, of een object met `rating`/`value`/`score` (en `votes`; Rotten Tomatoes ook `user_rating`).
+    /// null, 0 of onleesbaar = nil. Echte Trakt-respons: {"imdb":{"rating":7.4,"votes":5958,"link":…},"metascore":{"rating":70},
+    /// "rotten_tomatoes":{"rating":84,"state":"fresh","user_rating":60},"mal":{"rating":null,"votes":0,"link":null}}.
+    private static func external(_ v: Any?) -> (value: Double, votes: Int?, audience: Double?)? {
+        if let n = number(v) { return n > 0 ? (n, nil, nil) : nil }
         guard let o = v as? [String: Any] else { return nil }
+        let aud = number(o["user_rating"]).flatMap { $0 > 0 ? $0 : nil }
         for k in ["rating", "value", "score"] {
-            if let n = number(o[k]), n > 0 { return (n, number(o["votes"]).map { Int($0) }) }
+            if let n = number(o[k]), n > 0 { return (n, number(o["votes"]).map { Int($0) }, aud) }
         }
+        if let a = aud { return (a, nil, nil) }   // alleen een publiek-% (geen criticus-%)
         return nil
     }
 
     /// Antwoord van een ratings-endpoint. Zonder `rating` (of 0 stemmen en 0 score): nil. Externe waarden mogen ontbreken of null zijn.
     static func parse(_ data: Data) -> TraktRatingInfo? {
         guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
-        let score = number(o["rating"]) ?? 0
-        let votes = Int(number(o["votes"]) ?? 0)
+        // echte respons: de Trakt-score staat onder "trakt"; oudere/eenvoudige vorm: bovenaan
+        let t = (o["trakt"] as? [String: Any]) ?? o
+        let score = number(t["rating"]) ?? 0
+        let votes = Int(number(t["votes"]) ?? 0)
         var dist: [Int] = []
-        if let d = o["distribution"] as? [String: Any] {
+        if let d = t["distribution"] as? [String: Any] {
             dist = (1...10).map { Int(number(d[String($0)]) ?? 0) }
             if dist.reduce(0, +) == 0 { dist = [] }
         }
@@ -69,7 +79,10 @@ enum TraktRatings206 {
         var seen = Set<String>()
         for c in containers {
             for (key, name) in externalSources where !seen.contains(name) {
-                if let (v, vv) = external(c[key]) { ext.append(.init(source: name, value: v, votes: vv)); seen.insert(name) }
+                if let x = external(c[key]) {
+                    ext.append(.init(source: name, value: x.value, votes: x.votes, audience: name == "Rotten Tomatoes" ? x.audience : nil))
+                    seen.insert(name)
+                }
             }
         }
         guard score > 0 || votes > 0 || !ext.isEmpty else { return nil }

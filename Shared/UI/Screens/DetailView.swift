@@ -1524,6 +1524,10 @@ struct DetailView: View {
                                 Text(x.source).font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
                             }
                             Text(TraktRatings206.externalText(source: x.source, value: x.value)).font(.system(size: tvScaled(22), weight: .bold))
+                            if let aud = x.audience {   // Rotten Tomatoes: criticus-% hierboven, publiek-% eronder
+                                Text(L("Audience") + " " + TraktRatings206.externalText(source: x.source, value: aud))
+                                    .font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                            }
                         }
                     }
                 }
