@@ -15,6 +15,7 @@ PAGE = (HERE / "page.html").as_uri()
 
 PHONE = ["home", "guide", "detail", "profiles", "categories", "devices"]
 TVS = ["home", "guide", "detail", "profiles", "categories", "login"]
+DUO = ["home", "guide", "categories", "devices"]  # detail en profiles breken op 626 pt in de recreatie: niet gebruikt
 MAC = ["home", "guide", "detail", "categories", "devices"]
 LOCALES = {"nl": "nl-NL", "en": "en-US"}
 
@@ -25,6 +26,9 @@ for lang, loc in LOCALES.items():
         JOBS += [("iphone", k, 1206, 2622, "a", s / "iphone-6.3" / f"{i:02d}_{k}_1206x2622.png", lang),
                  ("iphone", k, 1179, 2556, "a", s / "iphone-6.1" / f"{i:02d}_{k}_1179x2556.png", lang),
                  ("ipad", k, 2064, 2752, "a", s / "ipad-13" / f"{i:02d}_{k}_2064x2752.png", lang)]
+    # build 202: iPhone Duo, binnenscherm (2007x2853); upload in App Store Connect kan nog niet (zie screenshots/IPHONE_DUO.md)
+    for i, k in enumerate(DUO, 1):
+        JOBS += [("duo", k, 2007, 2853, "a", s / "iphone-duo-inner" / f"{i:02d}_{k}_2007x2853.png", lang)]
     for i, k in enumerate(TVS, 1):
         JOBS += [("tv", k, 3840, 2160, "a", s / "appletv" / f"{i:02d}_{k}_3840x2160.png", lang),
                  ("tv", k, 1920, 1080, "a", s / "appletv" / f"{i:02d}_{k}_1920x1080.png", lang)]
@@ -43,7 +47,7 @@ def main():
     import sys
     only = sys.argv[1:]  # optioneel: filter op deel van het pad
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(executable_path=__import__('os').environ.get('CHROME') or None)
         for st, shot, w, h, v, path, lang in JOBS:
             if only and not any(o in str(path) for o in only):
                 continue

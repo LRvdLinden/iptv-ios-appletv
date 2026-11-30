@@ -66,8 +66,8 @@ op gebouwd is. Geen `defaultTabBarPlacement(.sidebar)`: Apple raadt aan de stand
 ## App Store-screenshots
 
 Voor de iPhone Duo vraagt App Store Connect (Screenshot specifications) eigen maten. Volgens de schermen:
-binnenscherm **1878×2670** (portret) / **2670×1878** (landschap) en buitenscherm **1398×2034** / **2034×1398**.
-Controleer in App Store Connect welke van de twee als verplichte maat geldt; nog niet gemaakt.
+binnenscherm **2007×2853** (portret) / **2853×2007** (landschap) en buitenscherm **1398×2034** / **2034×1398**.
+Optioneel tot april 2027; uploaden kan nog niet (Apple: later dit jaar). Binnenscherm-set staat in `AppStore/screenshots/*/iphone-duo-inner/` (zie `AppStore/screenshots/IPHONE_DUO.md`).
 
 ## Build 202 (versie 1.1.4): controle tegen de officiële documentatie en aanvullingen
 
