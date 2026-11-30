@@ -18,11 +18,15 @@ jobs:
           REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
           python3 - <<'PY'
-          import os, json, urllib.request
+          import os, json, urllib.request, urllib.error
           API = f"https://api.supabase.com/v1/projects/{os.environ['REF']}/database/query"
           q = open(".github/account-check.sql").read()
           req = urllib.request.Request(API, data=json.dumps({"query": q}).encode(), headers={"Authorization": "Bearer " + os.environ["TOKEN"], "content-type": "application/json"})
-          rows = json.load(urllib.request.urlopen(req, timeout=120))
+          try:
+              rows = json.load(urllib.request.urlopen(req, timeout=120))
+          except urllib.error.HTTPError as e:
+              print("::error title=sql::" + e.read().decode()[:600].replace("\n", " "))
+              raise
           r = rows[0] if isinstance(rows, list) and rows else {}
           print("::notice title=aantallen::" + "; ".join(f"{k}={json.dumps(v) if isinstance(v, (dict, list)) else v}" for k, v in r.items()))
           PY
