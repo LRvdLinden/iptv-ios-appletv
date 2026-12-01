@@ -1,9 +1,17 @@
 [
   {
-    "build": 209,
+    "build": 210,
     "version": "1.1.5",
     "date": "2026-12-01",
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Nieuw: elke pagina van bingr.online heeft nu een eigen afbeelding met het Bingr-logo voor als je een link deelt (WhatsApp, iMessage, sociale media en zoekresultaten).",
+        "en": "New: every page on bingr.online now has its own image with the Bingr logo for when you share a link (WhatsApp, iMessage, social media and search results)."
+      },
       {
         "type": "improved",
         "platforms": [
