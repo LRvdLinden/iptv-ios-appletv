@@ -306,7 +306,7 @@ struct LifetimePurchaseRows: View {
 
 // MARK: - Welkomstscherm na de overgang (aanvulling 1: eerst betalen, dan het account)
 
-/// Nog niet ingelogd en de overgang is voorbij: Koop Lifetime (StoreKit, als de publieke config `iap.apple` meldt),
+/// Nog niet ingelogd en de overgang is voorbij: "Kies een plan" (build 209; StoreKit-aankoop van Lifetime, als de publieke config `iap.apple` meldt),
 /// Ik heb al een account en Herstel aankopen. Na een aankoop komt meteen Account maken (zie `AuthView`).
 struct BuyFirstWelcomeView: View {
     let onHaveAccount: () -> Void
@@ -319,19 +319,27 @@ struct BuyFirstWelcomeView: View {
                 VStack(alignment: .leading, spacing: tvScaled(16)) {
                     HStack(spacing: tvScaled(12)) {
                         LifetimeBadge(size: tvScaled(34))
-                        Text(L("Bingr is Lifetime only"))
+                        Text(L("Choose your plan"))
                             .font(.system(size: tvScaled(28), weight: .bold))
                             .foregroundStyle(.white)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(L("Buy Lifetime once, then create your Bingr account. Already have an account? Sign in."))
+                    Text(L("Choose a plan, then create your Bingr account. Already have an account? Sign in."))
                         .font(.system(size: tvScaled(15)))
                         .foregroundStyle(Theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: tvScaled(10)) {
                         if Welcome167.showBuy(store.publicConfig, productLoaded: store.productLoaded) {
-                            WideButton(title: buyTitle(store), icon: "cart", prominent: true) {
-                                Task { await store.purchase(origin: "welcome") }
+                            // build 209: "Kies een plan", zonder prijs en zonder het woord Lifetime. Apple: geen link of QR
+                            // naar het web. Zonder account kan het plankeuze-scherm (PremiumPaywall) niet: kopen hangt
+                            // daar aan het account (appAccountToken, `entitlements.premium`). Dus de StoreKit-aankoop
+                            // van Lifetime (zonder account), daarna "Account maken" (zie `Welcome167.primaryAction`).
+                            WideButton(title: L("Choose a plan"), icon: "list.bullet.rectangle", prominent: true) {
+                                switch Welcome167.primaryAction(signedIn: AccountService.shared.isSignedIn,
+                                                                premiumEnabled: store.premiumPublic?.enabled == true) {
+                                case .lifetimePurchase: Task { await store.purchase(origin: "welcome") }
+                                case .createAccountFirst: onHaveAccount()
+                                }
                             }
                         }
                         WideButton(title: L("I already have an account"), icon: "person.crop.circle") { onHaveAccount() }

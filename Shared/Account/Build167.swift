@@ -266,6 +266,19 @@ enum Welcome167 {
         (c?.iapApple ?? false) && productLoaded
     }
 
+    enum PrimaryAction: Equatable {
+        /// StoreKit-aankoop van Lifetime zonder account (daarna "Account maken")
+        case lifetimePurchase
+        /// Premium staat aan: plannen kopen hangt aan een account, dus eerst het account (daarna "Kies je plan")
+        case createAccountFirst
+    }
+
+    /// build 209: wat de hoofdknop "Kies een plan" doet op het welkomstscherm (Apple: nooit een link of QR naar het web).
+    /// Het plankeuze-scherm (PremiumPaywall) kan alleen met een account; zonder account dus de Lifetime-aankoop.
+    static func primaryAction(signedIn: Bool, premiumEnabled: Bool) -> PrimaryAction {
+        premiumEnabled && !signedIn ? .createAccountFirst : .lifetimePurchase
+    }
+
     /// `appAccountToken` voor een aankoop: ingelogd de account-id, anders de bewaarde (of een nieuwe)
     /// `pendingAccountToken`. `store` = de nieuwe token moet bewaard worden.
     static func purchaseToken(userID: String?, pending: String?, make: () -> UUID) -> (token: UUID, store: Bool)? {
