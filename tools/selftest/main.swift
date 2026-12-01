@@ -2307,6 +2307,11 @@ do {
     check(!Welcome167.showBuy(c, productLoaded: false), "167+: zonder product geen koopknop")
     check(!Welcome167.showBuy(off, productLoaded: true), "167+: zonder iap geen koopknop")
 
+    // build 209: hoofdknop "Kies een plan"
+    eq(Welcome167.primaryAction(signedIn: false, premiumEnabled: false), .lifetimePurchase, "209: zonder Premium en account = Lifetime via StoreKit")
+    eq(Welcome167.primaryAction(signedIn: false, premiumEnabled: true), .createAccountFirst, "209: Premium aan, geen account = eerst account")
+    eq(Welcome167.primaryAction(signedIn: true, premiumEnabled: true), .lifetimePurchase, "209: ingelogd = StoreKit-aankoop")
+
     let uid = "3f1c2a9e-8b7d-4e6f-9a10-5b4c3d2e1f00"
     let fresh = UUID()
     let a1 = Welcome167.purchaseToken(userID: uid, pending: nil, make: { fresh })
