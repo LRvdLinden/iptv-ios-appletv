@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.5 · Build 209
+## Versie 1.1.5 · Build 210
 _1 december 2026_
 
 ### Alle apps en de website
@@ -18,6 +18,12 @@ _1 december 2026_
 **Verbeterd**
 
 - Verbeterd: het welkomscherm bij de eerste start heet nu Kies je plan, met de knop Kies een plan in plaats van Koop Lifetime met een prijs. Op Android, Android TV en web opent de knop bingr.online/upgrade.
+
+### Website
+
+**Nieuw**
+
+- Nieuw: elke pagina van bingr.online heeft nu een eigen afbeelding met het Bingr-logo voor als je een link deelt (WhatsApp, iMessage, sociale media en zoekresultaten).
 
 ## Versie 1.1.4 · Build 207
 _30 november 2026_
