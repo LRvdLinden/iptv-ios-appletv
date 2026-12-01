@@ -119,6 +119,9 @@ jobs:
       - name: Unittests (deelpreview)
         # blokkeert de deploy: validatie (type/id/q/y), TMDB-antwoord -> metadata (nl met terugval en, afbeeldingen), limiet
         run: deno test supabase/functions/title-meta/title_meta_test.ts
+      - name: Unittests (splash-covers)
+        # build 211, blokkeert de deploy: top 10 uit TMDB-trending, alleen met geldige poster, geen dubbele, week, te weinig = geen antwoord
+        run: deno test supabase/functions/splash-covers/splash_covers_test.ts
       - name: Unittests (verplichte update)
         # build 201, blokkeert de deploy: platformgroepen (web en Windows niet), invoer, standaard uit, verplicht = aan en build
         # kleiner dan het minimum, standaardlinks, kapotte instellingen, limiet
@@ -1219,6 +1222,10 @@ jobs:
       - name: Edge Function title-meta
         if: steps.check.outputs.skip != '1'
         run: supabase functions deploy title-meta --project-ref "$REF" --no-verify-jwt --use-api
+      - name: Edge Function splash-covers
+        if: steps.check.outputs.skip != '1'
+        # build 211: openbaar, geen login; de top 10 films en series van de week (TMDB) voor splash en inlogscherm van de apps
+        run: supabase functions deploy splash-covers --project-ref "$REF" --no-verify-jwt --use-api
       - name: Edge Function app-update
         if: steps.check.outputs.skip != '1'
         run: |

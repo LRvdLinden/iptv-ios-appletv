@@ -1,9 +1,23 @@
 [
   {
-    "build": 210,
+    "build": 211,
     "version": "1.1.5",
     "date": "2026-12-01",
     "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "server"
+        ],
+        "nl": "De intro en het inlogscherm tonen nu de echte covers van de 10 populairste films en 10 populairste series van de week, ook als je nog geen afspeellijst hebt. De lijst wordt elke dag ververst.",
+        "en": "The intro and the sign-in screen now show the real covers of this week's 10 most popular movies and 10 most popular series, even if you have not added a playlist yet. The list refreshes every day."
+      },
       {
         "type": "new",
         "platforms": [

@@ -184,13 +184,18 @@ private struct FallingCover: View {
 enum SplashPosters {
     private static let key = "splash.posters"
 
+    /// Build 211: eerst de top 10 films en series van de week (server `splash-covers`), anders covers uit je eigen bibliotheek.
     static func load() -> [URL?] {
-        (UserDefaults.standard.stringArray(forKey: key) ?? []).shuffled().compactMap { URL(string: $0) }
+        let top = SplashCovers211.stored()
+        if !top.isEmpty { return top.shuffled() }
+        return (UserDefaults.standard.stringArray(forKey: key) ?? []).shuffled().compactMap { URL(string: $0) }
     }
 
     /// Build 130: de covers voor de intro vooraf laden (eerst uit de URL-cache), verkleinen en decoderen, allemaal
     /// buiten de main thread. Wat na `deadline` seconden nog niet binnen is, wordt een gekleurde kaart.
     static func preload(count: Int, maxPixel: Int, deadline: Double) async -> [CGImage] {
+        // build 211: allereerste start (nog geen lijst): even proberen de top 10 op te halen; anders op de achtergrond verversen
+        if SplashCovers211.stored().isEmpty { _ = await SplashCovers211.refresh(timeout: max(deadline, 1.5)) } else { SplashCovers211.refreshInBackground() }
         let urls = Array(load().prefix(count).compactMap { $0 })
         guard !urls.isEmpty else { return [] }
         return await Task.detached(priority: .userInitiated) { () -> [CGImage] in
