@@ -1,5 +1,49 @@
 [
   {
+    "build": 220,
+    "version": "1.1.7",
+    "date": "2026-12-02",
+    "builds": {
+      "ios": 220,
+      "ipados": 220,
+      "tvos": 220,
+      "macos": 220,
+      "android": 220,
+      "androidtv": 220,
+      "web": 220
+    },
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet of als serie in plaats van film staat.",
+        "en": "Fixed: a title in My List, favourites or Continue Watching whose server was removed is now also found on your other servers when it is named slightly differently or listed as a series instead of a movie."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "android",
+          "androidtv"
+        ],
+        "nl": "Opgelost: een titel in Mijn lijst, favorieten of Verder kijken van een server die je hebt verwijderd, wordt nu ook gevonden op je andere servers als hij daar net anders heet (bijvoorbeeld zonder het label ‘NF - ’ of met een ondertitel).",
+        "en": "Fixed: a title in My List, favorites or Continue watching from a server you removed is now also found on your other servers when it is named slightly differently there (for example without the ‘NF - ’ label or with a subtitle)."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Opgelost: een titel uit Mijn lijst, favorieten of Verder kijken van een server die is verwijderd, wordt nu ook op je andere servers gevonden als de oude server een label voor de titel zette (bijvoorbeeld 'PRM - Titel').",
+        "en": "Fixed: a title in My List, favorites or Continue watching from a server that was removed is now also found on your other servers when the old server put a label in front of the title (for example 'PRM - Title')."
+      }
+    ]
+  },
+  {
     "build": 219,
     "version": "1.1.6",
     "date": "2026-12-02",
