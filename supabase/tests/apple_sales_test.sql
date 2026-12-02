@@ -62,6 +62,35 @@ update public.app_settings set value = '{"USD": 0.9}'::jsonb where key = 'fx_rat
 select pg_temp.ok((public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'all')->>'gross')::int = 1996 + 898, 'met koers: 2 × 4,99 × 0,9');
 select pg_temp.ok(public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'all')->'unconverted' = '[]'::jsonb, 'alles omgerekend');
 select pg_temp.ok((public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'test')->>'units')::int = 0, 'testmodus: geen Apple-rapport');
+
+-- dagkoersen (apple_fx_daily): per rapportdag, een handmatige koers gaat voor, terugval hoogstens 10 dagen
+update public.app_settings set value = '{}'::jsonb where key = 'fx_rates';
+select pg_temp.ok(public.bingr_apple_fx_missing() = '[{"date": "2026-11-03", "currencies": ["USD"]}]'::jsonb, 'ontbrekende koersen: USD op 3 nov');
+select pg_temp.ok(public.bingr_apple_fx_put('[{"date":"2026-11-03","currency":"usd","eur_per_unit":0.86}]'::jsonb) = 1, 'dagkoers opgeslagen');
+select pg_temp.ok(public.bingr_apple_fx_missing() = '[]'::jsonb, 'niets ontbreekt meer');
+select pg_temp.ok((public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'all')->>'gross')::int = 1996 + 858, 'dagkoers: 2 × 4,99 × 0,86');
+select pg_temp.ok(public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'all')->'unconverted' = '[]'::jsonb, 'met dagkoers alles omgerekend');
+update public.app_settings set value = '{"USD": 0.9}'::jsonb where key = 'fx_rates';
+select pg_temp.ok((public.bingr_apple_sales_sum('2026-11-01', '2026-11-08', 'all')->>'gross')::int = 1996 + 898, 'handmatige koers gaat voor de dagkoers');
+update public.app_settings set value = '{}'::jsonb where key = 'fx_rates';
+select pg_temp.ok(public.bingr_apple_rate('USD', '2026-11-12', '{}'::jsonb) = 0.86, 'terugval: 9 dagen oude koers');
+select pg_temp.ok(public.bingr_apple_rate('USD', '2026-11-13', '{}'::jsonb) is null, 'terugval: 10 dagen is te oud');
+select pg_temp.ok(public.bingr_apple_rate('USD', '2026-11-02', '{}'::jsonb) is null, 'geen koers uit de toekomst');
+select pg_temp.ok(public.bingr_apple_rate('eur', '2026-11-03', '{}'::jsonb) = 1, 'EUR is 1');
+select pg_temp.ok(public.bingr_apple_fx_put('[{"date":"2026-11-03","currency":"USD","eur_per_unit":0.87}]'::jsonb) = 1, 'opnieuw opslaan: 1 rij');
+select pg_temp.ok((select eur_per_unit from public.apple_fx_daily where currency = 'USD') = 0.87, 'opnieuw opslaan overschrijft');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_apple_fx_put('[{"date":"2026-11-04","currency":"GBP","eur_per_unit":1.1},{"date":"2026-11-04","currency":"EUR","eur_per_unit":1}]'::jsonb)$q$)
+  and not exists (select 1 from public.apple_fx_daily where currency = 'GBP'), 'EUR als koers = fout, alles of niets');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_apple_fx_put('[{"date":"2026-11-04","currency":"GBP","eur_per_unit":0}]'::jsonb)$q$), 'koers 0 = fout');
+select pg_temp.ok(pg_temp.fails($q$select public.bingr_apple_fx_put('{"a":1}'::jsonb)$q$), 'geen lijst = fout');
+select pg_temp.ok((select v->'fx_daily'->'USD'->>'date' from (select public.bingr_admin_revenue_apple(array['2026-11-02'::timestamptz, '2026-11-05'], 'all', '[]'::jsonb) v) x) = '2026-11-03', 'beheer toont laatste dagkoers');
+select pg_temp.ok((select (r->>'rate')::numeric from jsonb_array_elements(public.bingr_admin_apple_sales_rows('2026-11-01', '2026-11-08', 'all')) r where r->>'customer_currency' = 'USD') = 0.87, 'CSV: gebruikte koers');
+select pg_temp.ok(not has_table_privilege('anon', 'public.apple_fx_daily', 'select') and not has_table_privilege('authenticated', 'public.apple_fx_daily', 'select')
+  and not has_function_privilege('authenticated', 'public.bingr_apple_fx_put(jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.bingr_apple_fx_missing(int)', 'execute')
+  and has_function_privilege('service_role', 'public.bingr_apple_fx_put(jsonb)', 'execute')
+  and (select relrowsecurity from pg_class where oid = 'public.apple_fx_daily'::regclass), 'dagkoersen: alleen de service role');
+update public.app_settings set value = '{"USD": 0.9}'::jsonb where key = 'fx_rates';
 -- moment: 12:00 Nederlandse tijd van de rapportdag
 select pg_temp.ok((select min(at) from public.bingr_apple_sales_rows('all')) = '2026-11-03 11:00:00+00', '12:00 NL-tijd (wintertijd)');
 select pg_temp.ok((public.bingr_apple_sales_sum('2026-11-03 11:00+00', '2026-11-03 11:00:01+00', 'all')->>'units')::int = 6

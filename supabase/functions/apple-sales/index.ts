@@ -8,6 +8,7 @@
 //   {action: "notifications"}       -> inhaalronde: mislukte App Store Server Notifications van de laatste 7 dagen (Get Notification
 //                                      History, Production en Sandbox) alsnog verwerken -> {configured, found, processed, duplicate, failed, errors}
 //                                      (elke 6 uur via pg_cron bingr-apple-notify-catchup)
+//   {action: "fx"}                  -> ontbrekende dagkoersen (ECB via frankfurter.app) ophalen voor de verkoopdagen (ook bij run/backfill)
 //   {action: "connect"}             -> momentopname van Bingr uit de App Store Connect API (alleen lezen): versies en reviewstatus, builds,
 //                                      TestFlight, klantreviews, producten, analytics -> {configured, app, versions, builds, testflight, reviews,
 //                                      products, analytics} met per sectie {ok:true,…} of {ok:false,error} (beheer, tab App Store)
@@ -19,6 +20,7 @@ import {
   ascConfig, ascJwt, dailyDays, type DayResult, fetchDay, importAscKey, rangeDays, type SalesRow, summarizeRun, syncDays, throughDate,
 } from "../_shared/asc.ts";
 import { sameSecret } from "../newsletter/logic.ts";
+import { type FxRow, type MissingDay, syncFx } from "../_shared/fx_daily.ts";
 import { catchUp } from "../_shared/apple_api.ts";
 import { ascGetter, snapshot } from "../_shared/asc_connect.ts";
 import { processNotification } from "../_shared/apple_notify.ts";
@@ -37,6 +39,22 @@ async function status() {
   const { data, error } = await admin.from("app_settings").select("value").eq("key", "apple_sales_status").maybeSingle();
   if (error) throw new Error("status");
   return (data?.value ?? {}) as Record<string, unknown>;
+}
+
+// Dagkoersen: per rapportdag de koers van die dag (apple_fx_daily). Nooit fataal: bij een fout blijft een rij "niet omgerekend".
+async function fxStep(max = 60): Promise<{ days: number; stored: number; failed: number }> {
+  try {
+    const { data, error } = await admin.rpc("bingr_apple_fx_missing", { p_limit: max });
+    if (error || !Array.isArray(data)) return { days: 0, stored: 0, failed: 0 };
+    const r = await syncFx(data as MissingDay[], fetch, async (rows: FxRow[]) => {
+      const { error: e } = await admin.rpc("bingr_apple_fx_put", { p_rows: rows });
+      if (e) throw new Error("fx");
+    }, max);
+    console.log("apple-sales", "fx", r.days, r.stored, r.failed);
+    return r;
+  } catch {
+    return { days: 0, stored: 0, failed: 0 };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -61,6 +79,7 @@ Deno.serve(async (req) => {
       console.log("apple-sales", "notifications", r.found, r.processed, r.duplicate, r.failed, r.errors.join(","));
       return json(r);
     }
+    if (action === "fx") return json({ configured: !!cfg, fx: await fxStep(400) });
     if (action === "connect") {
       if (!cfg) return json({ configured: false });
       const snap = await snapshot(await ascGetter(cfg));
@@ -86,8 +105,9 @@ Deno.serve(async (req) => {
     const { error } = await admin.rpc("bingr_apple_sales_status_set", { p_through: through, p_run: run });
     if (error) console.error("apple-sales", "status niet opgeslagen");
     // 401 van Apple = sleutel, rol of issuer klopt niet: dat moet het beheer zien
+    const fx = await fxStep();
     const auth = results.some((r) => r.http === 401 || r.http === 403);
-    return json({ configured: true, days: days.length, ...sum, through, ...(auth ? { error: "asc_unauthorized" } : {}) });
+    return json({ configured: true, days: days.length, ...sum, through, fx, ...(auth ? { error: "asc_unauthorized" } : {}) });
   } catch (e) {
     const m = e instanceof Error && /^(asc_key_invalid|store|status)$/.test(e.message) ? e.message : "server_error";
     console.error("apple-sales", action, m);

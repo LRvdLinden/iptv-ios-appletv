@@ -1,9 +1,27 @@
 [
   {
-    "build": 215,
+    "build": 216,
     "version": "1.1.6",
     "date": "2026-12-02",
+    "builds": {
+      "ios": 212,
+      "ipados": 212,
+      "tvos": 212,
+      "macos": 212,
+      "android": 212,
+      "androidtv": 212,
+      "web": 215,
+      "server": 216
+    },
     "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Verbeterd: de omzet uit de App Store in het beheer rekent buitenlandse verkopen nu om met de koers van de dag van de verkoop (ECB-dagkoersen), in plaats van met een vaste koers. Oude bedragen verschuiven daardoor niet meer als de koers verandert.",
+        "en": "Improved: App Store revenue in the admin now converts foreign sales at the exchange rate of the day of the sale (ECB daily rates) instead of a fixed rate, so past amounts no longer shift when the rate changes."
+      },
       {
         "type": "fixed",
         "platforms": [

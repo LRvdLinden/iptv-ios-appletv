@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.6 · Build 215
+## Versie 1.1.6 · Build 216
 _2 december 2026_
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Server
@@ -29,6 +29,7 @@ _2 december 2026_
 
 **Verbeterd**
 
+- Verbeterd: de omzet uit de App Store in het beheer rekent buitenlandse verkopen nu om met de koers van de dag van de verkoop (ECB-dagkoersen), in plaats van met een vaste koers. Oude bedragen verschuiven daardoor niet meer als de koers verandert.
 - Verbeterd: aankopen en terugbetalingen via de App Store worden nu ook verwerkt als Apple een melding niet kon afleveren: de server haalt gemiste meldingen elke 6 uur alsnog op bij Apple (ook van testaankopen). Meldingen voor een andere app worden genegeerd.
 
 **Opgelost**

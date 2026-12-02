@@ -165,7 +165,7 @@ jobs:
       - name: Unittests (Apple-omzet, App Store Connect)
         # blokkeert de deploy: JWT ES256 (zelfgemaakte testsleutel, max. 20 min), URL van het dagrapport, gzip + TSV, het filter
         # op de in-app aankoop, samenvoegen (verkoop/terugbetaling), omrekenen naar EUR, 404 = geen fout; verzonnen regels
-        run: deno test supabase/functions/_shared/asc_test.ts
+        run: deno test supabase/functions/_shared/asc_test.ts supabase/functions/_shared/fx_daily_test.ts
       - name: Unittests (statuspagina)
         continue-on-error: true
         run: |
@@ -279,8 +279,8 @@ jobs:
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
           sudo -u postgres bash supabase/tests/premium_test.sh
       - name: Unittests (Apple-omzet - database)
-        # blokkeert de deploy: apple_sales_daily (een dag overschrijven, alles of niets), bijgewerkt t/m, omrekenen met vaste
-        # koersen (zonder koers apart), series en bereiken voor de tab Omzet, website apart (web_*), gekoppelde aankopen,
+        # blokkeert de deploy: apple_sales_daily (een dag overschrijven, alles of niets), bijgewerkt t/m, omrekenen met dagkoersen en
+        # handmatige koersen (zonder koers apart), series en bereiken voor de tab Omzet, website apart (web_*), gekoppelde aankopen,
         # het totaal voor het overzicht en de rechten (alleen de service role); tijdelijke database
         run: |
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
@@ -2217,6 +2217,11 @@ jobs:
               code, run = post({"x-apple-sales-secret": sec}, {"action": "run"})
               if code == 200: print(f"::notice::Apple-omzet opgehaald: {run.get('ok', 0)} dagen met rapport, {run.get('empty', 0)} zonder verkopen, {run.get('not_ready', 0)} nog niet klaar, {run.get('failed', 0)} mislukt{'; App Store Connect weigert de sleutel (rol Sales of Finance nodig)' if run.get('error') == 'asc_unauthorized' else ''}")
               else: print(f"::warning::Apple-omzet ophalen gaf HTTP {code} ({run.get('error', '')})")
+              # dagkoersen (ECB via frankfurter.app) voor alle verkoopdagen zonder koers; niet fataal, alleen aantallen
+              code, fxr = post({"x-apple-sales-secret": sec}, {"action": "fx"})
+              fx = fxr.get("fx") if isinstance(fxr, dict) and isinstance(fxr.get("fx"), dict) else {}
+              if code == 200: print(f"::notice::Apple-dagkoersen: {fx.get('days', 0)} dagen bekeken, {fx.get('stored', 0)} koersen opgeslagen, {fx.get('failed', 0)} dagen mislukt (volgende ronde opnieuw)")
+              else: print(f"::warning::Apple-dagkoersen ophalen gaf HTTP {code}")
               # Eenmalig terugvullen: de laatste 365 dagen (t/m gisteren), van nieuw naar oud in stukken van 31 dagen. De
               # markering app_settings.apple_sales_backfill {from, to, next_to, done_at} onthoudt hoe ver hij is: na een
               # mislukt stuk of na 5 minuten gaat de volgende deploy verder; met done_at gebeurt het niet meer, behalve met

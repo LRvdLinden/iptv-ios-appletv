@@ -6356,8 +6356,8 @@ create unique index if not exists apple_sales_daily_key
 create index if not exists apple_sales_daily_date_idx on public.apple_sales_daily (date);
 alter table public.apple_sales_daily enable row level security;
 revoke all on public.apple_sales_daily from anon, authenticated;
--- Instellingen (in te stellen in het beheer, actie revenue_apple_set): fx_rates = vaste koersen, EUR per 1 eenheid
--- ({"USD": 0.92, …}; geen externe koers-API), apple_commission = commissie van Apple in % van de prijs zonder btw (15 =
+-- Instellingen (in te stellen in het beheer, actie revenue_apple_set): fx_rates = handmatige koersen die voorgaan, EUR per 1 eenheid
+-- ({"USD": 0.92, …}; zonder die koers geldt de dagkoers uit apple_fx_daily, zie hieronder), apple_commission = commissie van Apple in % van de prijs zonder btw (15 =
 -- Small Business Program, anders 30). Een bestaande waarde blijft staan.
 insert into public.app_settings (key, value) values ('fx_rates', '{}'::jsonb), ('apple_commission', '{"rate": 15}'::jsonb)
 on conflict (key) do nothing;
@@ -6408,6 +6408,55 @@ create or replace function public.bingr_apple_fx() returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce((select value from public.app_settings where key = 'fx_rates' and jsonb_typeof(value) = 'object'), '{}'::jsonb)
 $$;
+-- Dagkoersen (ECB via frankfurter.app, door apple-sales opgehaald): EUR per 1 eenheid, per rapportdag. Zo telt elke
+-- verkoop mee tegen de koers van zijn eigen dag en veranderen oude euro-bedragen niet meer. Alleen de service role.
+create table if not exists public.apple_fx_daily (
+  date         date not null,
+  currency     text not null check (currency ~ '^[A-Z]{3}$' and currency <> 'EUR'),
+  eur_per_unit numeric(18, 8) not null check (eur_per_unit > 0 and eur_per_unit < 100000),
+  fetched_at   timestamptz not null default now(),
+  primary key (date, currency)
+);
+alter table public.apple_fx_daily enable row level security;
+revoke all on public.apple_fx_daily from anon, authenticated;
+-- Koers voor een valuta op een dag: EUR = 1; een handmatige koers uit fx_rates gaat voor; anders de laatste dagkoers op of
+-- vóór die dag (hoogstens 10 dagen terug, voor weekenden en feestdagen); zonder koers null (apart tonen).
+create or replace function public.bingr_apple_rate(p_currency text, p_day date, p_rates jsonb) returns numeric
+language sql stable set search_path = '' as $$
+  select case when upper(p_currency) = 'EUR' then 1::numeric
+              when jsonb_typeof(p_rates -> upper(p_currency)) = 'number' and (p_rates ->> upper(p_currency))::numeric > 0
+                then (p_rates ->> upper(p_currency))::numeric
+              else (select d.eur_per_unit from public.apple_fx_daily d
+                     where d.currency = upper(p_currency) and d.date <= p_day and d.date > p_day - 10 order by d.date desc limit 1)
+         end
+$$;
+-- Dagkoersen opslaan: [{date, currency, eur_per_unit}], alles of niets (een ongeldige rij = fout), max. 2000, idempotent.
+create or replace function public.bingr_apple_fx_put(p_rows jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 2000 then
+    raise exception 'bad_apple_fx' using errcode = '22023';
+  end if;
+  insert into public.apple_fx_daily (date, currency, eur_per_unit)
+  select (r->>'date')::date, upper(r->>'currency'), round((r->>'eur_per_unit')::numeric, 8)
+    from jsonb_array_elements(p_rows) r
+  on conflict (date, currency) do update set eur_per_unit = excluded.eur_per_unit, fetched_at = now();
+  get diagnostics n = row_count;
+  return n;
+end $$;
+-- Welke dagkoersen ontbreken nog: per rapportdag (gisteren of eerder) de valuta's (klantprijs of opbrengst, niet EUR) van
+-- de verkooprijen zonder koers voor precies die dag. Nieuwste dagen eerst, max. p_limit dagen.
+create or replace function public.bingr_apple_fx_missing(p_limit int default 60) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('date', d, 'currencies', c) order by d desc), '[]'::jsonb)
+    from (select x.date d, jsonb_agg(distinct x.cur order by x.cur) c
+            from (select s.date, v.cur from public.apple_sales_daily s
+                    cross join lateral (values (s.customer_currency), (s.proceeds_currency)) v(cur)
+                   where v.cur <> 'EUR' and s.date < current_date) x
+           where not exists (select 1 from public.apple_fx_daily f where f.date = x.date and f.currency = x.cur)
+           group by x.date order by x.date desc limit greatest(1, least(coalesce(p_limit, 60), 400))) y
+$$;
 create or replace function public.bingr_apple_commission() returns numeric
 language sql stable security definer set search_path = public as $$
   select coalesce((select case when (value->>'rate') ~ '^\d{1,2}(\.\d{1,2})?$' and (value->>'rate')::numeric <= 50
@@ -6421,11 +6470,13 @@ returns table (at timestamptz, day date, kind text, country text, units int, gro
 language sql stable security definer set search_path = public as $$
   with fx as (select public.bingr_apple_fx() r)
   select (s.date + time '12:00') at time zone 'Europe/Amsterdam', s.date, s.kind, s.country, s.units,
-         round(s.units * public.bingr_apple_eur(s.customer_price, s.customer_currency, fx.r) * 100)::bigint,
-         round(s.units * public.bingr_apple_eur(s.developer_proceeds, s.proceeds_currency, fx.r) * 100)::bigint,
-         public.bingr_apple_eur(1, s.customer_currency, fx.r) is not null and public.bingr_apple_eur(1, s.proceeds_currency, fx.r) is not null,
+         round(s.units * s.customer_price * c.cr * 100)::bigint,
+         round(s.units * s.developer_proceeds * c.pr * 100)::bigint,
+         c.cr is not null and c.pr is not null,
          s.customer_currency, s.proceeds_currency, s.customer_price, s.developer_proceeds
     from public.apple_sales_daily s cross join fx
+    cross join lateral (select public.bingr_apple_rate(s.customer_currency, s.date, fx.r) cr,
+                               public.bingr_apple_rate(s.proceeds_currency, s.date, fx.r) pr) c
    where coalesce(p_mode, 'all') not in ('test', 'web_test')
 $$;
 -- Totalen van één tijdvak (eurocent): verkopen en terugbetalingen apart, wat niet om te rekenen is per valuta, per land, en
@@ -6441,7 +6492,7 @@ language sql stable security definer set search_path = public as $$
     'refunds', coalesce((select sum(gross) from s where ok and kind = 'refund'), 0),
     'refund_proceeds', coalesce((select sum(proceeds) from s where ok and kind = 'refund'), 0),
     'unconverted', (select coalesce(jsonb_agg(jsonb_build_object('currency', c, 'units', u, 'refund_units', ru) order by c), '[]'::jsonb)
-                      from (select case when public.bingr_apple_eur(1, s.customer_currency, fx.r) is null then s.customer_currency else s.proceeds_currency end c,
+                      from (select case when public.bingr_apple_rate(s.customer_currency, s.day, fx.r) is null then s.customer_currency else s.proceeds_currency end c,
                                    coalesce(sum(s.units) filter (where s.kind = 'sale'), 0) u, coalesce(sum(s.units) filter (where s.kind = 'refund'), 0) ru
                               from s cross join fx where not s.ok group by 1) x),
     'by_country', (select coalesce(jsonb_agg(jsonb_build_object('key', k, 'count', c, 'gross', g) order by g desc, k), '[]'::jsonb)
@@ -6468,6 +6519,9 @@ begin
   base := format(' from public.bingr_apple_sales_rows(%L) s where s.ok and s.at >= $2 and s.at < $3', p_mode);
   return jsonb_build_object(
     'commission', public.bingr_apple_commission(), 'fx_rates', public.bingr_apple_fx(),
+    'fx_daily', (select coalesce(jsonb_object_agg(l.currency, jsonb_build_object('date', l.date, 'eur_per_unit', l.eur_per_unit)), '{}'::jsonb)
+                   from (select distinct on (currency) currency, date, eur_per_unit from public.apple_fx_daily order by currency, date desc) l),
+    'fx_days', (select count(distinct date) from public.apple_fx_daily),
     'status', (select value from public.app_settings where key = 'apple_sales_status'),
     'rows', (select count(*) from public.apple_sales_daily),
     'first_date', (select min(date) from public.apple_sales_daily), 'last_date', (select max(date) from public.apple_sales_daily),
@@ -6485,7 +6539,7 @@ create or replace function public.bingr_admin_apple_sales_rows(p_from timestampt
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('day', x.day, 'kind', x.kind, 'country', x.country, 'units', x.units,
            'customer_currency', x.customer_currency, 'proceeds_currency', x.proceeds_currency, 'customer_price', x.customer_price,
-           'developer_proceeds', x.developer_proceeds, 'gross', case when x.ok then x.gross end, 'proceeds', case when x.ok then x.proceeds end)
+           'developer_proceeds', x.developer_proceeds, 'rate', public.bingr_apple_rate(x.customer_currency, x.day, public.bingr_apple_fx()), 'gross', case when x.ok then x.gross end, 'proceeds', case when x.ok then x.proceeds end)
            order by x.day, x.kind, x.country), '[]'::jsonb)
     from (select * from public.bingr_apple_sales_rows(p_mode) r
            where p_from is not null and p_to is not null and r.at >= p_from and r.at < p_to order by r.day limit 5000) x
@@ -6499,6 +6553,9 @@ $$;
 revoke all on function public.bingr_apple_sales_put(date, jsonb) from public, anon, authenticated;
 revoke all on function public.bingr_apple_sales_status_set(date, jsonb) from public, anon, authenticated;
 revoke all on function public.bingr_apple_eur(numeric, text, jsonb) from public, anon, authenticated;
+revoke all on function public.bingr_apple_rate(text, date, jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.bingr_apple_fx_put(jsonb) from public, anon, authenticated;
+revoke all on function public.bingr_apple_fx_missing(int) from public, anon, authenticated;
 revoke all on function public.bingr_apple_fx() from public, anon, authenticated, service_role;
 revoke all on function public.bingr_apple_commission() from public, anon, authenticated, service_role;
 revoke all on function public.bingr_apple_sales_rows(text) from public, anon, authenticated, service_role;
@@ -6507,6 +6564,8 @@ revoke all on function public.bingr_apple_sales_total() from public, anon, authe
 revoke all on function public.bingr_admin_revenue_apple(timestamptz[], text, jsonb) from public, anon, authenticated;
 revoke all on function public.bingr_admin_apple_sales_rows(timestamptz, timestamptz, text) from public, anon, authenticated;
 grant execute on function public.bingr_apple_sales_put(date, jsonb) to service_role;
+grant execute on function public.bingr_apple_fx_put(jsonb) to service_role;
+grant execute on function public.bingr_apple_fx_missing(int) to service_role;
 grant execute on function public.bingr_apple_sales_status_set(date, jsonb) to service_role;
 grant execute on function public.bingr_admin_revenue_apple(timestamptz[], text, jsonb) to service_role;
 grant execute on function public.bingr_admin_apple_sales_rows(timestamptz, timestamptz, text) to service_role;
