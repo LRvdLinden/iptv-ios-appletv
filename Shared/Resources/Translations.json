@@ -1465,7 +1465,8 @@
   "Retry search": "أعد المحاولة",
   "Genre": "النوع",
   "Clear filter": "مسح التصفية",
-  "No titles with these genres.": "لا توجد عناوين بهذه الأنواع."
+  "No titles with these genres.": "لا توجد عناوين بهذه الأنواع.",
+  "Adding genres…": "جارٍ إضافة الأنواع…"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2933,7 +2934,8 @@
   "Retry search": "Erneut versuchen",
   "Genre": "Genre",
   "Clear filter": "Filter löschen",
-  "No titles with these genres.": "Keine Titel mit diesen Genres."
+  "No titles with these genres.": "Keine Titel mit diesen Genres.",
+  "Adding genres…": "Genres werden ergänzt…"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4401,7 +4403,8 @@
   "Retry search": "Reintentar",
   "Genre": "Género",
   "Clear filter": "Borrar filtro",
-  "No titles with these genres.": "Ningún título con estos géneros."
+  "No titles with these genres.": "Ningún título con estos géneros.",
+  "Adding genres…": "Añadiendo géneros…"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5869,7 +5872,8 @@
   "Retry search": "Réessayer",
   "Genre": "Genre",
   "Clear filter": "Effacer le filtre",
-  "No titles with these genres.": "Aucun titre avec ces genres."
+  "No titles with these genres.": "Aucun titre avec ces genres.",
+  "Adding genres…": "Ajout des genres…"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7337,7 +7341,8 @@
   "Retry search": "Riprova",
   "Genre": "Genere",
   "Clear filter": "Cancella filtro",
-  "No titles with these genres.": "Nessun titolo con questi generi."
+  "No titles with these genres.": "Nessun titolo con questi generi.",
+  "Adding genres…": "Aggiunta dei generi…"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8805,7 +8810,8 @@
   "Retry search": "Opnieuw proberen",
   "Genre": "Genre",
   "Clear filter": "Filter wissen",
-  "No titles with these genres.": "Geen titels met deze genres."
+  "No titles with these genres.": "Geen titels met deze genres.",
+  "Adding genres…": "Bezig met aanvullen…"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10273,7 +10279,8 @@
   "Retry search": "Spróbuj ponownie",
   "Genre": "Gatunek",
   "Clear filter": "Wyczyść filtr",
-  "No titles with these genres.": "Brak tytułów z tymi gatunkami."
+  "No titles with these genres.": "Brak tytułów z tymi gatunkami.",
+  "Adding genres…": "Uzupełnianie gatunków…"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11741,7 +11748,8 @@
   "Retry search": "Tentar novamente",
   "Genre": "Género",
   "Clear filter": "Limpar filtro",
-  "No titles with these genres.": "Nenhum título com estes géneros."
+  "No titles with these genres.": "Nenhum título com estes géneros.",
+  "Adding genres…": "A adicionar géneros…"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13209,7 +13217,8 @@
   "Retry search": "Tekrar dene",
   "Genre": "Tür",
   "Clear filter": "Filtreyi temizle",
-  "No titles with these genres.": "Bu türlere sahip yapım yok."
+  "No titles with these genres.": "Bu türlere sahip yapım yok.",
+  "Adding genres…": "Türler ekleniyor…"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14677,6 +14686,7 @@
   "Retry search": "重试",
   "Genre": "类型",
   "Clear filter": "清除筛选",
-  "No titles with these genres.": "没有同时属于这些类型的作品。"
+  "No titles with these genres.": "没有同时属于这些类型的作品。",
+  "Adding genres…": "正在补充类型…"
  }
 }

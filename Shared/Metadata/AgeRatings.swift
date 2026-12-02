@@ -35,6 +35,8 @@ final class AgeRatingService: ObservableObject {
 
     /// key: zelfde sleutel als MetadataService ("m|titel|jaar" / "s|titel|jaar"), met de titel zoals in de afspeellijst
     @Published private(set) var cache: [String: AgeInfo] = [:]
+    /// build 218: true zolang de achtergrondronde bij TMDB nog titels aanvult (het genrefilter toont dan "Bezig met aanvullen…")
+    @Published private(set) var isPrefetching = false
     private var inFlight: [String: Task<AgeInfo?, Never>] = [:]
     private let cacheURL = AppDirs.caches
         .appendingPathComponent("age-ratings.json")
@@ -81,7 +83,9 @@ final class AgeRatingService: ObservableObject {
         prefetchKey = key
         prefetchTask?.cancel()
         let known = cache
+        isPrefetching = true
         prefetchTask = Task { [weak self] in
+            defer { if !Task.isCancelled { self?.isPrefetching = false } }
             // werklijst op de achtergrond samenstellen (tienduizenden titels)
             let work: [Job] = await Task.detached(priority: .utility) {
                 var first: [Job] = [], rest: [Job] = []
@@ -115,7 +119,7 @@ final class AgeRatingService: ObservableObject {
                     for await (k, r) in g { if let r { batch[k] = r } }
                 }
                 // in grotere porties doorgeven (aantal of tijd): elke portie laat het leeftijdsfilter opnieuw lopen
-                if batch.count >= 150 || (batch.count > 0 && Date().timeIntervalSince(lastMerge) > 20) || index >= work.count {
+                if batch.count >= 60 || (batch.count > 0 && Date().timeIntervalSince(lastMerge) > 8) || index >= work.count {
                     self?.merge(batch); batch = [:]; lastMerge = Date()
                 }
             }

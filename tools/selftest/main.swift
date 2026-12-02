@@ -4635,6 +4635,14 @@ do {
     eq(GenreFilter217.menu(counts: [0: 0, 1: 4], selected: [0]).map(\.genre), [1, 0], "217: gekozen genre blijft in het menu")
     eq(GenreFilter217.menu(counts: [3: 1], selected: [], hidden: [3]).map(\.genre), [], "217: verborgen genre niet in het menu")
 
+    // build 218: genres die er al zijn staan direct in het menu; "Bezig met aanvullen…" is alleen een regel
+    eq(GenreFilter217.showsMenu(genres: 3, busy: false), true, "218: bekende genres: knop, geen regel nodig")
+    eq(GenreFilter217.showsMenu(genres: 3, busy: true), true, "218: bekende genres tijdens aanvullen: knop met de genres")
+    eq(GenreFilter217.showsMenu(genres: 0, busy: true), true, "218: nog niets bekend maar er wordt aangevuld: knop met alleen de regel")
+    eq(GenreFilter217.showsMenu(genres: 0, busy: false), false, "218: niets bekend en niets te doen: geen knop")
+    eq(GenreFilter217.showsBusyLine(busy: true), true, "218: regel zolang er wordt aangevuld")
+    eq(GenreFilter217.showsBusyLine(busy: false), false, "218: geen regel als het aanvullen klaar is")
+    eq(GenreFilter217.menu(counts: c0, selected: []).count, 3, "218: alle al bekende genres staan er meteen in")
     eq(GenreFilter217.toggled([], 1), [1], "217: aanzetten")
     eq(GenreFilter217.toggled([1], 1), [], "217: uitzetten")
     eq(GenreFilter217.toggled([1], 0), [0, 1], "217: tweede genre erbij")

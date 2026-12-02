@@ -323,6 +323,7 @@ struct BrowseCategoryView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("browse.sort") private var sortRaw = BrowseSort.popular.rawValue
     @ObservedObject private var browseStore = BrowseIndexStore.shared
+    @ObservedObject private var ageRatings = AgeRatingService.shared   // build 218: loopt de TMDB-aanvulling nog?
     @State private var scope: BrowseScope?
     /// build 217: gekozen genres (indexen in BrowseGenre.all) en de aantallen voor het menu
     @State private var genreSel: Set<Int> = []
@@ -415,7 +416,7 @@ struct BrowseCategoryView: View {
         // build 217: de genres van TMDB komen op de achtergrond binnen; zo lang de pagina open staat de index af en toe verversen
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
                 await MainActor.run { browseStore.refresh(playlists) }
             }
         }
@@ -457,7 +458,7 @@ struct BrowseCategoryView: View {
                     .frame(maxWidth: tvScaled(360))
                 }
                 Spacer(minLength: 0)
-                if !genreItems.isEmpty {
+                if GenreFilter217.showsMenu(genres: genreItems.count, busy: ageRatings.isPrefetching) {
                     genreMenu
                 }
                 Menu {
@@ -505,6 +506,11 @@ struct BrowseCategoryView: View {
                 Button(role: .destructive) { genreSel = [] } label: {
                     Label(L("Clear filter"), systemImage: "xmark.circle")
                 }
+            }
+            // build 218: de genres die er al zijn staan hierboven; zolang er wordt aangevuld een kleine regel onderaan
+            if GenreFilter217.showsBusyLine(busy: ageRatings.isPrefetching) {
+                if !genreItems.isEmpty { Divider() }
+                Text(L("Adding genres…"))
             }
         } label: {
             HStack(spacing: 6) {

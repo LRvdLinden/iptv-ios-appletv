@@ -54,4 +54,11 @@ enum GenreFilter217 {
     static func pruned(_ selected: Set<Int>, available: Set<Int>) -> Set<Int> {
         selected.intersection(available)
     }
+
+    /// build 218: de knop staat er zodra er genres bekend zijn (die staan direct in het menu), of als er nog genres
+    /// worden aangevuld (dan staat alleen de regel "Bezig met aanvullen…" in het menu). Niets bekend en niets te doen: geen knop.
+    static func showsMenu(genres: Int, busy: Bool) -> Bool { genres > 0 || busy }
+
+    /// De kleine regel "Bezig met aanvullen…" onderaan het menu: alleen zolang er nog wordt aangevuld.
+    static func showsBusyLine(busy: Bool) -> Bool { busy }
 }
