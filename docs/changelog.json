@@ -12,14 +12,7 @@
         ],
         "nl": "Verbeterd: de tv-gids (Live TV, Tv & gids) toont nu 3 zenders naast elkaar in plaats van 6, met een grotere voorbeeldafbeelding en groter lettertype, zodat titels en tijden op de tv goed leesbaar zijn.",
         "en": "Improved: the TV guide (Live TV, TV & guide) now shows 3 channels side by side instead of 6, with a larger preview image and larger text, so titles and times are easy to read on the TV."
-      }
-    ]
-  },
-  {
-    "build": 211,
-    "version": "1.1.5",
-    "date": "2026-12-01",
-    "items": [
+      },
       {
         "type": "improved",
         "platforms": [
@@ -33,7 +26,14 @@
         ],
         "nl": "De intro en het inlogscherm tonen nu de echte covers van de 10 populairste films en 10 populairste series van de week, ook als je nog geen afspeellijst hebt. De lijst wordt elke dag ververst.",
         "en": "The intro and the sign-in screen now show the real covers of this week's 10 most popular movies and 10 most popular series, even if you have not added a playlist yet. The list refreshes every day."
-      },
+      }
+    ]
+  },
+  {
+    "build": 210,
+    "version": "1.1.5",
+    "date": "2026-12-01",
+    "items": [
       {
         "type": "new",
         "platforms": [
