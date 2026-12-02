@@ -21,6 +21,10 @@ _2 december 2026_
 
 ### Website
 
+**Verbeterd**
+
+- Verbeterd: elke versie op de changelog heeft nu een eigen pagina met eigen titel, beschrijving en deelafbeelding (Nederlands en Engels), met de apparaten waarvoor die versie iets verandert. Oude #build-links gaan naar de juiste versie, en de box Nieuwste versie per apparaat toont per apparaat zijn eigen build.
+
 **Opgelost**
 
 - Opgelost: de webspeler gaf bij elke start een scriptfout door de laadvolgorde van de scripts, waardoor de Trakt-beoordelingen op het detailscherm (film, serie, seizoen, aflevering) niet verschenen. De volgorde klopt nu en de beoordelingen staan er weer.

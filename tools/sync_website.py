@@ -45,6 +45,10 @@ icon.resize((64, 64), Image.LANCZOS).save(site / "favicon.png")
 import shutil
 (site / "assets").mkdir(exist_ok=True)
 shutil.copy(root / "docs/changelog.json", site / "assets/changelog.json")
+# Per versie een eigen pagina (changelog/<versie>/) met eigen SEO-tekst en OG-afbeeldingen (NL en EN), en de sitemap daarbij
+import subprocess
+for _cmd in (["tools/make_changelog_pages.py", "--og"], ["tools/make_sitemap.py"]):
+    subprocess.run([sys.executable, *_cmd], cwd=site, check=True)
 
 for page in site.glob("*.html"):
     t = page.read_text()

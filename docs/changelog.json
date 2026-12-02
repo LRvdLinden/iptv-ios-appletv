@@ -10,7 +10,7 @@
       "macos": 212,
       "android": 212,
       "androidtv": 212,
-      "web": 215,
+      "web": 216,
       "server": 216
     },
     "items": [
@@ -21,6 +21,14 @@
         ],
         "nl": "Verbeterd: de omzet uit de App Store in het beheer rekent buitenlandse verkopen nu om met de koers van de dag van de verkoop (ECB-dagkoersen), in plaats van met een vaste koers. Oude bedragen verschuiven daardoor niet meer als de koers verandert.",
         "en": "Improved: App Store revenue in the admin now converts foreign sales at the exchange rate of the day of the sale (ECB daily rates) instead of a fixed rate, so past amounts no longer shift when the rate changes."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Verbeterd: elke versie op de changelog heeft nu een eigen pagina met eigen titel, beschrijving en deelafbeelding (Nederlands en Engels), met de apparaten waarvoor die versie iets verandert. Oude #build-links gaan naar de juiste versie, en de box Nieuwste versie per apparaat toont per apparaat zijn eigen build.",
+        "en": "Improved: every version in the changelog now has its own page with its own title, description and share image (Dutch and English), showing the devices that version changes. Old #build links go to the right version, and the Latest version per device box shows each device's own build."
       },
       {
         "type": "fixed",
