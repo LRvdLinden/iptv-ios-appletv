@@ -5,6 +5,9 @@
 //   {action: "run"}                 -> de laatste 7 dagen t/m gisteren (dagelijks via pg_cron bingr-apple-sales)
 //   {action: "backfill", from, to}  -> een bereik (YYYY-MM-DD, inclusief, max. 365 dagen; beheer "Apple-omzet bijwerken")
 //   {action: "status"}              -> {configured, through, last_run}
+//   {action: "notifications"}       -> inhaalronde: mislukte App Store Server Notifications van de laatste 7 dagen (Get Notification
+//                                      History, Production en Sandbox) alsnog verwerken -> {configured, found, processed, duplicate, failed, errors}
+//                                      (elke 6 uur via pg_cron bingr-apple-notify-catchup)
 // Antwoord {configured, days, ok, empty, not_ready, failed, rows, through, error?: "asc_unauthorized"}. Zonder de secrets ASC_* {configured:false} (200).
 // Een rapport dat (nog) niet bestaat geeft 404 bij Apple: geen fout. Een dag met een rapport wordt helemaal overschreven
 // (idempotent). Logs: alleen datum, aantal regels en status; nooit de sleutel, de JWT, het vendornummer of de URL.
@@ -13,6 +16,8 @@ import {
   ascConfig, ascJwt, dailyDays, type DayResult, fetchDay, importAscKey, rangeDays, type SalesRow, summarizeRun, syncDays, throughDate,
 } from "../_shared/asc.ts";
 import { sameSecret } from "../newsletter/logic.ts";
+import { catchUp } from "../_shared/apple_api.ts";
+import { processNotification } from "../_shared/apple_notify.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { autoRefreshToken: false, persistSession: false } });
@@ -41,6 +46,16 @@ Deno.serve(async (req) => {
     if (action === "status") {
       const s = await status();
       return json({ configured: !!cfg, through: s.through ?? null, last_run: s.last_run ?? null });
+    }
+    // Inhaalronde: meldingen van Apple (App Store Server Notifications) die niet bij apple-notify zijn aangekomen, uit Get
+    // Notification History (App Store Server API, zelfde sleutel); dezelfde verwerking en idempotent. Alleen aantallen terug.
+    if (action === "notifications") {
+      const r = await catchUp(cfg, (s) => processNotification(admin, s), async (url, init) => {
+        const x = await fetch(url, init);
+        return { status: x.status, json: () => x.json() };
+      });
+      console.log("apple-sales", "notifications", r.found, r.processed, r.duplicate, r.failed, r.errors.join(","));
+      return json(r);
     }
     if (action !== "run" && action !== "backfill") return json({ error: "bad_action" }, 400);
     if (!cfg) { console.log("apple-sales", action, "niet ingesteld"); return json({ configured: false }); }

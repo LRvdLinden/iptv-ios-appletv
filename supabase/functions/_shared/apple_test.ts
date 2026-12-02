@@ -4,7 +4,7 @@
 // nooit echte transacties. De echte Apple-certificaten (openbaar) worden alleen als keten gecontroleerd.
 import { APPLE_ROOT_CA_G3_B64, APPLE_ROOT_CA_G3_SHA256 } from "./apple_root.ts";
 import { b64decode, b64urlEncode, derSigToRaw, OID_APPLE_INTERMEDIATE, OID_APPLE_LEAF, parseCert, signedBy, verifyAppleJws } from "./apple_jws.ts";
-import { APPLE_BUNDLE_ID, APPLE_PRODUCT_ID, appleEnvironment, appleGrantRow, checkTransaction, decideNotification, notificationId, priceOf, SANDBOX_DAYS, sandboxDecision, sandboxUntil } from "./apple.ts";
+import { APPLE_BUNDLE_ID, APPLE_PRODUCT_ID, appleEnvironment, appleGrantRow, checkTransaction, decideNotification, notificationId, priceOf, wrongAppId, APPLE_APP_ID, SANDBOX_DAYS, sandboxDecision, sandboxUntil } from "./apple.ts";
 import { effectivePlanRow } from "./premium.ts";
 import { grant } from "./billing_store.ts";
 import { grantApple, notifyDone, notifySeen, revokeApple } from "./apple_store.ts";
@@ -317,4 +317,14 @@ Deno.test("database: sandbox raakt bestaande toegang niet; een echte aankoop maa
   eq(await grant(db3, paid as Parameters<typeof grant>[1], ISO(NOW + DAYMS)), { granted: true, already: false });
   eq([db3.tab("account_plans")[0].premium_until, db3.tab("account_plans")[0].granted_by], [null, "stripe"]);
   eq(await grant(db3, paid as Parameters<typeof grant>[1], ISO(NOW + DAYMS)), { granted: false, already: true }, "herhaald event");
+});
+
+Deno.test("wrongAppId: Production moet onze appAppleId hebben, Sandbox heeft er geen", () => {
+  const n = (environment: string, appAppleId?: unknown) => ({ notificationType: "REFUND", data: { bundleId: APPLE_BUNDLE_ID, environment, ...(appAppleId === undefined ? {} : { appAppleId }) } });
+  eq(wrongAppId(n("Production", APPLE_APP_ID)), false, "onze app");
+  eq(wrongAppId(n("Production", 1234567890)), true, "andere app");
+  eq(wrongAppId(n("Production")), true, "Production zonder appAppleId");
+  eq(wrongAppId(n("Sandbox")), false, "Sandbox heeft geen appAppleId");
+  eq(wrongAppId({ notificationType: "TEST" }), false, "TEST zonder data");
+  eq(wrongAppId(null), false);
 });

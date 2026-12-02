@@ -1,9 +1,17 @@
 [
   {
-    "build": 212,
+    "build": 213,
     "version": "1.1.6",
     "date": "2026-12-02",
     "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Verbeterd: aankopen en terugbetalingen via de App Store worden nu ook verwerkt als Apple een melding niet kon afleveren: de server haalt gemiste meldingen elke 6 uur alsnog op bij Apple (ook van testaankopen). Meldingen voor een andere app worden genegeerd.",
+        "en": "Improved: App Store purchases and refunds are now also processed when Apple could not deliver a notification: the server fetches missed notifications from Apple every 6 hours (test purchases included). Notifications for a different app are ignored."
+      },
       {
         "type": "improved",
         "platforms": [

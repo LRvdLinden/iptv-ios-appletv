@@ -7,6 +7,8 @@ import { APPLE_PREMIUM_PRODUCTS } from "./premium.ts";
 
 export const APPLE_BUNDLE_ID = "nl.lrvdlinden.bingr";
 export const APPLE_PRODUCT_ID = "nl.lrvdlinden.bingr.lifetime";
+/** Apple-id van de app in App Store Connect (ook te zien in de App Store-URL). Apple stuurt hem als `appAppleId` mee in Production-notificaties. */
+export const APPLE_APP_ID = 6821401598;
 // transactie-id's van Apple zijn decimale getallen (als tekst)
 const TX = /^[0-9]{1,32}$/;
 export const isAppleTxId = (v: unknown): v is string => typeof v === "string" && TX.test(v);
@@ -81,6 +83,16 @@ export function decideNotification(p: Record<string, any> | null | undefined): N
   if (!REVOKE_TYPES.has(type)) return { kind: "ignore", type, reason: "other_type" };
   if (typeof data.signedTransactionInfo !== "string") return { kind: "ignore", type, reason: "no_transaction" };
   return { kind: "revoke", type, signedTransaction: data.signedTransactionInfo };
+}
+/**
+ * Zoals Apples SignedDataVerifier: een notificatie uit Production hoort bij onze app (appAppleId). Sandbox heeft geen
+ * appAppleId. true = de notificatie hoort NIET bij onze app (negeren, geen herhaling nodig).
+ */
+// deno-lint-ignore no-explicit-any
+export function wrongAppId(p: Record<string, any> | null | undefined): boolean {
+  const data = p?.data;
+  if (!data || typeof data !== "object") return false;
+  return data.environment === "Production" && Number(data.appAppleId) !== APPLE_APP_ID;
 }
 /** notificationUUID (idempotentie); anders null. */
 export function notificationId(p: Record<string, unknown> | null | undefined): string | null {

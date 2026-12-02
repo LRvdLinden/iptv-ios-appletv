@@ -138,7 +138,7 @@ jobs:
         # tijden), StoreKit-transacties en notificaties, Apple-aankopen in de nep-database (wie het eerst claimt), toegang en
         # proefperiode, kortingscodes, entitlements met enabled false precies zoals nu, Stripe-coupon/promotion codes, de webhook
         # voor een gebruikte code, gastaankoop en claimen, en de mails (NL/EN, geen Apple)
-        run: deno test supabase/functions/_shared/apple_test.ts supabase/functions/_shared/lifetime_test.ts
+        run: deno test supabase/functions/_shared/apple_test.ts supabase/functions/_shared/apple_api_test.ts supabase/functions/_shared/lifetime_test.ts
       - name: Unittests (build 181, Bingr Premium)
         # blokkeert de deploy: de gedeelde gevallen van docs/build181_cases.json (toegang per platformgroep en tijdstip,
         # proef één keer en alleen voor nieuwe accounts, Lifetime-bescherming, Stripe-status, Apple-producten en
@@ -2179,7 +2179,8 @@ jobs:
           if code != 200 or st.get("configured") is not configured: print(f"::error::apple-sales status gaf HTTP {code} (configured {st.get('configured')}, verwacht {configured})"); sys.exit(1)
           print(f"::notice::apple-sales werkt (zonder of met fout geheim 403; ingesteld: {'ja' if configured else 'nee'}; bijgewerkt t/m {st.get('through') or '-'})")
           # planning: elke dag 14:37 UTC (de dagrapporten van Apple staan er rond 13:00 UTC), de laatste 7 dagen
-          unsched = "select cron.unschedule(jobid) from cron.job where jobname = 'bingr-apple-sales';\n"
+          unsched = ("select cron.unschedule(jobid) from cron.job where jobname = 'bingr-apple-sales';\n"
+                     "select cron.unschedule(jobid) from cron.job where jobname = 'bingr-apple-notify-catchup';\n")
           if configured:
               cmd = ("select net.http_post(url := 'https://%s.supabase.co/functions/v1/apple-sales', "
                      "headers := jsonb_build_object('Content-Type', 'application/json', 'x-apple-sales-secret', '%s'), "
@@ -2188,6 +2189,17 @@ jobs:
                         "select jobname, schedule, active from cron.job where jobname = 'bingr-apple-sales';")
               if res and any(x.get("active") for x in res if isinstance(x, dict)): print("::notice::Planning bingr-apple-sales actief (dagelijks 14:37 UTC)")
               else: print("::warning::pg_cron/pg_net niet beschikbaar: Apple-omzet wordt niet dagelijks opgehaald (wel handmatig in het beheer)")
+              # inhaalronde: gemiste App Store Server Notifications (refunds) uit Get Notification History, elke 6 uur; zelfde sleutel
+              cmd2 = ("select net.http_post(url := 'https://%s.supabase.co/functions/v1/apple-sales', "
+                      "headers := jsonb_build_object('Content-Type', 'application/json', 'x-apple-sales-secret', '%s'), "
+                      "body := '{\"action\":\"notifications\"}'::jsonb, timeout_milliseconds := 120000);") % (REF, sec)
+              res2 = sql("select cron.schedule('bingr-apple-notify-catchup', '17 */6 * * *', $cmd$ " + cmd2 + " $cmd$);\n"
+                         "select jobname, schedule, active from cron.job where jobname = 'bingr-apple-notify-catchup';")
+              if res2 and any(x.get("active") for x in res2 if isinstance(x, dict)): print("::notice::Planning bingr-apple-notify-catchup actief (elke 6 uur)")
+              else: print("::warning::pg_cron/pg_net niet beschikbaar: gemiste Apple-notificaties worden niet automatisch opgehaald")
+              code, nr = post({"x-apple-sales-secret": sec}, {"action": "notifications"})
+              if code == 200: print(f"::notice::Apple-notificaties nagelopen: {nr.get('found', 0)} gevonden, {nr.get('processed', 0)} verwerkt, {nr.get('duplicate', 0)} al bekend, {nr.get('failed', 0)} mislukt; fouten: {','.join(nr.get('errors') or []) or 'geen'}")
+              else: print(f"::warning::Apple-notificaties nalopen gaf HTTP {code}")
               # eerste keer (of na een pauze): meteen de laatste 7 dagen ophalen; alleen aantallen in het log
               code, run = post({"x-apple-sales-secret": sec}, {"action": "run"})
               if code == 200: print(f"::notice::Apple-omzet opgehaald: {run.get('ok', 0)} dagen met rapport, {run.get('empty', 0)} zonder verkopen, {run.get('not_ready', 0)} nog niet klaar, {run.get('failed', 0)} mislukt{'; App Store Connect weigert de sleutel (rol Sales of Finance nodig)' if run.get('error') == 'asc_unauthorized' else ''}")

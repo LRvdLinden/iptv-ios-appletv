@@ -47,9 +47,10 @@ export async function importAscKey(pemOrBody: string): Promise<CryptoKey> {
   }
 }
 /** JWT voor de App Store Connect API: header {alg ES256, kid, typ JWT}, payload {iss, iat, exp (max. 20 min), aud}. */
-export async function ascJwt(key: CryptoKey, keyId: string, issuerId: string, nowMs = Date.now(), ttlS = ASC_TTL_S): Promise<string> {
+export async function ascJwt(key: CryptoKey, keyId: string, issuerId: string, nowMs = Date.now(), ttlS = ASC_TTL_S, bid?: string): Promise<string> {
   const iat = Math.floor(nowMs / 1000), ttl = Math.min(Math.max(60, ttlS), 20 * 60);
-  const input = `${b64uJson({ alg: "ES256", kid: keyId, typ: "JWT" })}.${b64uJson({ iss: issuerId, iat, exp: iat + ttl, aud: ASC_AUDIENCE })}`;
+  // de App Store Server API wil ook `bid` (bundle-id van de app) in de payload; de App Store Connect API niet
+  const input = `${b64uJson({ alg: "ES256", kid: keyId, typ: "JWT" })}.${b64uJson({ iss: issuerId, iat, exp: iat + ttl, aud: ASC_AUDIENCE, ...(bid ? { bid } : {}) })}`;
   // WebCrypto geeft r||s (IEEE P1363), precies wat JWS ES256 wil
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(input)));
   return `${input}.${b64u(sig)}`;

@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.6 · Build 212
+## Versie 1.1.6 · Build 213
 _2 december 2026_
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Server
@@ -18,6 +18,12 @@ _2 december 2026_
 **Verbeterd**
 
 - Verbeterd: de tv-gids (Live TV, Tv & gids) toont nu 3 zenders naast elkaar in plaats van 6, met een grotere voorbeeldafbeelding en groter lettertype, zodat titels en tijden op de tv goed leesbaar zijn.
+
+### Server
+
+**Verbeterd**
+
+- Verbeterd: aankopen en terugbetalingen via de App Store worden nu ook verwerkt als Apple een melding niet kon afleveren: de server haalt gemiste meldingen elke 6 uur alsnog op bij Apple (ook van testaankopen). Meldingen voor een andere app worden genegeerd.
 
 ## Versie 1.1.5 · Build 210
 _1 december 2026_
