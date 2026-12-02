@@ -1,13 +1,13 @@
 [
   {
-    "build": 217,
+    "build": 218,
     "version": "1.1.6",
     "date": "2026-12-02",
     "builds": {
-      "ios": 217,
-      "ipados": 217,
-      "tvos": 217,
-      "macos": 217,
+      "ios": 218,
+      "ipados": 218,
+      "tvos": 218,
+      "macos": 218,
       "android": 217,
       "androidtv": 217,
       "web": 217,
