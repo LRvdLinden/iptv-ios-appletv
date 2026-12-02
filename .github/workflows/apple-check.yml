@@ -26,10 +26,6 @@ jobs:
               return jwt.encode(p, key, algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
           r = requests.get("https://api.appstoreconnect.apple.com/v1/apps", params={"filter[bundleId]": "nl.lrvdlinden.bingr", "fields[apps]": "bundleId,name"},
                            headers={"Authorization": "Bearer " + tok("appstoreconnect-v1")})
-          ids = [a["id"] for a in r.json().get("data", [])] if r.ok else []
-          print(f"::notice title=app-id::asc status {r.status_code} apple_id {ids}")
-          # Server API (Request a Test Notification: Apple stuurt een TEST naar apple-notify); productie en sandbox
-          for host, name in (("api.storekit.itunes.apple.com", "prod"), ("api.storekit-sandbox.itunes.apple.com", "sandbox")):
-              s = requests.post(f"https://{host}/inApps/v1/notifications/test", headers={"Authorization": "Bearer " + tok("appstoreconnect-v1", "nl.lrvdlinden.bingr")})
-              print(f"::notice title=serverapi-{name}::status {s.status_code} {s.text[:120]}")
+          rows = [(a["id"], a["attributes"].get("bundleId"), a["attributes"].get("name")) for a in r.json().get("data", [])] if r.ok else []
+          print(f"::notice title=app-id::asc status {r.status_code} {rows}")
           PY
