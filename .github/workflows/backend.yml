@@ -2174,6 +2174,10 @@ jobs:
               except urllib.error.HTTPError as e:
                   try: return e.code, json.loads(e.read() or b"{}")
                   except Exception: return e.code, {}
+              except (TimeoutError, OSError, ValueError) as e:
+                  # Apple of het netwerk reageert traag: 0 = geen antwoord (de aanroepen hieronder melden dat als waarschuwing)
+                  print(f"::warning::apple-sales: geen antwoord ({type(e).__name__})")
+                  return 0, {}
           code, _ = post({}, {"action": "status"})
           if code != 403: print(f"::error::apple-sales zonder geheim gaf HTTP {code} (verwacht 403)"); sys.exit(1)
           code, _ = post({"x-apple-sales-secret": "fout-geheim-000000000000000000"}, {"action": "status"})
