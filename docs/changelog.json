@@ -19,27 +19,13 @@
           "ios",
           "ipados",
           "tvos",
-          "macos"
-        ],
-        "nl": "Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet of als serie in plaats van film staat.",
-        "en": "Fixed: a title in My List, favourites or Continue Watching whose server was removed is now also found on your other servers when it is named slightly differently or listed as a series instead of a movie."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
+          "macos",
           "android",
-          "androidtv"
-        ],
-        "nl": "Opgelost: een titel in Mijn lijst, favorieten of Verder kijken van een server die je hebt verwijderd, wordt nu ook gevonden op je andere servers als hij daar net anders heet (bijvoorbeeld zonder het label ‘NF - ’ of met een ondertitel).",
-        "en": "Fixed: a title in My List, favorites or Continue watching from a server you removed is now also found on your other servers when it is named slightly differently there (for example without the ‘NF - ’ label or with a subtitle)."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
+          "androidtv",
           "web"
         ],
-        "nl": "Opgelost: een titel uit Mijn lijst, favorieten of Verder kijken van een server die is verwijderd, wordt nu ook op je andere servers gevonden als de oude server een label voor de titel zette (bijvoorbeeld 'PRM - Titel').",
-        "en": "Fixed: a title in My List, favorites or Continue watching from a server that was removed is now also found on your other servers when the old server put a label in front of the title (for example 'PRM - Title')."
+        "nl": "Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet, een label voor de titel heeft (bijvoorbeeld ‘NF - ’) of als serie in plaats van film staat.",
+        "en": "Fixed: a title in My List, favourites or Continue Watching whose server was removed is now also found on your other servers when it is named slightly differently, has a label in front of the title (for example ‘NF - ’) or is listed as a series instead of a movie."
       }
     ]
   },

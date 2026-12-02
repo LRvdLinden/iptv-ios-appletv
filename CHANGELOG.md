@@ -7,17 +7,11 @@ Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaat
 ## Versie 1.1.7 · Build 220
 _2 december 2026_
 
-### iOS, iPadOS, tvOS en macOS
+### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 
 **Opgelost**
 
-- Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet of als serie in plaats van film staat.
-
-### Website
-
-**Opgelost**
-
-- Opgelost: een titel uit Mijn lijst, favorieten of Verder kijken van een server die is verwijderd, wordt nu ook op je andere servers gevonden als de oude server een label voor de titel zette (bijvoorbeeld 'PRM - Titel').
+- Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet, een label voor de titel heeft (bijvoorbeeld ‘NF - ’) of als serie in plaats van film staat.
 
 ## Versie 1.1.6 · Build 219
 _2 december 2026_
