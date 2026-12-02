@@ -17,14 +17,6 @@
       {
         "type": "improved",
         "platforms": [
-          "server"
-        ],
-        "nl": "Verbeterd: de omzet uit de App Store in het beheer rekent buitenlandse verkopen nu om met de koers van de dag van de verkoop (ECB-dagkoersen), in plaats van met een vaste koers. Oude bedragen verschuiven daardoor niet meer als de koers verandert.",
-        "en": "Improved: App Store revenue in the admin now converts foreign sales at the exchange rate of the day of the sale (ECB daily rates) instead of a fixed rate, so past amounts no longer shift when the rate changes."
-      },
-      {
-        "type": "improved",
-        "platforms": [
           "web"
         ],
         "nl": "Verbeterd: elke versie op de changelog heeft nu een eigen pagina met eigen titel, beschrijving en deelafbeelding (Nederlands en Engels), met de apparaten waarvoor die versie iets verandert. Oude #build-links gaan naar de juiste versie, en de box Nieuwste versie per apparaat toont per apparaat zijn eigen build.",
@@ -37,22 +29,6 @@
         ],
         "nl": "Opgelost: de webspeler gaf bij elke start een scriptfout door de laadvolgorde van de scripts, waardoor de Trakt-beoordelingen op het detailscherm (film, serie, seizoen, aflevering) niet verschenen. De volgorde klopt nu en de beoordelingen staan er weer.",
         "en": "Fixed: the web player raised a script error on every start because of the order its scripts load in, so the Trakt ratings on the detail screen (movie, series, season, episode) never appeared. The order is correct now and the ratings show up."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Opgelost: draait Apple een terugbetaling terug, dan krijg je je Lifetime of abonnement weer terug in plaats van dat het ingetrokken blijft.",
-        "en": "Fixed: if Apple reverses a refund, your Lifetime or subscription is restored instead of staying revoked."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Verbeterd: aankopen en terugbetalingen via de App Store worden nu ook verwerkt als Apple een melding niet kon afleveren: de server haalt gemiste meldingen elke 6 uur alsnog op bij Apple (ook van testaankopen). Meldingen voor een andere app worden genegeerd.",
-        "en": "Improved: App Store purchases and refunds are now also processed when Apple could not deliver a notification: the server fetches missed notifications from Apple every 6 hours (test purchases included). Notifications for a different app are ignored."
       },
       {
         "type": "improved",
@@ -251,14 +227,6 @@
         ],
         "nl": "TestFlight: een nieuw account krijgt 3 dagen volledige toegang, daarna kies je een plan. De 48 uur zonder plan gaan pas na die 3 dagen lopen.",
         "en": "TestFlight: a new account gets 3 days of full access, after which you choose a plan. The 48 hours without a plan only start after those 3 days."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Accounts die een proef of abonnement hadden dat is afgelopen of niet is verlengd, krijgen de 48 uur zonder plan pas vanaf het einde daarvan, niet meer vanaf het aanmaken van het account. Een account dat nooit een plan had, telt zoals eerder vanaf het aanmaken.",
-        "en": "Accounts whose trial or subscription ended or was not renewed now get the 48 hours without a plan counted from that end, no longer from when the account was created. An account that never had a plan is still counted from when it was created."
       },
       {
         "type": "new",
@@ -685,58 +653,6 @@
       {
         "type": "improved",
         "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos"
-        ],
-        "nl": "Betaalscherm: fouten bij kopen of herstellen worden anoniem geteld (alleen de stap en een korte foutcode, geen account of aankoopgegevens), zodat problemen sneller zichtbaar zijn.",
-        "en": "Purchase screen: errors while buying or restoring are counted anonymously (only the step and a short error code, no account or purchase details), so problems show up sooner."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "android",
-          "androidtv"
-        ],
-        "nl": "Betalen: de app meldt anoniem of het betaalscherm is getoond en of een aankoop is gestart, gelukt, mislukt of afgebroken. Zo zien we sneller waar het betalen misgaat. Er gaan geen account- of betaalgegevens mee.",
-        "en": "Payments: the app anonymously reports whether the payment screen was shown and whether a purchase was started, completed, failed or cancelled, so payment problems are found sooner. No account or payment details are sent."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "web"
-        ],
-        "nl": "Betalen op bingr.online en in de webspeler: de site meldt anoniem of het betaalscherm is getoond en of een aankoop is gestart, gelukt, mislukt of geannuleerd (alleen de stap en een korte foutcode, geen persoonsgegevens). Zo zien we sneller waar afrekenen misgaat.",
-        "en": "Paying on bingr.online and in the web player: the site reports anonymously whether the payment screen was shown and whether a purchase was started, completed, failed or cancelled (only the step and a short error code, no personal data). This helps us spot checkout problems sooner."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Een testaankoop van Lifetime in de Apple-testomgeving (TestFlight) geeft geen blijvend Lifetime meer. Zo'n aankoop geeft nog eenmalig 3 dagen toegang; alleen aangewezen testaccounts houden volledige toegang. Echte aankopen veranderen niet.",
-        "en": "A test purchase of Lifetime in Apple's test environment (TestFlight) no longer gives permanent Lifetime. Such a purchase gives 3 days of access once; only designated test accounts keep full access. Real purchases are unchanged."
-      },
-      {
-        "type": "new",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Betaalstappen worden anoniem geteld: betaalscherm getoond, aankoop gestart, gelukt, mislukt of afgebroken, en herstellen. Alleen aantallen per dag en platform, zonder account, apparaat of IP-adres.",
-        "en": "Payment steps are counted anonymously: paywall shown, purchase started, succeeded, failed or cancelled, and restore. Only counts per day and platform, with no account, device or IP address."
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Na het afsluiten van een abonnement zonder account vult de pagina bingr.online/upgrade/klaar het e-mailadres weer vooraf in.",
-        "en": "After taking out a subscription without an account, the page bingr.online/upgrade/klaar pre-fills the email address again."
-      },
-      {
-        "type": "improved",
-        "platforms": [
           "server"
         ],
         "nl": "Pushmelding van een nieuwe versie: tikken brengt je meteen bij de update. Op Android start de download van de nieuwe versie, op iPhone, iPad en Mac opent de App Store-pagina van Bingr.",
@@ -1010,30 +926,6 @@
         ],
         "nl": "Downloaden werkt nu ook bij een provider die maar één verbinding toestaat: downloads wachten in een rij en lopen één tegelijk, in plaats van allemaal tegelijk te starten en elkaar af te breken. Ook na het opnieuw openen van de app starten ze één voor één",
         "en": "Downloading now also works with a provider that allows only one connection: downloads wait in a queue and run one at a time instead of all starting at once and breaking each other off. They also restart one by one after reopening the app"
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Een Apple-abonnement (Premium maandelijks, halfjaarlijks of jaarlijks) werd bij het afsluiten soms niet herkend, waardoor Premium niet werd geactiveerd; dat is opgelost. Wie het probeerde, krijgt Premium na het openen van de app of met Herstel aankopen alsnog",
-        "en": "An Apple subscription (Premium monthly, six-monthly or yearly) was sometimes not recognised when you subscribed, so Premium was not activated; this is fixed. If you tried, you get Premium after opening the app or with Restore Purchases"
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Apple-abonnementen worden nu ook direct aan je Bingr-account gekoppeld via de melding van Apple zelf, zodat een aankoop nooit meer losstaat van je account",
-        "en": "Apple subscriptions are now also linked to your Bingr account straight from Apple's own notification, so a purchase is never detached from your account again"
-      },
-      {
-        "type": "fixed",
-        "platforms": [
-          "server"
-        ],
-        "nl": "Na een mislukte betaling met Stripe (na de proefperiode of bij een verlenging) liep de toegang tot Premium veel te lang door; die eindigt nu na de respijtperiode",
-        "en": "After a failed Stripe payment (after the trial or at renewal), Premium access ran on far too long; it now ends after the grace period"
       },
       {
         "type": "fixed",
