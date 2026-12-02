@@ -4667,13 +4667,15 @@ do {
     ], channels: [])
     eq(ix.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s1", "220: film op de ene server = serie op de andere, exacte titel")
     let only = CatalogIndex(titles: [
-        CatalogIndex.entry(id: "s2", kind: .series, title: "Unabomber: In His Own Words", year: 2025, tmdb: nil),
+        CatalogIndex.entry(id: "s2", kind: .series, title: "Unabomber Show", year: 2025, tmdb: nil),
     ], channels: [])
-    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s2", "220: titel is het begin van een langere titel (uniek)")
+    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s2", "220: een paar tekens meer in de titel, ander type (uniek)")
     eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: 1999, tmdb: nil), nil as String?, "220: jaar botst: geen koppeling")
-    eq(ix.title(kind: .movie, title: "Hold Tight", year: nil, tmdb: nil), nil as String?, "220: begin van een film én een serie: dubbelzinnig, niets")
-    eq(ix.title(kind: .movie, title: "Batmans", year: nil, tmdb: nil), nil as String?, "220: te kort: niets")
-    eq(ix.title(kind: .movie, title: "Hold Tight Movie Extra", year: nil, tmdb: nil), "m1", "220: titel begint met een bestaande titel: uniek")
+    eq(only.title(kind: .movie, title: "Unabomber: In His Own Words Extra Long", year: nil, tmdb: nil), nil as String?, "220: meer dan 6 tekens verschil: niets")
+    eq(ix.title(kind: .movie, title: "Hold Tight", year: nil, tmdb: nil), nil as String?, "220: bevat een film én een serie: dubbelzinnig, niets")
+    eq(ix.title(kind: .movie, title: "Hold Tight Movie Extra", year: nil, tmdb: nil), "m1", "220: titel bevat een bestaande titel: uniek")
+    eq(ix.title(kind: .series, title: "Dune Prophecy", year: 1984, tmdb: nil), nil as String?, "220: kandidaat met een ander jaar telt niet")
+    eq(ix.title(kind: .series, title: "Dune Prophecy", year: 2024, tmdb: nil), "s4", "220: kandidaat met passend jaar")
     let amb = CatalogIndex(titles: [
         CatalogIndex.entry(id: "a1", kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil),
         CatalogIndex.entry(id: "a2", kind: .series, title: "Planet Earth Two", year: nil, tmdb: nil),
