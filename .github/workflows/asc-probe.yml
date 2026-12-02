@@ -1,0 +1,95 @@
+name: ASC-probe
+# Tijdelijk, alleen lezen (wordt weer verwijderd): welke App Store Connect-endpoints de sleutel voor Bingr toelaat.
+# Uitvoer alleen als annotatie: statuscodes, aantallen en versie-/statusgegevens; geen reviewteksten, geen persoonsgegevens, geen geheimen.
+on:
+  push:
+    branches: [asc-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+      - run: python3 -m pip install -q pyjwt cryptography requests
+      - env:
+          ISS: ${{ secrets.ISSUER_ID_APPSTORE_CONNECT }}
+          KID: ${{ secrets.KEY_ID_APPSTORE_CONNECT }}
+          KEY: ${{ secrets.PRIVATE_KEY_APPSTORE_CONNECT }}
+          VEN: ${{ secrets.VENDOR_APPSTORE_CONNECT }}
+        run: |
+          python3 - <<'PY'
+          import os, time, jwt, requests, gzip, io
+          key = os.environ["KEY"].replace("\\n", "\n")
+          APP = "6821401598"; B = "https://api.appstoreconnect.apple.com"
+          def tok():
+              return jwt.encode({"iss": os.environ["ISS"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, key, algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
+          H = {"Authorization": "Bearer " + tok()}
+          def get(path, params=None, raw=False):
+              r = requests.get(path if path.startswith("http") else B + path, params=params, headers=H, timeout=60)
+              return r
+          def note(t, m): print(f"::notice title={t}::{m}")
+          def probe(t, path, params=None, show=None):
+              r = get(path, params)
+              info = ""
+              if r.ok:
+                  j = r.json(); d = j.get("data")
+                  n = len(d) if isinstance(d, list) else 1
+                  tot = (j.get("meta") or {}).get("paging", {}).get("total")
+                  info = f"{n} rij(en)" + (f", totaal {tot}" if tot is not None else "")
+                  if show and d:
+                      rows = d if isinstance(d, list) else [d]
+                      info += " | " + "; ".join(show(x) for x in rows[:6])
+              else:
+                  try: info = (r.json().get("errors") or [{}])[0].get("code", "") + " " + (r.json().get("errors") or [{}])[0].get("title", "")
+                  except Exception: info = ""
+              note(t, f"HTTP {r.status_code} {info}")
+              return r
+          a = lambda x, k: x.get("attributes", {}).get(k)
+          probe("app", f"/v1/apps/{APP}", {"fields[apps]": "name,bundleId,sku,primaryLocale,contentRightsDeclaration,isOrEverWasMadeForKids,subscriptionStatusUrl,subscriptionStatusUrlVersion"}, lambda x: f"{a(x,'name')} {a(x,'primaryLocale')} sku-set={bool(a(x,'sku'))} statusurl={bool(a(x,'subscriptionStatusUrl'))} v{a(x,'subscriptionStatusUrlVersion')}")
+          probe("appStoreVersions", f"/v1/apps/{APP}/appStoreVersions", {"limit": 10, "fields[appStoreVersions]": "platform,versionString,appStoreState,appVersionState,releaseType,createdDate"}, lambda x: f"{a(x,'platform')} {a(x,'versionString')} {a(x,'appStoreState')}")
+          probe("builds", "/v1/builds", {"filter[app]": APP, "limit": 15, "sort": "-uploadedDate", "fields[builds]": "version,uploadedDate,processingState,expired,minOsVersion"}, lambda x: f"b{a(x,'version')} {a(x,'processingState')} exp={a(x,'expired')}")
+          probe("preReleaseVersions", "/v1/preReleaseVersions", {"filter[app]": APP, "limit": 10}, lambda x: f"{a(x,'platform')} {a(x,'version')}")
+          probe("betaGroups", "/v1/betaGroups", {"filter[app]": APP, "limit": 20}, lambda x: f"{a(x,'name')} public={a(x,'isInternalGroup')}")
+          probe("betaTesters", "/v1/betaTesters", {"filter[apps]": APP, "limit": 1})
+          probe("betaFeedbackScreenshots", f"/v1/apps/{APP}/betaFeedbackScreenshotSubmissions", {"limit": 1})
+          probe("betaFeedbackCrashes", f"/v1/apps/{APP}/betaFeedbackCrashSubmissions", {"limit": 1})
+          probe("customerReviews", f"/v1/apps/{APP}/customerReviews", {"limit": 1, "sort": "-createdDate"})
+          probe("reviewSummarizations", "/v1/reviewSummarizations", {"filter[app]": APP, "filter[platform]": "IOS", "fields[reviewSummarizations]": "text"})
+          probe("appInfos", f"/v1/apps/{APP}/appInfos", {"limit": 5}, lambda x: f"{a(x,'appStoreState')} age={a(x,'appStoreAgeRating')}")
+          probe("ageRating/pricing", f"/v1/apps/{APP}/appPriceSchedule")
+          probe("availability", f"/v1/apps/{APP}/appAvailabilityV2")
+          probe("subscriptionGroups", f"/v1/apps/{APP}/subscriptionGroups", {"limit": 10}, lambda x: f"{a(x,'referenceName')}")
+          r = get(f"/v1/apps/{APP}/subscriptionGroups")
+          for g in (r.json().get("data", []) if r.ok else []):
+              probe("subscriptions", f"/v1/subscriptionGroups/{g['id']}/subscriptions", {"limit": 20}, lambda x: f"{a(x,'productId')} {a(x,'state')} {a(x,'subscriptionPeriod')}")
+          probe("inAppPurchasesV2", f"/v1/apps/{APP}/inAppPurchasesV2", {"limit": 20}, lambda x: f"{a(x,'productId')} {a(x,'inAppPurchaseType')} {a(x,'state')}")
+          probe("promotedPurchases", f"/v1/apps/{APP}/promotedPurchases", {"limit": 5})
+          probe("appEvents", f"/v1/apps/{APP}/appEvents", {"limit": 5})
+          probe("customProductPages", f"/v1/apps/{APP}/appCustomProductPages", {"limit": 5})
+          probe("analyticsReportRequests", f"/v1/apps/{APP}/analyticsReportRequests", {"limit": 5}, lambda x: f"{a(x,'accessType')} stopped={a(x,'stoppedDueToInactivity')}")
+          probe("perfPowerMetrics", f"/v1/apps/{APP}/perfPowerMetrics", {"filter[metricType]": "DISK"})
+          probe("diagnosticSignatures(builds)", "/v1/builds", {"filter[app]": APP, "limit": 1})
+          probe("reviewSubmissions", "/v1/reviewSubmissions", {"filter[app]": APP, "limit": 10}, lambda x: f"{a(x,'platform')} {a(x,'state')}")
+          probe("ciProducts", "/v1/ciProducts", {"filter[app]": APP})
+          probe("users", "/v1/users", {"limit": 1})
+          probe("bundleIds", "/v1/bundleIds", {"filter[identifier]": "nl.lrvdlinden.bingr", "limit": 5})
+          probe("territories", "/v1/territories", {"limit": 1})
+          # rapporten: financieel en verkoop-varianten (alleen HTTP-status en aantal regels)
+          ven = os.environ["VEN"]
+          def rep(t, path, params):
+              r = get(path, params)
+              n = ""
+              if r.ok:
+                  try:
+                      txt = gzip.decompress(r.content).decode("utf-8", "ignore"); n = f"{max(0, len(txt.splitlines()) - 1)} regels"
+                  except Exception: n = f"{len(r.content)} bytes"
+              note(t, f"HTTP {r.status_code} {n}")
+          rep("salesreport SUBSCRIPTION", "/v1/salesReports", {"filter[frequency]": "DAILY", "filter[reportDate]": "2026-11-30", "filter[reportSubType]": "SUMMARY", "filter[reportType]": "SUBSCRIPTION", "filter[vendorNumber]": ven, "filter[version]": "1_4"})
+          rep("salesreport SUBSCRIBER", "/v1/salesReports", {"filter[frequency]": "DAILY", "filter[reportDate]": "2026-11-30", "filter[reportSubType]": "DETAILED", "filter[reportType]": "SUBSCRIBER", "filter[vendorNumber]": ven, "filter[version]": "1_4"})
+          rep("salesreport SUBSCRIPTION_EVENT", "/v1/salesReports", {"filter[frequency]": "DAILY", "filter[reportDate]": "2026-11-30", "filter[reportSubType]": "SUMMARY", "filter[reportType]": "SUBSCRIPTION_EVENT", "filter[vendorNumber]": ven, "filter[version]": "1_4"})
+          rep("salesreport SALES monthly", "/v1/salesReports", {"filter[frequency]": "MONTHLY", "filter[reportDate]": "2026-10", "filter[reportSubType]": "SUMMARY", "filter[reportType]": "SALES", "filter[vendorNumber]": ven, "filter[version]": "1_0"})
+          rep("salesreport PRE_ORDER/NEWSSTAND", "/v1/salesReports", {"filter[frequency]": "DAILY", "filter[reportDate]": "2026-11-30", "filter[reportSubType]": "SUMMARY", "filter[reportType]": "SUBSCRIPTION_OFFER_CODE_REDEMPTION", "filter[vendorNumber]": ven, "filter[version]": "1_0"})
+          rep("financeReport", "/v1/financeReports", {"filter[regionCode]": "ZZ", "filter[reportDate]": "2026-10", "filter[reportType]": "FINANCIAL", "filter[vendorNumber]": ven})
+          rep("financeReport EU", "/v1/financeReports", {"filter[regionCode]": "EU", "filter[reportDate]": "2026-10", "filter[reportType]": "FINANCE_DETAIL", "filter[vendorNumber]": ven})
+          PY
