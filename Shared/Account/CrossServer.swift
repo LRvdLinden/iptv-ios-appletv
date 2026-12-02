@@ -615,7 +615,14 @@ final class CrossServer: ObservableObject {
                 guard let (lib, _) = await catalog(target, fetch: true, force: interactive) else { continue }
                 let idx = await Task.detached(priority: .utility) { Self.index(lib) }.value
                 for (k, m) in mine {
-                    guard let item = matchItem(k, m), let hit = idx.match(item) else { continue }
+                    guard var item = matchItem(k, m) else { continue }
+                    var found220 = idx.match(item)
+                    // build 220: het type was niet bekend (telde als film): ook als serie (of andersom) zoeken
+                    if found220 == nil, m.kind == nil, meta.item(forKey: k) == nil, let x = idx.matchOtherKind(item) {
+                        found220 = x.id
+                        item.kind = x.kind
+                    }
+                    guard let hit = found220 else { continue }
                     var newItem = hit
                     var newMeta = item
                     if item.kind == .episode {

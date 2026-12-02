@@ -4665,14 +4665,16 @@ do {
         CatalogIndex.entry(id: "m3", kind: .movie, title: "Batman Begins Plus", year: nil, tmdb: nil),
         CatalogIndex.entry(id: "s4", kind: .series, title: "Dune Prophecy Show", year: 2024, tmdb: nil),
     ], channels: [])
-    eq(ix.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s1", "220: film op de ene server = serie op de andere, exacte titel")
+    eq(ix.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), nil as String?, "220: film is geen serie (ook na de terugval, zonder onbekend type)")
+    eq(ix.matchOtherKind(.init(title: "NF - UNABOMBER", year: nil, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.id, "s1", "220: type onbekend (telde als film): exacte titel als serie gevonden")
+    eq(ix.matchOtherKind(.init(title: "NF - UNABOMBER", year: nil, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.kind, .series, "220: echte type teruggegeven")
     let only = CatalogIndex(titles: [
         CatalogIndex.entry(id: "s2", kind: .series, title: "Unabomber Show", year: 2025, tmdb: nil),
     ], channels: [])
-    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s2", "220: een paar tekens meer in de titel, ander type (uniek)")
-    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: 1999, tmdb: nil), nil as String?, "220: jaar botst: geen koppeling")
+    eq(only.matchOtherKind(.init(title: "NF - UNABOMBER", year: nil, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.id, "s2", "220: een paar tekens meer in de titel, ander type (uniek)")
+    eq(only.matchOtherKind(.init(title: "NF - UNABOMBER", year: 1999, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.id, nil as String?, "220: jaar botst: geen koppeling")
     eq(only.title(kind: .movie, title: "Unabomber: In His Own Words Extra Long", year: nil, tmdb: nil), nil as String?, "220: meer dan 6 tekens verschil: niets")
-    eq(ix.title(kind: .movie, title: "Hold Tight", year: nil, tmdb: nil), nil as String?, "220: bevat een film én een serie: dubbelzinnig, niets")
+    eq(ix.matchOtherKind(.init(title: "Hold Tight", year: nil, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.id, nil as String?, "220: bevat een film én een serie: dubbelzinnig, niets")
     eq(ix.title(kind: .movie, title: "Hold Tight Movie Extra", year: nil, tmdb: nil), "m1", "220: titel bevat een bestaande titel: uniek")
     eq(ix.title(kind: .series, title: "Dune Prophecy", year: 1984, tmdb: nil), nil as String?, "220: kandidaat met een ander jaar telt niet")
     eq(ix.title(kind: .series, title: "Dune Prophecy", year: 2024, tmdb: nil), "s4", "220: kandidaat met passend jaar")
@@ -4680,7 +4682,7 @@ do {
         CatalogIndex.entry(id: "a1", kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil),
         CatalogIndex.entry(id: "a2", kind: .series, title: "Planet Earth Two", year: nil, tmdb: nil),
     ], channels: [])
-    eq(amb.title(kind: .movie, title: "Planet Earth", year: nil, tmdb: nil), nil as String?, "220: dubbelzinnig (film en serie): geen koppeling")
+    eq(amb.matchOtherKind(.init(title: "Planet Earth", year: nil, kind: .movie, tmdb: nil, image: nil, sid: "", serverName: nil, ep: nil, ch: nil, at: 0))?.id, nil as String?, "220: dubbelzinnig (film en serie): geen koppeling")
     eq(amb.title(kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil), "a1", "220: exacte titel blijft voorrang houden")
 }
 
