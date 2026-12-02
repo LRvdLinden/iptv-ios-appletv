@@ -1,5 +1,21 @@
 [
   {
+    "build": 212,
+    "version": "1.1.6",
+    "date": "2026-12-02",
+    "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos",
+          "androidtv"
+        ],
+        "nl": "Verbeterd: de tv-gids (Live TV, Tv & gids) toont nu 3 zenders naast elkaar in plaats van 6, met een grotere voorbeeldafbeelding en groter lettertype, zodat titels en tijden op de tv goed leesbaar zijn.",
+        "en": "Improved: the TV guide (Live TV, TV & guide) now shows 3 channels side by side instead of 6, with a larger preview image and larger text, so titles and times are easy to read on the TV."
+      }
+    ]
+  },
+  {
     "build": 211,
     "version": "1.1.5",
     "date": "2026-12-01",

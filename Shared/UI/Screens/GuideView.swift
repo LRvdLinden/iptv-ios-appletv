@@ -844,6 +844,10 @@ private struct WideGuide: View {
 /// Build 166: de gids over de hele breedte (binnen de veilige marge), zonder zijkolom. Bovenaan één regel met
 /// Categorie en Zoeken (van Live TV), de dagpillen en rechts Lijst. Kolommen van 270 pt: ±6 zenders op 1920 breed.
 ///
+/// Build 212: drie zenders naast elkaar (zoals NLZIET) in plaats van zes: elke kolom is een derde van de breedte binnen de
+/// veilige marge, met grotere tekst en een grotere voorbeeldafbeelding. Het lettertype volgt de kolombreedte
+/// (`TVGuide.scale`).
+///
 /// Build 177: elke kolom toont de hele dag en scrolt zelf. Vandaag staat elke kolom bij openen (en bij een andere
 /// dag) op twee programma's vóór NU, zodat de NU-kaarten naast elkaar staan; de focus gaat bij het binnenkomen van
 /// een kolom naar de NU-kaart (andere dagen het eerste programma), en omhoog gaat naar eerder op de dag.
@@ -855,8 +859,16 @@ private struct TVGuide: View {
     let now: Date
     @FocusState private var focus: String?
 
-    static let columnWidth: CGFloat = 270
-    static let columnSpacing: CGFloat = 22
+    static let columnSpacing: CGFloat = 28
+    /// Build 212: zenders naast elkaar
+    static let visibleColumns: CGFloat = 3
+    /// Kolombreedte: een derde van de breedte binnen de veilige marge (op 1920 pt: 541 pt)
+    static var columnWidth: CGFloat {
+        let w = UIScreen.main.bounds.width - 2 * Theme.edge
+        return max(((w - (visibleColumns - 1) * columnSpacing) / visibleColumns).rounded(.down), 360)
+    }
+    /// Vergroting van tekst en logo's ten opzichte van de oude kolom van 270 pt (op 1920 pt: ×1,5)
+    static var scale: CGFloat { min(max(columnWidth / 270 * 0.7, 1), 1.6) }
     /// Ruimte rond de regels binnen een kolom voor de tv-lift (een kolom knipt zelf af)
     static let lift: CGFloat = 10
 
@@ -894,6 +906,8 @@ private struct TVColumn: View {
     @ObservedObject private var art = ProgramArt198.shared
 
     private var width: CGFloat { TVGuide.columnWidth }
+    /// Build 212: vergroting van tekst en logo's (grotere kolom)
+    private var k: CGFloat { TVGuide.scale }
     private var lift: CGFloat { TVGuide.lift }
     private var columnKey: String { (channel.sourceID?.uuidString ?? "") + "|" + channel.id }
     /// Focussleutel van een regel: vast per programma (en "now" voor de kaart), zodat de focus blijft staan als NU
@@ -919,7 +933,7 @@ private struct TVColumn: View {
                     // geen lazy stack: de focus moet het programma erboven kunnen vinden (hooguit een dag per kolom)
                     VStack(alignment: .leading, spacing: 4) {
                         if col.rows.isEmpty {
-                            Text(L("No guide information")).font(.system(size: 19)).foregroundStyle(Theme.secondary)
+                            Text(L("No guide information")).font(.system(size: 19 * k)).foregroundStyle(Theme.secondary)
                                 .padding(.horizontal, 8)
                         }
                         ForEach(Array(col.rows.enumerated()), id: \.offset) { r, row in
@@ -954,16 +968,16 @@ private struct TVColumn: View {
     /// Kolomkop (build 197): het zenderlogo klein, de opgeschoonde naam en rechts het zendernummer, op een donker vak
     private var header: some View {
         HStack(spacing: 12) {
-            GuideLogo(channel: channel).frame(width: 64, height: 40)
-            Text(CategoryName.channel(channel.name)).font(.system(size: 22, weight: .bold)).lineLimit(1)
+            GuideLogo(channel: channel).frame(width: 64 * k, height: 40 * k)
+            Text(CategoryName.channel(channel.name)).font(.system(size: 22 * k, weight: .bold)).lineLimit(1)
                 .foregroundStyle(.white)
             Spacer(minLength: 0)
             if let n = channel.number {
-                Text("\(n)").font(.system(size: 19, weight: .medium).monospacedDigit()).foregroundStyle(Theme.secondary)
+                Text("\(n)").font(.system(size: 19 * k, weight: .medium).monospacedDigit()).foregroundStyle(Theme.secondary)
             }
         }
         .padding(.horizontal, 12)
-        .frame(width: width, height: 60)
+        .frame(width: width, height: 60 * k)
         .background(Color(hex: 0x161616), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(CategoryName.channel(channel.name))
@@ -975,17 +989,17 @@ private struct TVColumn: View {
         let st = guideState(p, channel, now)
         return Button { guide.openProgram(channel, p) } label: {
             HStack(spacing: 12) {
-                Text(TimeText.short(p.start)).font(.system(size: 19, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(dim ? Color(hex: 0x8A8A8A) : Theme.secondary).frame(width: 64, alignment: .leading)
-                Text(CategoryName.display(p.title)).font(.system(size: 19, weight: dim ? .regular : .semibold)).lineLimit(1)
+                Text(TimeText.short(p.start)).font(.system(size: 19 * k, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(dim ? Color(hex: 0x8A8A8A) : Theme.secondary).frame(width: 64 * k, alignment: .leading)
+                Text(CategoryName.display(p.title)).font(.system(size: 19 * k, weight: dim ? .regular : .semibold)).lineLimit(1)
                     .foregroundStyle(dim ? Color(hex: 0x8A8A8A) : Color(hex: 0xE6E6E6))
                 Spacer(minLength: 0)
-                if st == .past(replay: true) { Image(systemName: "clock.arrow.circlepath").font(.system(size: 15)).foregroundStyle(Theme.secondary) }
+                if st == .past(replay: true) { Image(systemName: "clock.arrow.circlepath").font(.system(size: 15 * k)).foregroundStyle(Theme.secondary) }
                 if st == .future && CloudStore.shared.hasReminder(channelID: channel.id, start: p.start) {
-                    Image(systemName: "bell").font(.system(size: 15)).foregroundStyle(Theme.secondary)
+                    Image(systemName: "bell").font(.system(size: 15 * k)).foregroundStyle(Theme.secondary)
                 }
             }
-            .padding(.horizontal, 8).padding(.vertical, 8)
+            .padding(.horizontal, 8).padding(.vertical, 8 * k)
             .frame(width: width, alignment: .leading)
             .background(FocusFill197())
             .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1).padding(.horizontal, 8) }
@@ -1007,7 +1021,7 @@ private struct TVColumn: View {
                     .frame(width: width, height: (width * 9 / 16).rounded())
                     .overlay(alignment: .topLeading) { NuChip197().padding(10) }
                     .overlay(alignment: .topTrailing) {
-                        if hasArt { GuideLogo(channel: channel).frame(width: 60, height: 36).padding(8) }
+                        if hasArt { GuideLogo(channel: channel).frame(width: 60 * k, height: 36 * k).padding(8) }
                     }
                     .overlay(alignment: .bottom) {
                         if let p {
@@ -1021,10 +1035,10 @@ private struct TVColumn: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let p {
                         Text("\(TimeText.short(p.start)) – \(TimeText.short(p.end))")
-                            .font(.system(size: 19, weight: .heavy).monospacedDigit()).foregroundStyle(Theme.red)
+                            .font(.system(size: 19 * k, weight: .heavy).monospacedDigit()).foregroundStyle(Theme.red)
                     }
                     Text(p.map { CategoryName.display($0.title) } ?? CategoryName.channel(channel.name))
-                        .font(.system(size: 22, weight: .bold)).lineLimit(1).foregroundStyle(.white)
+                        .font(.system(size: 22 * k, weight: .bold)).lineLimit(1).foregroundStyle(.white)
                 }
                 .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 8)
                 .frame(width: width, alignment: .leading)
