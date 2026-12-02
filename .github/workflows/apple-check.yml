@@ -1,0 +1,35 @@
+name: Apple-check
+# Tijdelijk, alleen lezen (wordt weer verwijderd): Apple-id van de app via de App Store Connect API en of de ASC-sleutel ook
+# voor de App Store Server API werkt. Uitvoer alleen als annotatie, geen geheimen of persoonsgegevens.
+on:
+  push:
+    branches: [apple-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+      - run: python3 -m pip install -q pyjwt cryptography requests
+      - env:
+          ISS: ${{ secrets.ISSUER_ID_APPSTORE_CONNECT }}
+          KID: ${{ secrets.KEY_ID_APPSTORE_CONNECT }}
+          KEY: ${{ secrets.PRIVATE_KEY_APPSTORE_CONNECT }}
+        run: |
+          python3 - <<'PY'
+          import os, time, jwt, requests
+          key = os.environ["KEY"].replace("\\n", "\n")
+          def tok(aud, bid=None):
+              p = {"iss": os.environ["ISS"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": aud}
+              if bid: p["bid"] = bid
+              return jwt.encode(p, key, algorithm="ES256", headers={"kid": os.environ["KID"], "typ": "JWT"})
+          r = requests.get("https://api.appstoreconnect.apple.com/v1/apps", params={"filter[bundleId]": "nl.lrvdlinden.bingr", "fields[apps]": "bundleId,name"},
+                           headers={"Authorization": "Bearer " + tok("appstoreconnect-v1")})
+          ids = [a["id"] for a in r.json().get("data", [])] if r.ok else []
+          print(f"::notice title=app-id::asc status {r.status_code} apple_id {ids}")
+          # Server API (Request a Test Notification: Apple stuurt een TEST naar apple-notify); productie en sandbox
+          for host, name in (("api.storekit.itunes.apple.com", "prod"), ("api.storekit-sandbox.itunes.apple.com", "sandbox")):
+              s = requests.post(f"https://{host}/inApps/v1/notifications/test", headers={"Authorization": "Bearer " + tok("appstoreconnect-v1", "nl.lrvdlinden.bingr")})
+              print(f"::notice title=serverapi-{name}::status {s.status_code} {s.text[:120]}")
+          PY
