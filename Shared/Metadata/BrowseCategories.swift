@@ -161,6 +161,8 @@ struct BrowseEntry: Identifiable, Sendable {
     let year: Int
     /// Volgorde op de server (bij gelijke populariteit)
     let order: Int
+    /// Genres van de titel (indexen in `BrowseGenre.all`, build 217: voor het genrefilter)
+    let genres: [Int]
     var id: String { target.id }
     var isSeries: Bool { target.isSeries }
     var poster: URL? { switch target { case .movie(let m): return m.poster; case .series(let s): return s.poster } }
@@ -275,14 +277,14 @@ struct BrowseIndex: Sendable {
             let k = MetadataService.key(title: title, year: year, isShow: isShow)
             let md = meta[k]
             let i = entries.count
-            entries.append(BrowseEntry(target: target, title: ContentLanguage.displayTitle(title), votes: votes(md?.imdbVotes),
-                                       rating: md?.imdbRating.flatMap(Double.init) ?? (rating ?? 0), added: added,
-                                       year: year ?? md?.year.flatMap { Int($0.prefix(4)) } ?? 0, order: i))
             let fromGroup: [Int]
             if let g = groupGenres[group] { fromGroup = g } else { fromGroup = BrowseGenre.fromGroup(group); groupGenres[group] = fromGroup }
             var gs = Set(fromGroup)
             gs.formUnion(BrowseGenre.fromOMDb(md?.genre))
             gs.formUnion(BrowseGenre.fromTMDB(tmdb[k]?.genres ?? []))
+            entries.append(BrowseEntry(target: target, title: ContentLanguage.displayTitle(title), votes: votes(md?.imdbVotes),
+                                       rating: md?.imdbRating.flatMap(Double.init) ?? (rating ?? 0), added: added,
+                                       year: year ?? md?.year.flatMap { Int($0.prefix(4)) } ?? 0, order: i, genres: gs.sorted()))
             for g in gs { genreMembers[g].append(i) }
             if serverMembers[group] == nil { serverOrder.append(group) }
             if serverSeen[group, default: []].insert(dedupe).inserted { serverMembers[group, default: []].append(i) }
@@ -340,6 +342,8 @@ final class BrowseIndexStore: ObservableObject {
     static let shared = BrowseIndexStore()
     @Published private(set) var index = BrowseIndex()
     @Published private(set) var isBuilding = false
+    /// Telt elke nieuwe index (build 217: de categoriepagina rekent opnieuw als er genres bijkomen)
+    @Published private(set) var revision = 0
     private var builtKey = ""
     private var task: Task<Void, Never>?
 
@@ -366,6 +370,7 @@ final class BrowseIndexStore: ObservableObject {
             let built = await Task.detached(priority: .userInitiated) { BrowseIndex.build(lib, meta: meta, tmdb: tmdb) }.value
             guard !Task.isCancelled, let self else { return }
             self.index = built
+            self.revision += 1
             self.isBuilding = false
         }
     }

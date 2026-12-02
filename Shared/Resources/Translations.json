@@ -1462,7 +1462,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ مشغول. يشغّل Bingr الآن %@ عبر %@.",
   "busy": "مشغول",
   "not available": "غير متاح",
-  "Retry search": "أعد المحاولة"
+  "Retry search": "أعد المحاولة",
+  "Genre": "النوع",
+  "Clear filter": "مسح التصفية",
+  "No titles with these genres.": "لا توجد عناوين بهذه الأنواع."
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2927,7 +2930,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ ist belegt. Bingr spielt %@ jetzt über %@ ab.",
   "busy": "belegt",
   "not available": "nicht verfügbar",
-  "Retry search": "Erneut versuchen"
+  "Retry search": "Erneut versuchen",
+  "Genre": "Genre",
+  "Clear filter": "Filter löschen",
+  "No titles with these genres.": "Keine Titel mit diesen Genres."
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4392,7 +4398,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ está ocupado. Bingr reproduce ahora %@ a través de %@.",
   "busy": "ocupado",
   "not available": "no disponible",
-  "Retry search": "Reintentar"
+  "Retry search": "Reintentar",
+  "Genre": "Género",
+  "Clear filter": "Borrar filtro",
+  "No titles with these genres.": "Ningún título con estos géneros."
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5857,7 +5866,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ est occupé. Bingr lit maintenant %@ via %@.",
   "busy": "occupé",
   "not available": "indisponible",
-  "Retry search": "Réessayer"
+  "Retry search": "Réessayer",
+  "Genre": "Genre",
+  "Clear filter": "Effacer le filtre",
+  "No titles with these genres.": "Aucun titre avec ces genres."
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7322,7 +7334,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ è occupato. Bingr riproduce ora %@ tramite %@.",
   "busy": "occupato",
   "not available": "non disponibile",
-  "Retry search": "Riprova"
+  "Retry search": "Riprova",
+  "Genre": "Genere",
+  "Clear filter": "Cancella filtro",
+  "No titles with these genres.": "Nessun titolo con questi generi."
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8787,7 +8802,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ is bezet. Bingr speelt %@ nu af via %@.",
   "busy": "bezet",
   "not available": "niet beschikbaar",
-  "Retry search": "Opnieuw proberen"
+  "Retry search": "Opnieuw proberen",
+  "Genre": "Genre",
+  "Clear filter": "Filter wissen",
+  "No titles with these genres.": "Geen titels met deze genres."
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10252,7 +10270,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ jest zajęty. Bingr odtwarza teraz %@ przez %@.",
   "busy": "zajęty",
   "not available": "niedostępny",
-  "Retry search": "Spróbuj ponownie"
+  "Retry search": "Spróbuj ponownie",
+  "Genre": "Gatunek",
+  "Clear filter": "Wyczyść filtr",
+  "No titles with these genres.": "Brak tytułów z tymi gatunkami."
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11717,7 +11738,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ está ocupado. O Bingr está a reproduzir %@ através de %@.",
   "busy": "ocupado",
   "not available": "indisponível",
-  "Retry search": "Tentar novamente"
+  "Retry search": "Tentar novamente",
+  "Genre": "Género",
+  "Clear filter": "Limpar filtro",
+  "No titles with these genres.": "Nenhum título com estes géneros."
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13182,7 +13206,10 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ meşgul. Bingr şimdi %@ içeriğini %@ üzerinden oynatıyor.",
   "busy": "meşgul",
   "not available": "kullanılamıyor",
-  "Retry search": "Tekrar dene"
+  "Retry search": "Tekrar dene",
+  "Genre": "Tür",
+  "Clear filter": "Filtreyi temizle",
+  "No titles with these genres.": "Bu türlere sahip yapım yok."
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14647,6 +14674,9 @@
   "%@ is busy. Bingr is now playing %@ via %@.": "%@ 已满。Bingr 现在播放 %@，来源：%@。",
   "busy": "已占满",
   "not available": "不可用",
-  "Retry search": "重试"
+  "Retry search": "重试",
+  "Genre": "类型",
+  "Clear filter": "清除筛选",
+  "No titles with these genres.": "没有同时属于这些类型的作品。"
  }
 }

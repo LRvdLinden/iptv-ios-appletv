@@ -4597,5 +4597,50 @@ do {
     eq(Busy208.displayTitle(title: "Heat", subtitle: "  "), "Heat", "208: lege ondertitel telt niet")
 }
 
+// MARK: build 217: genrefilter in lijsten (Shared/Metadata/GenreFilter217.swift)
+
+do {
+    // titels als (naam, genre-indexen): 0 = actie, 1 = komedie, 2 = drama
+    let items: [(String, [Int])] = [("A", [0, 1]), ("B", [1]), ("C", [0, 1, 2]), ("D", [2]), ("E", [])]
+    func names(_ l: [(String, [Int])]) -> [String] { l.map { $0.0 } }
+    let g: ((String, [Int])) -> [Int] = { $0.1 }
+
+    eq(GenreFilter217.matches([0, 1], selected: []), true, "217: zonder keuze komt alles door")
+    eq(GenreFilter217.matches([], selected: []), true, "217: zonder keuze ook een titel zonder genre")
+    eq(GenreFilter217.matches([0, 1], selected: [1]), true, "217: één genre")
+    eq(GenreFilter217.matches([0, 1], selected: [0, 1]), true, "217: alle gekozen genres aanwezig")
+    eq(GenreFilter217.matches([1], selected: [0, 1]), false, "217: EN, niet OF")
+    eq(GenreFilter217.matches([], selected: [0]), false, "217: titel zonder genre valt buiten het filter")
+
+    eq(names(GenreFilter217.filter(items, selected: [], genres: g)), ["A", "B", "C", "D", "E"], "217: geen filter = alles, zelfde volgorde")
+    eq(names(GenreFilter217.filter(items, selected: [1], genres: g)), ["A", "B", "C"], "217: komedie")
+    eq(names(GenreFilter217.filter(items, selected: [0, 1], genres: g)), ["A", "C"], "217: actie + komedie")
+    eq(names(GenreFilter217.filter(items, selected: [0, 1, 2], genres: g)), ["C"], "217: drie genres")
+    eq(names(GenreFilter217.filter(items, selected: [5], genres: g)), [], "217: onbekend genre = leeg")
+
+    let c0 = GenreFilter217.counts(items, selected: [], genres: g)
+    eq(c0, [0: 2, 1: 3, 2: 2], "217: aantallen zonder keuze")
+    let c1 = GenreFilter217.counts(items, selected: [1], genres: g)
+    eq(c1, [0: 2, 1: 3, 2: 1], "217: met komedie gekozen: actie 2, drama 1, komedie zelf 3")
+    let c2 = GenreFilter217.counts(items, selected: [0, 1], genres: g)
+    eq(c2, [0: 2, 1: 2, 2: 1], "217: actie + komedie: drama 1")
+    eq(GenreFilter217.counts([(String, [Int])](), selected: [], genres: g), [:], "217: lege lijst")
+    eq(GenreFilter217.counts([("X", [1, 1, 1])], selected: [], genres: g), [1: 1], "217: dubbel genre telt één keer")
+
+    let m = GenreFilter217.menu(counts: c0, selected: [])
+    eq(m.map(\.genre), [1, 0, 2], "217: menu op aantal, dan op volgorde")
+    eq(m.map(\.count), [3, 2, 2], "217: menu-aantallen")
+    eq(GenreFilter217.menu(counts: c0, selected: [], hidden: [1]).map(\.genre), [0, 2], "217: genre van de categorie zelf niet in het menu")
+    eq(GenreFilter217.menu(counts: [0: 0, 1: 4], selected: []).map(\.genre), [1], "217: genre zonder titels niet in het menu")
+    eq(GenreFilter217.menu(counts: [0: 0, 1: 4], selected: [0]).map(\.genre), [1, 0], "217: gekozen genre blijft in het menu")
+    eq(GenreFilter217.menu(counts: [3: 1], selected: [], hidden: [3]).map(\.genre), [], "217: verborgen genre niet in het menu")
+
+    eq(GenreFilter217.toggled([], 1), [1], "217: aanzetten")
+    eq(GenreFilter217.toggled([1], 1), [], "217: uitzetten")
+    eq(GenreFilter217.toggled([1], 0), [0, 1], "217: tweede genre erbij")
+    eq(GenreFilter217.pruned([0, 1, 7], available: [0, 1, 2]), [0, 1], "217: genre dat niet meer bestaat valt weg")
+    eq(GenreFilter217.pruned([], available: [0]), [], "217: lege keuze blijft leeg")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

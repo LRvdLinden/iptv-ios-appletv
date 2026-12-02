@@ -322,7 +322,12 @@ struct BrowseCategoryView: View {
     @EnvironmentObject var meta: MetadataService
     @Environment(\.dismiss) private var dismiss
     @AppStorage("browse.sort") private var sortRaw = BrowseSort.popular.rawValue
+    @ObservedObject private var browseStore = BrowseIndexStore.shared
     @State private var scope: BrowseScope?
+    /// build 217: gekozen genres (indexen in BrowseGenre.all) en de aantallen voor het menu
+    @State private var genreSel: Set<Int> = []
+    @State private var genreCounts: [Int: Int] = [:]
+    @State private var lastKey = ""
     @State private var list: [BrowseEntry] = []
     @State private var sorting = true
     @State private var limit = BrowseCategoryView.page
@@ -334,10 +339,23 @@ struct BrowseCategoryView: View {
     /// Gekozen soort; zonder films of zonder series altijd Alles
     private var current: BrowseScope {
         let s = scope ?? initialScope
-        return category.count(s) > 0 ? s : .all
+        return live.count(s) > 0 ? s : .all
+    }
+    /// De nieuwste versie van deze categorie (de index wordt aangevuld met genres van TMDB terwijl de pagina open staat)
+    private var live: BrowseCategory {
+        (category.source == .genre ? browseStore.index.genres : browseStore.index.server).first { $0.id == category.id } ?? category
+    }
+    /// Op een genretegel is dat genre zelf geen keuze (alle titels hebben het al)
+    private var ownGenre: Set<Int> {
+        guard category.id.hasPrefix("genre:") else { return [] }
+        let key = String(category.id.dropFirst(6))
+        return Set(BrowseGenre.all.indices.filter { BrowseGenre.all[$0].key == key })
+    }
+    private var genreItems: [GenreFilter217.MenuItem] {
+        GenreFilter217.menu(counts: genreCounts, selected: genreSel, hidden: ownGenre)
     }
     private var pid: UUID? { playlists.source?.id }
-    private var bothKinds: Bool { category.movieCount > 0 && category.seriesCount > 0 }
+    private var bothKinds: Bool { live.movieCount > 0 && live.seriesCount > 0 }
 
     #if os(tvOS)
     private let gap: CGFloat = 40
@@ -357,6 +375,19 @@ struct BrowseCategoryView: View {
                     header
                     if sorting && list.isEmpty {
                         ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.top, 60)
+                    } else if list.isEmpty && !genreSel.isEmpty {
+                        VStack(spacing: tvScaled(14)) {
+                            Text(L("No titles with these genres."))
+                                .font(.system(size: tvScaled(15), weight: .semibold)).foregroundStyle(Theme.secondary)
+                            Button { genreSel = [] } label: {
+                                Text(L("Clear filter"))
+                                    .font(.system(size: tvScaled(14), weight: .semibold)).foregroundStyle(.white)
+                                    .padding(.horizontal, tvScaled(14)).padding(.vertical, tvScaled(8))
+                                    .background(Theme.elevated, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .frame(maxWidth: .infinity).padding(.top, 60)
                     } else {
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(w), spacing: gap, alignment: .top), count: cols),
                                   alignment: .leading, spacing: tvScaled(12)) {
@@ -380,7 +411,14 @@ struct BrowseCategoryView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .task(id: "\(category.id)-\(category.entries.count)-\(current.rawValue)-\(sort.rawValue)") { await resort() }
+        .task(id: "\(category.id)-\(live.entries.count)-\(browseStore.revision)-\(current.rawValue)-\(sort.rawValue)-\(genreSel.sorted())") { await resort() }
+        // build 217: de genres van TMDB komen op de achtergrond binnen; zo lang de pagina open staat de index af en toe verversen
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                await MainActor.run { browseStore.refresh(playlists) }
+            }
+        }
         .sheet(item: $collecting) { AddToCollectionSheet(target: $0) }
         .parentGate171()   // build 171
         #if !os(tvOS)
@@ -405,7 +443,7 @@ struct BrowseCategoryView: View {
                     Text(category.title)
                         .font(.system(size: tvScaled(26), weight: .heavy)).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(L("%d titles", category.count(current)))
+                    Text(L("%d titles", genreSel.isEmpty ? live.count(current) : list.count))
                         .font(.system(size: tvScaled(13), weight: .semibold)).foregroundStyle(Theme.secondary)
                 }
                 Spacer(minLength: 8)
@@ -419,6 +457,9 @@ struct BrowseCategoryView: View {
                     .frame(maxWidth: tvScaled(360))
                 }
                 Spacer(minLength: 0)
+                if !genreItems.isEmpty {
+                    genreMenu
+                }
                 Menu {
                     Picker(L("Sort"), selection: $sortRaw) {
                         ForEach(BrowseSort.allCases) { s in Text(s.title).tag(s.rawValue) }
@@ -443,6 +484,44 @@ struct BrowseCategoryView: View {
         }
         .padding(.horizontal, Theme.edge - tvScaled(4))
         .padding(.top, tvScaled(10))
+    }
+
+    /// Genrefilter (build 217): meerdere genres tegelijk; een titel moet ze allemaal hebben
+    private var genreMenu: some View {
+        Menu {
+            ForEach(genreItems, id: \.genre) { (item: GenreFilter217.MenuItem) in
+                Button {
+                    genreSel = GenreFilter217.toggled(genreSel, item.genre)
+                } label: {
+                    if genreSel.contains(item.genre) {
+                        Label("\(BrowseGenre.all[item.genre].title) (\(item.count))", systemImage: "checkmark")
+                    } else {
+                        Text("\(BrowseGenre.all[item.genre].title) (\(item.count))")
+                    }
+                }
+            }
+            if !genreSel.isEmpty {
+                Divider()
+                Button(role: .destructive) { genreSel = [] } label: {
+                    Label(L("Clear filter"), systemImage: "xmark.circle")
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: genreSel.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                Text(genreSel.isEmpty ? L("Genre") : "\(L("Genre")) · \(genreSel.count)")
+            }
+            .font(.system(size: tvScaled(14), weight: .semibold))
+            .foregroundStyle(genreSel.isEmpty ? Color.white : Theme.onAccent)
+            .padding(.horizontal, tvScaled(12)).padding(.vertical, tvScaled(7))
+            .background(genreSel.isEmpty ? Theme.elevated : Theme.red, in: Capsule())
+        }
+        #if os(macOS)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        #endif
+        .accessibilityLabel(L("Genre"))
     }
 
     @ViewBuilder private func cell(_ e: BrowseEntry, width: CGFloat) -> some View {
@@ -509,12 +588,25 @@ struct BrowseCategoryView: View {
 
     /// Sorteren buiten de hoofdthread (categorieën kunnen duizenden titels hebben).
     private func resort() async {
-        sorting = true
-        let entries = category.entries, s = sort, sc = current
-        let out = await Task.detached(priority: .userInitiated) { s.sorted(entries.filter { sc.includes($0) }) }.value
+        let entries = live.entries, s = sort, sc = current
+        // alleen bij een andere keuze (soort, sortering, genre) terug naar boven; een aanvulling van de index laat de lijst staan
+        let key = "\(category.id)-\(sc.rawValue)-\(s.rawValue)-\(genreSel.sorted())"
+        let reset = key != lastKey
+        if reset { sorting = true }
+        let sel = genreSel
+        let (out, counts, all) = await Task.detached(priority: .userInitiated) { () -> ([BrowseEntry], [Int: Int], Set<Int>) in
+            let scoped = entries.filter { sc.includes($0) }
+            let counts = GenreFilter217.counts(scoped, selected: sel, genres: { $0.genres })
+            let every = Set(scoped.flatMap(\.genres))
+            return (s.sorted(GenreFilter217.filter(scoped, selected: sel, genres: { $0.genres })), counts, every)
+        }.value
         guard !Task.isCancelled else { return }
+        genreCounts = counts
+        // een gekozen genre dat in deze lijst niet (meer) voorkomt valt weg
+        let kept = GenreFilter217.pruned(sel, available: all)
+        if kept != sel { genreSel = kept }
         list = out
-        limit = Self.page
+        if reset { limit = Self.page; lastKey = key }
         sorting = false
     }
 }
