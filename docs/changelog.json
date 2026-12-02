@@ -1,6 +1,6 @@
 [
   {
-    "build": 218,
+    "build": 219,
     "version": "1.1.6",
     "date": "2026-12-02",
     "builds": {
@@ -11,9 +11,17 @@
       "android": 218,
       "androidtv": 218,
       "web": 218,
-      "server": 216
+      "server": 219
     },
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Nieuw: bij een nieuwe versie krijgen gebruikers met een oudere build automatisch een pushmelding met een link naar de update. Voor Apple pas als de nieuwe versie van iPhone, iPad en Apple TV in de App Store staat; voor Android zodra de nieuwe versie klaar staat om te downloaden.",
+        "en": "New: when a new version is out, users on an older build automatically get a push notification with a link to the update. For Apple only once the new version for iPhone, iPad and Apple TV is in the App Store; for Android as soon as the new version is ready to download."
+      },
       {
         "type": "new",
         "platforms": [

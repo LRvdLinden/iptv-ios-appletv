@@ -8,7 +8,7 @@ import {
   apnsOutcome, apnsPayload, checkRegister, checkTarget, fcmMessage, fcmOutcome, normLang, parseReminders, releaseKey, releaseText,
   reminderBody, reminderDue, reminderKey, reminderProfile, renderNotice, ttlFor, webPayload, webpushHostAllowed, webpushOutcome,
   supportKey, supportLinks, supportText, reminderDeadline, reminderDueFor, sportLead, sportReminderText,
-  releaseReminderText, titleLinks, RELEASE_WINDOW_MS,
+  releaseReminderText, titleLinks, RELEASE_WINDOW_MS, releaseUrlOk, releaseLinks,
 } from "./logic.ts";
 import { Apns, apnsIat, apnsTokenUsable, Channels, type TokenStore } from "./channels.ts";
 import { openJsonField, seal, sealJsonField, unseal } from "../_shared/sealed.ts";
@@ -157,9 +157,9 @@ Deno.test("herinnering: tekst met profiel en tijd in de tijdzone van het apparaa
 // ---------- payloads ----------
 Deno.test("payloads per kanaal", () => {
   const n = renderNotice({ id: 42, kind: "release", payload: { version: "1.0.0", build: 105 } }, { platform: "ios", lang: "nl" });
-  eq(n.data, { kind: "release", msg_id: "42", url: "https://apps.apple.com/nl/app/bingr/id6821401598" });
+  eq(n.data, { kind: "release", msg_id: "42", url: "https://apps.apple.com/app/bingr/id6821401598" });
   eq(renderNotice({ id: 43, kind: "release", payload: { version: "1.0.0", build: 105 } }, { platform: "android", lang: "nl" }).data,
-    { kind: "release", msg_id: "43", url: "https://bingr.online/downloads" });
+    { kind: "release", msg_id: "43", url: "https://beheer.bingr.online/dl.php?app=android" });
   eq(renderNotice({ id: 44, kind: "release", payload: { version: "1.0.0", build: 105 } }, { platform: "web", lang: "nl" }).data,
     { kind: "release", msg_id: "44", url: "https://bingr.online/changelog/?p=web#build-105", deeplink: "bingr://changelog?p=web&b=105" });
   const ap = apnsPayload(n) as Record<string, unknown> & ReturnType<typeof apnsPayload>;
@@ -517,4 +517,17 @@ Deno.test("build 176: herinnering op de releasedatum (parse, moment, tekst en li
   const n = renderNotice({ id: 9, kind: "reminder", payload: { release: true, tmdb: 550, media_type: "movie", title: "Fight Club", start_ms: s } },
     { platform: "ios", lang: "nl" });
   eq([n.title, n.data.deeplink], ["Nu te zien: Fight Club", "bingr://title?type=movie&id=550&q=Fight%20Club"]);
+});
+
+Deno.test("releasemelding: de link opent direct de App Store of de APK-download, alleen https van deze hosts", () => {
+  for (const [platform, url] of [["ios", "https://apps.apple.com/app/bingr/id6821401598"], ["ipados", "https://apps.apple.com/app/bingr/id6821401598"],
+    ["macos", "https://apps.apple.com/app/bingr/id6821401598"], ["android", "https://beheer.bingr.online/dl.php?app=android"]]) {
+    const n = renderNotice({ id: 7, kind: "release", payload: { version: "1.1.6", build: 218 } }, { platform, lang: "en" });
+    eq(n.data.url, url, platform);
+    eq(releaseLinks(platform, 218).deeplink, undefined, `${platform}: geen deeplink, de app opent de url`);
+    ok(releaseUrlOk(n.data.url), `${platform}: toegestaan`);
+  }
+  for (const bad of ["http://apps.apple.com/x", "https://evil.example/apk", "https://bingr.online.evil.example/", "https://user:pw@bingr.online/apk",
+    "javascript:alert(1)", "bingr://x", "", null, 5]) ok(!releaseUrlOk(bad), `geweigerd: ${String(bad)}`);
+  ok(releaseUrlOk("https://bingr.online/apk"), "bingr.online/apk mag");
 });

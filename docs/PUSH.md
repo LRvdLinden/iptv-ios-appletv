@@ -54,8 +54,8 @@ Per kanaal (alle `data`-waarden zijn strings):
 
 Tikken:
 - `release` (build 192): geen deeplink, alleen `url`, zodat tikken direct bij de update uitkomt: Android
-  `https://bingr.online/downloads` (start de APK-download), iPhone/iPad/Mac de App Store-pagina van Bingr
-  (`https://apps.apple.com/nl/app/bingr/id6821401598`). Web blijft `bingr://changelog?p=web&b=<build>` met de changelog
+  `https://beheer.bingr.online/dl.php?app=android` (start de APK-download), iPhone/iPad/Mac de App Store-pagina van Bingr
+  (`https://apps.apple.com/app/bingr/id6821401598`). Web blijft `bingr://changelog?p=web&b=<build>` met de changelog
   als `url`. De apps openen bij `release` zonder deeplink de `url`.
 - `admin`: `data.url` als het beheer een link meegaf, anders de app openen.
 - `reminder`: `bingr://live?channel=<id>&profile=<profiel-id>` (zelfde als de lokale herinnering).
@@ -90,6 +90,21 @@ die `push` aanroept met `{action:"release", platform_group:"apple"|"android", ve
   (iPhone, iPad, Mac, Android). Body is (nog) de vaste tekst hieronder, niet de changelogpunten zelf:
   - nl: titel `Bingr 1.0.0 (Build 105) is beschikbaar`, body `Nieuw voor <platformnaam>. Tik om de wijzigingen te bekijken.`
   - en: `Bingr 1.0.0 (Build 105) is available` / `New for <platform>. Tap to see what's changed.`
+
+### Automatisch (build 219)
+
+Naast de knop verstuurt de server dezelfde releasemelding vanzelf (`app_settings.release_auto`, kill-switch `enabled`, standaard aan;
+in het beheer bij Downloads, kaart *Automatische releasemelding*). pg_cron **`bingr-release-watch`** roept elke 15 minuten de functie
+`admin` aan (actie `release_watch`, header `x-apple-sales-secret`), die de stand ophaalt en `push` aanroept zoals de knop:
+- **Apple** (`platform_group: "apple"`): alleen als iOS én tvOS allebei *Ready for Sale / Ready for Distribution* zijn voor dezelfde versie
+  met hetzelfde buildnummer (functie `apple-sales`, actie `release_state`, alleen lezen uit App Store Connect) en dat nummer hoger is
+  dan de laatst gemelde. Staat er maar één van de twee klaar, of lopen versie of build uiteen, dan wacht het; het beheer toont waarop.
+- **Android** (`platform_group: "android"`): zodra de nieuwste APK in Downloads (manifest) een hoger buildnummer heeft dan de laatst gemelde.
+- De eerste run legt alleen de huidige stand vast (geen melding voor wat er al staat). Elke build wordt één keer gemeld (dedup
+  `release:<groep>:<build>` blijft de laatste slot).
+- Stille uren 22:00 tot 08:00 Nederlandse tijd: de melding wacht tot 08:00. Uitgezet: niets versturen, de stand loopt wel door.
+- Tikken: de `url` is een https-link van een toegestane host (`apps.apple.com`, `beheer.bingr.online`, `bingr.online`), anders geen link.
+- Het logboek (`admin_audit`, `release_watch`) bevat alleen aantallen, builds en de reden van wachten.
 
 ## Berichten uit het beheer
 

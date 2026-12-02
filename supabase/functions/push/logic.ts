@@ -129,10 +129,16 @@ export function adminText(lang: unknown, m: { title_nl: string; body_nl: string;
 }
 
 // ---------- links ----------
-// Releasemelding: tikken brengt je direct bij de update. Android: bingr.online/downloads (start de APK-download),
-// Apple: de App Store-pagina van Bingr. Geen deeplink, zodat de app de url opent (oude apps ook). Web: de changelog.
-export const APP_STORE_URL = "https://apps.apple.com/nl/app/bingr/id6821401598";
-export const ANDROID_DOWNLOAD_URL = `${SITE}/downloads`;
+// Releasemelding: tikken brengt je direct bij de update. Android: de APK-download (beheer.bingr.online/dl.php?app=android,
+// ook bingr.online/apk), Apple: de App Store-pagina van Bingr. Alleen https en alleen deze hosts (RELEASE_URL_HOSTS). Geen deeplink, zodat de app de url opent (oude apps ook). Web: de changelog.
+export const APP_STORE_URL = "https://apps.apple.com/app/bingr/id6821401598";
+export const ANDROID_DOWNLOAD_URL = "https://beheer.bingr.online/dl.php?app=android";
+export const RELEASE_URL_HOSTS = ["apps.apple.com", "beheer.bingr.online", "bingr.online"] as const;
+/** Alleen https-links van de hosts die een releasemelding mag openen. */
+export function releaseUrlOk(u: unknown): boolean {
+  if (typeof u !== "string") return false;
+  try { const x = new URL(u); return x.protocol === "https:" && !x.username && !x.password && (RELEASE_URL_HOSTS as readonly string[]).includes(x.hostname); } catch { return false; }
+}
 export function releaseLinks(platform: string, build: number): { url: string; deeplink?: string } {
   if (platform === "android") return { url: ANDROID_DOWNLOAD_URL };
   if (GROUPS.apple.includes(platform)) return { url: APP_STORE_URL };

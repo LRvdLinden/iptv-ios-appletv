@@ -9,6 +9,7 @@
 //                                      History, Production en Sandbox) alsnog verwerken -> {configured, found, processed, duplicate, failed, errors}
 //                                      (elke 6 uur via pg_cron bingr-apple-notify-catchup)
 //   {action: "fx"}                  -> ontbrekende dagkoersen (ECB via frankfurter.app) ophalen voor de verkoopdagen (ook bij run/backfill)
+//   {action: "release_state"}       -> per platform (iOS, tvOS) de nieuwste en de Ready-versie met buildnummer, {configured, at, platforms, ready, waiting}
 //   {action: "connect"}             -> momentopname van Bingr uit de App Store Connect API (alleen lezen): versies en reviewstatus, builds,
 //                                      TestFlight, klantreviews, producten, analytics -> {configured, app, versions, builds, testflight, reviews,
 //                                      products, analytics} met per sectie {ok:true,…} of {ok:false,error} (beheer, tab App Store)
@@ -23,6 +24,7 @@ import { sameSecret } from "../newsletter/logic.ts";
 import { type FxRow, type MissingDay, syncFx } from "../_shared/fx_daily.ts";
 import { catchUp } from "../_shared/apple_api.ts";
 import { ascGetter, snapshot } from "../_shared/asc_connect.ts";
+import { fetchReleaseState } from "../_shared/release_state.ts";
 import { processNotification } from "../_shared/apple_notify.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -85,6 +87,14 @@ Deno.serve(async (req) => {
       const snap = await snapshot(await ascGetter(cfg));
       console.log("apple-sales", "connect", Object.entries(snap).map(([k, v]) => `${k}:${(v as { ok: boolean }).ok ? "ok" : "fout"}`).join(","));
       return json({ configured: true, at: new Date().toISOString(), ...snap });
+    }
+    // Stand van de App Store voor de automatische releasemelding (bingr-beheer, functie admin, release_watch): per platform
+    // (iOS, tvOS) de nieuwste en de Ready-versie met buildnummer. Alleen lezen; geen sleutel of JWT in een log.
+    if (action === "release_state") {
+      if (!cfg) return json({ configured: false });
+      const st = await fetchReleaseState(await ascGetter(cfg));
+      console.log("apple-sales", "release_state", "error" in st ? st.error : `${st.platforms.map((p) => `${p.platform}:${p.ready ? `${p.ready.version}/${p.ready.build}` : "-"}`).join(",")} wacht:${st.waiting ?? "-"}`);
+      return json(st);
     }
     if (action !== "run" && action !== "backfill") return json({ error: "bad_action" }, 400);
     if (!cfg) { console.log("apple-sales", action, "niet ingesteld"); return json({ configured: false }); }

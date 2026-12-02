@@ -2102,6 +2102,12 @@ Alleen server en beheer (geen app, geen changelog-item). De echte Apple-omzet ko
 - **"Apple bijgewerkt t/m"** (`app_settings.apple_sales_status` `{through, last_run}`): de laatste dag met een rapport of zonder verkopen; gaat nooit terug. `last_run` = alleen aantallen.
 - **Logs:** alleen datum, aantal regels en status (en de HTTP-code). Nooit de sleutel, de JWT, het vendornummer of de URL (die bevat het vendornummer).
 
+### Releasestand uit App Store Connect en automatische releasemelding (build 219)
+
+- `apple-sales` actie **`release_state`** (zelfde geheim of service role; alleen lezen): per platform iOS en tvOS de nieuwste versie en de nieuwste versie die live staat (`appStoreState`/`appVersionState` = `READY_FOR_SALE` of `READY_FOR_DISTRIBUTION`) met het buildnummer eraan. Antwoord `{configured, at, platforms:[{platform:"IOS"|"TV_OS", latest:{version,state}, ready:{version,build}|null}], ready:{version,build}|null, waiting}`; `ready` alleen als beide platformen dezelfde versie en hetzelfde buildnummer live hebben, anders `waiting` (`ios`, `tvos`, `versie_verschilt`, `build_verschilt`, …). Fout = `{configured:true, error}`.
+- `admin` actie **`release_watch`** (alleen cron, header `x-apple-sales-secret` = `APPLE_SALES_SECRET`, anders 403; pg_cron `bingr-release-watch`, elke 15 minuten) beslist en roept `push` (`release`) aan; acties met token: **`release_auto`** (status voor het beheer) en **`release_auto_set`** `{enabled}` (kill-switch).
+- `app_settings.release_auto`: `{enabled, apple:{version,build,at,devices?}, android:{…}, checked_at, waiting}` = de laatst gemelde build per groep. De `release_channels` bij de downloadknoppen worden ook bijgewerkt (nooit omlaag).
+
 ### Opslag (`supabase/schema.sql`, blok `unittest apple-sales`)
 
 - **`apple_sales_daily`**: `id`, `date` (rapportdag van Apple), `kind` (`sale`|`refund`), `product_id`, `country` (2 letters), `customer_currency`, `proceeds_currency` (3 letters), `units` (> 0), `customer_price` en `developer_proceeds` (per stuk, 4 decimalen), `fetched_at`. Unieke sleutel: datum + soort + land + beide valuta's + product + klantprijs. RLS aan, `revoke all` voor anon en authenticated (alleen de service role), zoals de andere billing-tabellen. **Geen persoonsgegevens**: het rapport heeft ze ook niet (geen account, e-mail of transactie).

@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.6 · Build 218
+## Versie 1.1.6 · Build 219
 _2 december 2026_
 
 ### iOS, iPadOS, tvOS en macOS
@@ -38,6 +38,12 @@ _2 december 2026_
 **Opgelost**
 
 - Opgelost: de webspeler gaf bij elke start een scriptfout door de laadvolgorde van de scripts, waardoor de Trakt-beoordelingen op het detailscherm (film, serie, seizoen, aflevering) niet verschenen. De volgorde klopt nu en de beoordelingen staan er weer.
+
+### Server
+
+**Nieuw**
+
+- Nieuw: bij een nieuwe versie krijgen gebruikers met een oudere build automatisch een pushmelding met een link naar de update. Voor Apple pas als de nieuwe versie van iPhone, iPad en Apple TV in de App Store staat; voor Android zodra de nieuwe versie klaar staat om te downloaden.
 
 ## Versie 1.1.5 · Build 210
 _1 december 2026_
