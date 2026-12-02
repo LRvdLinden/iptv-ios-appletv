@@ -4,8 +4,14 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.6 · Build 216
+## Versie 1.1.6 · Build 217
 _2 december 2026_
+
+### iOS, iPadOS, tvOS en macOS
+
+**Nieuw**
+
+- Nieuw: filter lijsten op genre. Op de categoriepagina kies je naast Sorteren één of meer genres (bijvoorbeeld Komedie en Actie); je ziet alleen titels met al die genres, met aantallen per genre. Ontbrekende genres vult de app op de achtergrond aan.
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Server
 
@@ -20,6 +26,10 @@ _2 december 2026_
 - Verbeterd: de tv-gids (Live TV, Tv & gids) toont nu 3 zenders naast elkaar in plaats van 6, met een grotere voorbeeldafbeelding en groter lettertype, zodat titels en tijden op de tv goed leesbaar zijn.
 
 ### Website
+
+**Nieuw**
+
+- Nieuw: in lijsten met films en series, zoals een categorie van je server of een genre, kun je nu ook op genre filteren, naast Sorteren. Kies één of meer genres (bijvoorbeeld Komedie en Actie) en je ziet alleen titels die ze allemaal hebben. Ontbrekende genres worden op de achtergrond aangevuld.
 
 **Verbeterd**
 

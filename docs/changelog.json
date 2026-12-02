@@ -1,19 +1,38 @@
 [
   {
-    "build": 216,
+    "build": 217,
     "version": "1.1.6",
     "date": "2026-12-02",
     "builds": {
-      "ios": 212,
-      "ipados": 212,
-      "tvos": 212,
-      "macos": 212,
+      "ios": 217,
+      "ipados": 217,
+      "tvos": 217,
+      "macos": 217,
       "android": 212,
       "androidtv": 212,
-      "web": 216,
+      "web": 217,
       "server": 216
     },
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Nieuw: filter lijsten op genre. Op de categoriepagina kies je naast Sorteren één of meer genres (bijvoorbeeld Komedie en Actie); je ziet alleen titels met al die genres, met aantallen per genre. Ontbrekende genres vult de app op de achtergrond aan.",
+        "en": "New: filter lists by genre. On the category page you can pick one or more genres next to Sort (for example Comedy and Action) and only see titles that have all of them, with a count per genre. Missing genres are filled in on the background."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Nieuw: in lijsten met films en series, zoals een categorie van je server of een genre, kun je nu ook op genre filteren, naast Sorteren. Kies één of meer genres (bijvoorbeeld Komedie en Actie) en je ziet alleen titels die ze allemaal hebben. Ontbrekende genres worden op de achtergrond aangevuld.",
+        "en": "New: in lists of movies and series, such as a category from your server or a genre, you can now filter by genre next to Sort. Pick one or more genres (for example Comedy and Action) and you only see titles that have all of them. Missing genres are filled in in the background."
+      },
       {
         "type": "improved",
         "platforms": [
