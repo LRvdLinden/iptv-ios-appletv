@@ -1,9 +1,17 @@
 [
   {
-    "build": 214,
+    "build": 215,
     "version": "1.1.6",
     "date": "2026-12-02",
     "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "web"
+        ],
+        "nl": "Opgelost: de webspeler gaf bij elke start een scriptfout door de laadvolgorde van de scripts, waardoor de Trakt-beoordelingen op het detailscherm (film, serie, seizoen, aflevering) niet verschenen. De volgorde klopt nu en de beoordelingen staan er weer.",
+        "en": "Fixed: the web player raised a script error on every start because of the order its scripts load in, so the Trakt ratings on the detail screen (movie, series, season, episode) never appeared. The order is correct now and the ratings show up."
+      },
       {
         "type": "fixed",
         "platforms": [
