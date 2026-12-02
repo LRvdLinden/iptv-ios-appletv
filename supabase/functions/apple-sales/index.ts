@@ -8,6 +8,9 @@
 //   {action: "notifications"}       -> inhaalronde: mislukte App Store Server Notifications van de laatste 7 dagen (Get Notification
 //                                      History, Production en Sandbox) alsnog verwerken -> {configured, found, processed, duplicate, failed, errors}
 //                                      (elke 6 uur via pg_cron bingr-apple-notify-catchup)
+//   {action: "connect"}             -> momentopname van Bingr uit de App Store Connect API (alleen lezen): versies en reviewstatus, builds,
+//                                      TestFlight, klantreviews, producten, analytics -> {configured, app, versions, builds, testflight, reviews,
+//                                      products, analytics} met per sectie {ok:true,…} of {ok:false,error} (beheer, tab App Store)
 // Antwoord {configured, days, ok, empty, not_ready, failed, rows, through, error?: "asc_unauthorized"}. Zonder de secrets ASC_* {configured:false} (200).
 // Een rapport dat (nog) niet bestaat geeft 404 bij Apple: geen fout. Een dag met een rapport wordt helemaal overschreven
 // (idempotent). Logs: alleen datum, aantal regels en status; nooit de sleutel, de JWT, het vendornummer of de URL.
@@ -17,6 +20,7 @@ import {
 } from "../_shared/asc.ts";
 import { sameSecret } from "../newsletter/logic.ts";
 import { catchUp } from "../_shared/apple_api.ts";
+import { ascGetter, snapshot } from "../_shared/asc_connect.ts";
 import { processNotification } from "../_shared/apple_notify.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -56,6 +60,12 @@ Deno.serve(async (req) => {
       });
       console.log("apple-sales", "notifications", r.found, r.processed, r.duplicate, r.failed, r.errors.join(","));
       return json(r);
+    }
+    if (action === "connect") {
+      if (!cfg) return json({ configured: false });
+      const snap = await snapshot(await ascGetter(cfg));
+      console.log("apple-sales", "connect", Object.entries(snap).map(([k, v]) => `${k}:${(v as { ok: boolean }).ok ? "ok" : "fout"}`).join(","));
+      return json({ configured: true, at: new Date().toISOString(), ...snap });
     }
     if (action !== "run" && action !== "backfill") return json({ error: "bad_action" }, 400);
     if (!cfg) { console.log("apple-sales", action, "niet ingesteld"); return json({ configured: false }); }
