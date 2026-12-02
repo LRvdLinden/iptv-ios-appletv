@@ -1,0 +1,43 @@
+name: Stripe-pi
+# Tijdelijk, alleen-lezen: waarom een betaling is mislukt. Geen e-mail, namen of klant-id's in de uitvoer. Wordt verwijderd.
+on:
+  push:
+    branches: [stripe-pi]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stripe lezen
+        env:
+          STRIPE_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          PI: pi_3UfHRvRgrTw2t1TV1DcZ4JAy
+        run: |
+          [ -n "$STRIPE_KEY" ] && echo "::add-mask::$STRIPE_KEY"
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse, datetime
+          K = (os.environ.get("STRIPE_KEY") or "").strip()
+          if not K: print("::notice::geen STRIPE_SECRET_KEY beschikbaar"); raise SystemExit
+          def get(path, **p):
+              req = urllib.request.Request("https://api.stripe.com/v1/" + path + ("?" + urllib.parse.urlencode(p, doseq=True) if p else ""),
+                                           headers={"Authorization": "Bearer " + K, "Stripe-Version": "2025-03-31.basil"})
+              return json.load(urllib.request.urlopen(req, timeout=20))
+          pi = get("payment_intents/" + os.environ["PI"], **{"expand[]": ["latest_charge", "payment_method"]})
+          out = []
+          d = datetime.datetime.fromtimestamp(pi["created"], datetime.timezone.utc).strftime("%m-%d %H:%M UTC")
+          out.append(f"pi | {d} | {pi['amount']/100:.2f} {pi['currency']} | status {pi['status']} | livemode {pi['livemode']} | omschrijving {str(pi.get('description'))[:50]}")
+          e = pi.get("last_payment_error") or {}
+          out.append(f"fout | type {e.get('type')} | code {e.get('code')} | decline {e.get('decline_code')} | {str(e.get('message'))[:150]}")
+          c = pi.get("latest_charge") or {}
+          if isinstance(c, dict):
+              o = c.get("outcome") or {}
+              out.append(f"charge | status {c.get('status')} | failure {c.get('failure_code')} | {str(c.get('failure_message'))[:100]}")
+              out.append(f"outcome | type {o.get('type')} | netwerk {o.get('network_status')} | reden {o.get('reason')} | risico {o.get('risk_level')} | {str(o.get('seller_message'))[:100]}")
+          pm = pi.get("payment_method") or {}
+          if isinstance(pm, dict):
+              card = pm.get("card") or {}
+              out.append(f"methode | {pm.get('type')} | {card.get('brand')} {card.get('funding')} land {card.get('country')} | wallet {(card.get('wallet') or {}).get('type')} | 3ds {((card.get('checks') or {}).get('cvc_check'))}")
+          nxt = pi.get("next_action")
+          out.append(f"next_action {nxt and nxt.get('type')} | cancel {pi.get('cancellation_reason')} | 3ds-eis {((pi.get('payment_method_options') or {}).get('card') or {}).get('request_three_d_secure')}")
+          for x in out: print("::notice::" + x)
+          PY
