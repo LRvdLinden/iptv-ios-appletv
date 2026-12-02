@@ -184,14 +184,7 @@
           "ios",
           "ipados",
           "tvos",
-          "macos"
-        ],
-        "nl": "Nieuw: beoordelingen op de detailschermen: de Trakt-score met aantal stemmen en een klein staafdiagram, plus IMDb, TMDB, Rotten Tomatoes en Metascore (als ze bekend zijn), ook voor seizoenen en afleveringen. Je hebt er geen Trakt-account voor nodig.",
-        "en": "New: ratings on the detail screens: the Trakt score with the number of votes and a small bar chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore (when known), also for seasons and episodes. You do not need a Trakt account for this."
-      },
-      {
-        "type": "new",
-        "platforms": [
+          "macos",
           "android",
           "androidtv",
           "web"
@@ -378,7 +371,11 @@
           "ios",
           "ipados",
           "tvos",
-          "macos"
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
         ],
         "nl": "Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.",
         "en": "Watched now applies across all your servers: the same movie or series on another server also counts as watched (and the watched episode count is right), even when the title has no year or a different year there."
@@ -407,7 +404,9 @@
         "platforms": [
           "ios",
           "ipados",
-          "macos"
+          "macos",
+          "android",
+          "web"
         ],
         "nl": "Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering (\"Afspelen S2:E5\") en opent de seizoenkeuze als onderste blad.",
         "en": "On a narrow screen the Play button shows the next episode (\"Play S2:E5\") and the season picker opens as a bottom sheet."
@@ -431,17 +430,6 @@
           "web",
           "windows"
         ],
-        "nl": "Bekeken geldt over al je servers: dezelfde film of serie op een andere server telt ook als bekeken (en het aantal bekeken afleveringen klopt), ook als die titel daar geen jaar of een ander jaar heeft.",
-        "en": "Watched now applies across all your servers: the same movie or series on another server also counts as watched (and the watched episode count is right), even when the title has no year or a different year there."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "android",
-          "androidtv",
-          "web",
-          "windows"
-        ],
         "nl": "Serie-detailpagina opgeruimd: één voortgang naast de seizoenknop (\"4 van 6 bekeken\") met één dunne balk in plaats van twee, het percentage van de hele serie als kleine grijze regel, en een seizoenkeuze met per seizoen de status (Alles bekeken, N van M bekeken, Nog niet gekeken).",
         "en": "Series detail page tidied up: one progress next to the season button (\"4 of 6 watched\") with one thin bar instead of two, the percentage of the whole series as a small grey line, and a season picker that shows each season's status (All watched, N of M watched, Not watched yet)."
       },
@@ -452,15 +440,6 @@
         ],
         "nl": "Android TV: de seizoenknop en de Trailer-knop worden bij focus een witte gevulde pil die iets groter wordt, zonder rode rand; de seizoenkeuze opent als menu onder de knop.",
         "en": "Android TV: the season button and the Trailer button turn into a white filled pill that grows slightly on focus, without a red border; the season picker opens as a menu under the button."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "android",
-          "web"
-        ],
-        "nl": "Op een smal scherm toont de knop Afspelen de eerstvolgende aflevering (\"Afspelen S2:E5\") en opent de seizoenkeuze als onderste blad.",
-        "en": "On a narrow screen the Play button shows the next episode (\"Play S2:E5\") and the season picker opens as a bottom sheet."
       },
       {
         "type": "fixed",
@@ -945,7 +924,9 @@
         "platforms": [
           "ios",
           "ipados",
-          "macos"
+          "macos",
+          "android",
+          "androidtv"
         ],
         "nl": "Schakelaars die aan staan zijn nu groen in plaats van rood. Rood blijft voor afspelen en waarschuwingen",
         "en": "Switches that are on are now green instead of red. Red stays for play buttons and warnings"
@@ -967,15 +948,6 @@
         ],
         "nl": "Audio en ondertitels in de speler: sporen met dezelfde naam krijgen een nummer, zodat je ze uit elkaar houdt",
         "en": "Audio and subtitles in the player: tracks with the same name get a number so you can tell them apart"
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "android",
-          "androidtv"
-        ],
-        "nl": "Schakelaars die aan staan zijn nu groen in plaats van rood. Rood blijft voor afspelen en waarschuwingen",
-        "en": "Switches that are on are now green instead of red. Red stays for play buttons and warnings"
       }
     ]
   },
@@ -1160,11 +1132,16 @@
       {
         "type": "new",
         "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
           "android",
-          "androidtv"
+          "androidtv",
+          "web"
         ],
-        "nl": "Zenders, films, series en de tv-gids verversen vanzelf, met een eigen termijn",
-        "en": "Channels, movies, series and the TV guide refresh automatically on your own schedule"
+        "nl": "Zenders, films, series en de tv-gids verversen vanzelf, met een eigen termijn per apparaat",
+        "en": "Channels, movies, series and the TV guide refresh automatically, on a schedule you set per device"
       },
       {
         "type": "new",
@@ -1177,11 +1154,16 @@
       {
         "type": "improved",
         "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
           "android",
-          "androidtv"
+          "androidtv",
+          "web"
         ],
-        "nl": "Start een stream niet, dan probeert Bingr vanzelf een andere speler en onthoudt die",
-        "en": "If a stream won't start, Bingr tries another player automatically and remembers it"
+        "nl": "Start een stream niet, dan probeert Bingr vanzelf de andere speler en onthoudt welke werkt",
+        "en": "If a stream won't start, Bingr tries the other player automatically and remembers which one works"
       },
       {
         "type": "fixed",
@@ -1231,11 +1213,16 @@
       {
         "type": "new",
         "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
           "android",
-          "androidtv"
+          "androidtv",
+          "web"
         ],
-        "nl": "Duim omhoog of omlaag en een rij Voor jou",
-        "en": "Thumbs up or down and a For you row"
+        "nl": "Duim omhoog of omlaag en een betere rij Voor jou",
+        "en": "Thumbs up or down and a better For you row"
       },
       {
         "type": "new",
@@ -1259,34 +1246,10 @@
         "type": "new",
         "platforms": [
           "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "web"
-        ],
-        "nl": "Zenders, films, series en de tv-gids verversen vanzelf, met een eigen termijn per apparaat",
-        "en": "Channels, movies, series and the TV guide refresh automatically, on a schedule you set per device"
-      },
-      {
-        "type": "new",
-        "platforms": [
-          "ios",
           "ipados"
         ],
         "nl": "Live tv op het vergrendelscherm en in het Dynamic Island: zender, wat er nu is en wat er daarna komt",
         "en": "Live TV on the Lock Screen and in the Dynamic Island: channel, what's on now and what's next"
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "web"
-        ],
-        "nl": "Start een stream niet, dan probeert Bingr vanzelf de andere speler en onthoudt welke werkt",
-        "en": "If a stream won't start, Bingr tries the other player automatically and remembers which one works"
       },
       {
         "type": "fixed",
@@ -1397,18 +1360,6 @@
         ],
         "nl": "Intro en samenvatting overslaan met tijden per aflevering uit IntroDB",
         "en": "Skip intro and recap using per-episode times from IntroDB"
-      },
-      {
-        "type": "new",
-        "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "web"
-        ],
-        "nl": "Duim omhoog of omlaag en een betere rij Voor jou",
-        "en": "Thumbs up or down and a better For you row"
       },
       {
         "type": "new",
