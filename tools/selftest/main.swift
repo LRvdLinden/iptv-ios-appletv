@@ -4650,5 +4650,37 @@ do {
     eq(GenreFilter217.pruned([], available: [0]), [], "217: lege keuze blijft leeg")
 }
 
+// build 220: terugvinden op een andere server (labels, ander type, begin van de titel), nooit een verkeerde titel
+do {
+    eq(CatalogNorm.title("NF - UNABOMBER").norm, "unabomber", "220: 'NF - ' weg")
+    eq(CatalogNorm.title("NF – UNABOMBER").norm, "unabomber", "220: 'NF – ' (korte streep) weg")
+    eq(CatalogNorm.title("24 - Hour").norm, "24hour", "220: '24 - Hour' blijft heel")
+    eq(CatalogNorm.title("X-Men").norm, "xmen", "220: X-Men blijft heel")
+    let ix = CatalogIndex(titles: [
+        CatalogIndex.entry(id: "s1", kind: .series, title: "Unabomber", year: 2025, tmdb: nil),
+        CatalogIndex.entry(id: "s2", kind: .series, title: "Unabomber: In His Own Words", year: 2025, tmdb: nil),
+        CatalogIndex.entry(id: "m1", kind: .movie, title: "Hold Tight Movie", year: nil, tmdb: nil),
+        CatalogIndex.entry(id: "s3", kind: .series, title: "Hold Tight Series", year: nil, tmdb: nil),
+        CatalogIndex.entry(id: "m2", kind: .movie, title: "Batman", year: nil, tmdb: nil),
+        CatalogIndex.entry(id: "m3", kind: .movie, title: "Batman Begins Plus", year: nil, tmdb: nil),
+        CatalogIndex.entry(id: "s4", kind: .series, title: "Dune Prophecy Show", year: 2024, tmdb: nil),
+    ], channels: [])
+    eq(ix.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s1", "220: film op de ene server = serie op de andere, exacte titel")
+    let only = CatalogIndex(titles: [
+        CatalogIndex.entry(id: "s2", kind: .series, title: "Unabomber: In His Own Words", year: 2025, tmdb: nil),
+    ], channels: [])
+    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: nil, tmdb: nil), "s2", "220: titel is het begin van een langere titel (uniek)")
+    eq(only.title(kind: .movie, title: "NF - UNABOMBER", year: 1999, tmdb: nil), nil as String?, "220: jaar botst: geen koppeling")
+    eq(ix.title(kind: .movie, title: "Hold Tight", year: nil, tmdb: nil), nil as String?, "220: begin van een film én een serie: dubbelzinnig, niets")
+    eq(ix.title(kind: .movie, title: "Batmans", year: nil, tmdb: nil), nil as String?, "220: te kort: niets")
+    eq(ix.title(kind: .movie, title: "Hold Tight Movie Extra", year: nil, tmdb: nil), "m1", "220: titel begint met een bestaande titel: uniek")
+    let amb = CatalogIndex(titles: [
+        CatalogIndex.entry(id: "a1", kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil),
+        CatalogIndex.entry(id: "a2", kind: .series, title: "Planet Earth Two", year: nil, tmdb: nil),
+    ], channels: [])
+    eq(amb.title(kind: .movie, title: "Planet Earth", year: nil, tmdb: nil), nil as String?, "220: dubbelzinnig (film en serie): geen koppeling")
+    eq(amb.title(kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil), "a1", "220: exacte titel blijft voorrang houden")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

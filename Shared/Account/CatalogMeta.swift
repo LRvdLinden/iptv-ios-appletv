@@ -38,7 +38,7 @@ enum CatalogNorm {
     }
 
     private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
-    private static let titlePrefix = re(#"^\s*(\|[^|]{1,12}\||\[[^\]]{1,12}\]|[A-Z]{2,4}\s*[|:]\s*|[A-Z]{2,4}\s+-\s+|[A-Z]{2,3}-(?=[A-Z]))"#)
+    private static let titlePrefix = re(#"^\s*(\|[^|]{1,12}\||\[[^\]]{1,12}\]|[A-Z]{2,4}\s*[|:]\s*|[A-Z]{2,4}\s+[-–—]\s+|[A-Z]{2,3}-(?=[A-Z]))"#)
     private static let episodeMark = re(#"[Ss]\d{1,2}\s*[Ee]\d{1,3}"#)
     private static let yearRE = re(#"(?:^|[\(\[\s\-.])((?:19|20)\d{2})(?:[\)\]]|\s|$)"#)
     private static let brackets = re(#"\[[^\]]*\]|\([^\)]*\)|\{[^\}]*\}"#)
@@ -478,12 +478,14 @@ struct CatalogIndex: Sendable {
         if let tmdb, let id = byTMDB["\(kind.rawValue)|\(tmdb)"] { return id }
         let parsed = CatalogNorm.title(title)
         let y = year ?? parsed.year
-        guard let list = byNorm["\(kind.rawValue)|\(parsed.norm)"], !list.isEmpty else { return nil }
+        guard let list = byNorm["\(kind.rawValue)|\(parsed.norm)"], !list.isEmpty else {
+            return titleFallback(kind: kind, norm: parsed.norm, year: y)   // build 220
+        }
         if let y {
             if let e = list.first(where: { $0.year == y }) { return e.id }
             if let e = list.first(where: { $0.year.map { abs($0 - y) <= 1 } ?? false }) { return e.id }
             // treffers zonder jaar mogen ook (de andere kant weet het jaar niet)
-            return list.first(where: { $0.year == nil })?.id
+            return list.first(where: { $0.year == nil })?.id ?? titleFallback(kind: kind, norm: parsed.norm, year: y)
         }
         return list.first?.id
     }
