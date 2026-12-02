@@ -229,6 +229,46 @@ jobs:
         if: steps.ios.outcome != 'success' || steps.tvos.outcome != 'success' || steps.macos.outcome != 'success' || steps.selftest.outcome != 'success'
         run: exit 1
 
+  # tvOS met de nieuwste Xcode 26 (tvOS 26-SDK): vangt fouten met de nieuwe SDK vroeg op. Het minimum blijft tvOS 17.0
+  # (alle Apple TV's: HD, 4K 1e/2e/3e generatie). Alleen compileren (generic, geen simulator, geen signing), niets aanleveren;
+  # telt niet mee voor de statusmonitor (die telt alleen aanleveren en compileren).
+  tvos-sdk26:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v5.1.0)
+
+      - name: Packages uit de cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Xcode 26 kiezen
+        run: |
+          ls -d /Applications/Xcode*.app
+          X="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$X" ] || { echo "::error::Geen Xcode 26 op deze runner."; exit 1; }
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i tvos || true
+
+      - name: Project genereren
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Packages ophalen
+        run: xcodebuild -resolvePackageDependencies -project Bingr.xcodeproj -scheme BingrTV -derivedDataPath build > resolve.log 2>&1 || { tail -n 40 resolve.log; exit 1; }
+
+      - name: Build tvOS met Xcode 26 (generic, zonder signing)
+        run: |
+          set -o pipefail
+          xcodebuild build -project Bingr.xcodeproj -scheme BingrTV -derivedDataPath build \
+            -destination 'generic/platform=tvOS' COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > tvos26.log 2>&1 || { grep -E "error:" tvos26.log | sort -u | head -60; exit 1; }
+
   # Build 179 (iPhone Duo): alleen op verzoek (workflow_dispatch met sdk27=true). Compileert iOS met de nieuwste Xcode 27,
   # zodat de code achter `#if compiler(>=...)` (ReservedRegion, ArrangementView; iOS 27.1-SDK) ook echt gecompileerd is.
   # Geen simulator, geen signing, niets aanleveren; telt niet mee voor de statusmonitor.
