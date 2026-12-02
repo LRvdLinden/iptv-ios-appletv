@@ -8,8 +8,8 @@
       "ipados": 217,
       "tvos": 217,
       "macos": 217,
-      "android": 212,
-      "androidtv": 212,
+      "android": 217,
+      "androidtv": 217,
       "web": 217,
       "server": 216
     },
@@ -32,6 +32,15 @@
         ],
         "nl": "Nieuw: in lijsten met films en series, zoals een categorie van je server of een genre, kun je nu ook op genre filteren, naast Sorteren. Kies één of meer genres (bijvoorbeeld Komedie en Actie) en je ziet alleen titels die ze allemaal hebben. Ontbrekende genres worden op de achtergrond aangevuld.",
         "en": "New: in lists of movies and series, such as a category from your server or a genre, you can now filter by genre next to Sort. Pick one or more genres (for example Comedy and Action) and you only see titles that have all of them. Missing genres are filled in in the background."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "android",
+          "androidtv"
+        ],
+        "nl": "Nieuw: in categorie- en serverlijsten (films en series) kun je nu filteren op genre, naast Sorteren. Je kiest meerdere genres tegelijk (bijvoorbeeld Komedie en Actie), het menu toont alleen genres die in die lijst voorkomen met het aantal titels, en je wist het filter met één tik. Werkt met touch en met de afstandsbediening.",
+        "en": "New: in category and server lists (movies and series) you can now filter by genre, next to Sort. Pick several genres at once (for example Comedy and Action), the menu only shows genres that occur in that list with their title counts, and one tap clears the filter. Works with touch and with the remote."
       },
       {
         "type": "improved",
