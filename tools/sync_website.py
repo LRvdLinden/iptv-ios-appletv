@@ -14,13 +14,11 @@ if not (site / "index.html").exists():
 img = site / "assets" / "img"
 img.mkdir(parents=True, exist_ok=True)
 
-# Elk platform heeft zijn eigen build: de website toont de nieuwste build waarin de website ('web') veranderd is.
+# De website toont de nieuwste versie en build (afspraak van Léon, 02-12-2026), ook als de website in die build zelf niet verandert.
 import json as _json
 _log = _json.loads((root / "docs/changelog.json").read_text())
-_web = [e for e in _log if any("web" in (i.get("platforms") or []) for i in e.get("items", []))]
-build = str(_web[0]["build"]) if _web else re.search(r'CURRENT_PROJECT_VERSION:\s*"(\d+)"', (root / "project.yml").read_text()).group(1)
-# de versie hoort bij die build (niet bij project.yml: een nieuwe versie zonder web-punt hoort niet bij de website-build)
-version = _web[0]["version"] if _web else re.search(r'MARKETING_VERSION:\s*"([\d.]+)"', (root / "project.yml").read_text()).group(1)
+build = str(_log[0]["build"])
+version = _log[0]["version"]
 
 shots = {"ios_categories": 600, "ios_home": 600, "ios_live": 600, "ios_detail": 600, "ios_top10": 600, "ios_picker": 600,
          "tv_home": 1400, "tv_detail": 1400, "tv_guide": 1400, "tv_multiview": 1400, "tv_live": 1400,
