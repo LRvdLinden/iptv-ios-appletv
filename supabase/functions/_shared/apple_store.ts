@@ -112,6 +112,25 @@ export async function revokeApple(db: Db, tx: { originalTransactionId: string; t
   return { found: true, downgraded: true };
 }
 
+/**
+ * REFUND_REVERSED van Apple (build 214): de terugbetaling is teruggedraaid. De aankoop wordt weer 'paid', de rij in
+ * billing_refunds (apl_<transactie>) verdwijnt uit de omzet en een gekochte Lifetime wordt opnieuw gegeven (grantApple,
+ * dus met dezelfde sandbox-regels). Een aankoop die niet 'refunded' is, blijft zoals hij is (idempotent).
+ */
+export async function restoreApple(db: Db, tx: AppleTx, nowIso = new Date().toISOString(), opts: { testUser?: boolean } = {}):
+  Promise<{ found: boolean; restored: boolean; reason?: string }> {
+  const row = await byOriginal(db, tx.originalTransactionId);
+  if (!row) return { found: false, restored: false };
+  if (row.status !== "refunded") return { found: true, restored: false, reason: "not_refunded" };
+  const { error } = await db.from("billing_purchases").update({ status: "paid", refunded_at: null, updated_at: nowIso }).eq("id", row.id);
+  if (error) throw fail("billing_purchases", error);
+  const { error: re } = await db.from("billing_refunds").delete().eq("id", `apl_${tx.transactionId}`);
+  if (re) throw fail("billing_refunds", re);
+  if (row.user_id === null || row.user_id === undefined) return { found: true, restored: true, reason: "account_deleted" };
+  const g = await grantApple(db, String(row.user_id), tx, nowIso, opts);
+  return { found: true, restored: true, ...(g.ok ? {} : { reason: g.error }) };
+}
+
 /** Is deze notificatie (notificationUUID) al verwerkt? */
 export async function notifySeen(db: Db, id: string): Promise<boolean> {
   const { data, error } = await db.from("billing_apple_events").select("id").eq("id", id).maybeSingle();

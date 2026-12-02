@@ -5,9 +5,9 @@
 import { APPLE_ROOT_CA_G3_B64, APPLE_ROOT_CA_G3_SHA256 } from "./apple_root.ts";
 import { b64decode, b64urlEncode, derSigToRaw, OID_APPLE_INTERMEDIATE, OID_APPLE_LEAF, parseCert, signedBy, verifyAppleJws } from "./apple_jws.ts";
 import { APPLE_BUNDLE_ID, APPLE_PRODUCT_ID, appleEnvironment, appleGrantRow, checkTransaction, decideNotification, notificationId, priceOf, wrongAppId, APPLE_APP_ID, SANDBOX_DAYS, sandboxDecision, sandboxUntil } from "./apple.ts";
-import { effectivePlanRow } from "./premium.ts";
+import { appleNotifyStatus, effectivePlanRow } from "./premium.ts";
 import { grant } from "./billing_store.ts";
-import { grantApple, notifyDone, notifySeen, revokeApple } from "./apple_store.ts";
+import { grantApple, notifyDone, notifySeen, restoreApple, revokeApple } from "./apple_store.ts";
 import { fakeDb } from "./testdb.ts";
 import {
   APPLE_APPSTORE_LEAF, APPLE_WWDR_G6, TEST_INTER, TEST_INTER_NOOID, TEST_INTER_ROGUE, TEST_LEAF, TEST_LEAF_KEY_PKCS8, TEST_LEAF_NOOID,
@@ -327,4 +327,26 @@ Deno.test("wrongAppId: Production moet onze appAppleId hebben, Sandbox heeft er 
   eq(wrongAppId(n("Sandbox")), false, "Sandbox heeft geen appAppleId");
   eq(wrongAppId({ notificationType: "TEST" }), false, "TEST zonder data");
   eq(wrongAppId(null), false);
+});
+
+// build 214: REFUND_REVERSED
+Deno.test("REFUND_REVERSED: beslissing en abonnementsstatus", () => {
+  const d = decideNotification({ notificationType: "REFUND_REVERSED", data: { bundleId: APPLE_BUNDLE_ID, signedTransactionInfo: "x.y.z" } });
+  eq(d.kind, "restore");
+  eq(decideNotification({ notificationType: "REFUND_REVERSED", data: { bundleId: APPLE_BUNDLE_ID } }).kind, "ignore", "zonder transactie");
+  eq(appleNotifyStatus("REFUND_REVERSED", null), "active");
+});
+Deno.test("database: REFUND_REVERSED zet de aankoop weer op paid, haalt de terugbetaling uit de omzet en geeft Lifetime terug; idempotent", async () => {
+  const db = fakeDb(UNIQUE);
+  await grantApple(db, UID, appleTx());
+  const t = { originalTransactionId: "2000000123456789", transactionId: "2000000123456789" };
+  eq(await revokeApple(db, t), { found: true, downgraded: true });
+  eq(db.tab("account_plans").length, 0);
+  eq(await restoreApple(db, appleTx()), { found: true, restored: true });
+  eq(db.tab("billing_purchases")[0].status, "paid");
+  eq(db.tab("billing_purchases")[0].refunded_at, null);
+  eq(db.tab("billing_refunds").length, 0, "uit de omzet");
+  eq(db.tab("account_plans")[0].plan, "lifetime");
+  eq(await restoreApple(db, appleTx()), { found: true, restored: false, reason: "not_refunded" }, "tweede keer");
+  eq(await restoreApple(db, { ...appleTx(), originalTransactionId: "1" }), { found: false, restored: false });
 });

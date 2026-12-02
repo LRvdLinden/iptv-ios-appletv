@@ -1,9 +1,17 @@
 [
   {
-    "build": 213,
+    "build": 214,
     "version": "1.1.6",
     "date": "2026-12-02",
     "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "server"
+        ],
+        "nl": "Opgelost: draait Apple een terugbetaling terug, dan krijg je je Lifetime of abonnement weer terug in plaats van dat het ingetrokken blijft.",
+        "en": "Fixed: if Apple reverses a refund, your Lifetime or subscription is restored instead of staying revoked."
+      },
       {
         "type": "improved",
         "platforms": [

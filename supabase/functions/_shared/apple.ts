@@ -66,10 +66,13 @@ export function checkTransaction(p: Record<string, any> | null | undefined): TxC
 // ---------------- App Store Server Notifications V2 ----------------
 export type NotifyDecision =
   | { kind: "revoke"; type: string; signedTransaction: string }
+  | { kind: "restore"; type: string; signedTransaction: string }
   | { kind: "test"; type: string }
   | { kind: "ignore"; type: string; reason: string };
 /** Notificatietypes die een gekochte Lifetime intrekken (terugbetaald door Apple, of Delen met gezin ingetrokken). */
 export const REVOKE_TYPES = new Set(["REFUND", "REVOKE"]);
+/** build 214: Apple draait een terugbetaling terug; een gekochte Lifetime wordt dan weer actief. */
+export const RESTORE_TYPES = new Set(["REFUND_REVERSED"]);
 
 /** Wat te doen met de (al gecontroleerde) payload van een notificatie. */
 // deno-lint-ignore no-explicit-any
@@ -80,9 +83,10 @@ export function decideNotification(p: Record<string, any> | null | undefined): N
   const data = p.data && typeof p.data === "object" ? p.data : null;
   if (!data) return { kind: "ignore", type, reason: "no_data" };
   if (data.bundleId !== APPLE_BUNDLE_ID) return { kind: "ignore", type, reason: "wrong_app" };
-  if (!REVOKE_TYPES.has(type)) return { kind: "ignore", type, reason: "other_type" };
+  const restore = RESTORE_TYPES.has(type);
+  if (!REVOKE_TYPES.has(type) && !restore) return { kind: "ignore", type, reason: "other_type" };
   if (typeof data.signedTransactionInfo !== "string") return { kind: "ignore", type, reason: "no_transaction" };
-  return { kind: "revoke", type, signedTransaction: data.signedTransactionInfo };
+  return { kind: restore ? "restore" : "revoke", type, signedTransaction: data.signedTransactionInfo };
 }
 /**
  * Zoals Apples SignedDataVerifier: een notificatie uit Production hoort bij onze app (appAppleId). Sandbox heeft geen

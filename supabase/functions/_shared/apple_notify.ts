@@ -4,8 +4,8 @@
 // Logs: alleen het type en het resultaat; nooit transactie-id's, account-id's of bedragen.
 import { APPLE_BUNDLE_ID, appleEnvironment, checkTransaction, decideNotification, isAppleTxId, notificationId, wrongAppId } from "./apple.ts";
 import { verifyAppleJws } from "./apple_jws.ts";
-import { notifyDone, notifySeen, revokeApple } from "./apple_store.ts";
-import { appleAccountToken, appleNotifyStatus, appleProduct } from "./premium.ts";
+import { notifyDone, notifySeen, restoreApple, revokeApple } from "./apple_store.ts";
+import { appleAccountToken, appleNotifyStatus, appleProduct, isTestUser } from "./premium.ts";
 import { saveAppleSub } from "./premium_store.ts";
 import { loadSettings } from "./lifetime_store.ts";
 
@@ -86,7 +86,20 @@ export async function processNotification(admin: Db, signedPayload: unknown): Pr
         // een ingetrokken transactie heeft revocationDate: dat is hier juist de bedoeling, dus alleen app en product tellen
         if (!t.ok) result = `bad_transaction_${t.error}`;
         else if (!c || (!c.ok && c.error !== "revoked")) result = `ignore_${c && !c.ok ? c.error : "bad_transaction"}`;
-        else {
+        else if (d.kind === "restore") {
+          // REFUND_REVERSED: alleen met een geldige transactie zonder revocationDate; testaccount-regel als bij apple_verify
+          if (!c || !c.ok) result = `ignore_${c && !c.ok ? c.error : "bad_transaction"}`;
+          else {
+            let testUser = false;
+            if (c.tx.environment === "test") {
+              const row = await admin.from("billing_purchases").select("user_id").eq("apple_original_transaction_id", c.tx.originalTransactionId).maybeSingle();
+              const uid = row?.data?.user_id;
+              if (uid) testUser = isTestUser((await loadSettings(admin)).premium, String(uid));
+            }
+            const r = await restoreApple(admin, c.tx, new Date().toISOString(), { testUser });
+            result = !r.found ? "unknown_purchase" : r.restored ? "refund_reversed" : `reversed_${r.reason ?? "kept"}`;
+          }
+        } else {
           const p = t.payload;
           const r = await revokeApple(admin, { originalTransactionId: String(p.originalTransactionId ?? p.transactionId), transactionId: String(p.transactionId) });
           result = !r.found ? "unknown_purchase" : r.downgraded ? "refunded_free" : `refunded_${r.reason ?? "kept"}`;

@@ -1983,6 +1983,7 @@ De app blijft gratis te downloaden. Na `cutover_at` is de volgorde **kopen → a
   - **URL voor App Store Connect** (Productie én Sandbox): **`https://vjewsncmsxmhmhnoxwqx.supabase.co/functions/v1/apple-notify`**.
   - `signedPayload` wordt op dezelfde manier gecontroleerd, daarna de `signedTransactionInfo` erin.
   - `REFUND` en `REVOKE` (onze bundle en ons product): aankoop `refunded`, een rij `apl_<transactie-id>` in `billing_refunds` voor de omzet, en een gekochte Lifetime terug naar Gratis, net als bij een terugbetaling via Stripe.
+  - `REFUND_REVERSED` (build 214): Apple draait een terugbetaling terug. De aankoop wordt weer `paid` (`refunded_at` leeg), de rij `apl_<transactie-id>` verdwijnt uit `billing_refunds` (omzet) en een gekochte Lifetime wordt opnieuw gegeven (dezelfde sandbox-regels als `apple_verify`). Een abonnement wordt weer `active`/`trialing`/`canceled` volgens de transactie. Niet-teruggedraaide aankopen blijven ongemoeid (idempotent).
   - `TEST` en andere types: 200 zonder actie. Ongeldige handtekening: 400.
   - Elke notificatie één keer (`notificationUUID` in `billing_apple_events`, 90 dagen bewaard).
   - Logs alleen met het type en het resultaat.
@@ -2910,6 +2911,7 @@ Alle bestaande velden blijven. Er komt **altijd** een veld `premium` bij:
 | `DID_FAIL_TO_RENEW` | `grace` met `gracePeriodExpiresDate` (subtype `GRACE_PERIOD`), anders `past_due` |
 | `GRACE_PERIOD_EXPIRED`, `EXPIRED` | `expired` |
 | `REFUND`, `REVOKE` | abonnement `revoked`; Lifetime zoals build 167 |
+| `REFUND_REVERSED` | abonnement weer actief; Lifetime weer gegeven (build 214) |
 - Onbekende `originalTransactionId` → rij zonder account (wacht op `apple_verify`). Daarna altijd `bingr_premium_mirror`. Logs alleen type en resultaat.
 
 ### 8. Beheer (functie `admin` in bingr-beheer)

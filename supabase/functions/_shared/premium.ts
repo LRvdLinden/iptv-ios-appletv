@@ -515,6 +515,8 @@ export function appleNotifyStatus(type: string, subtype: string | null | undefin
   SubStatus | "ignore" {
   switch (type) {
     case "SUBSCRIBED": case "DID_RENEW": case "OFFER_REDEEMED": case "DID_CHANGE_RENEWAL_PREF": case "RENEWAL_EXTENDED": return "active";
+    // build 214: Apple draait een terugbetaling terug (de transactie heeft dan geen revocationDate meer): weer toegang
+    case "REFUND_REVERSED": return "active";
     case "DID_CHANGE_RENEWAL_STATUS": return Number(renewal?.autoRenewStatus) === 0 || subtype === "AUTO_RENEW_DISABLED" ? "canceled" : "active";
     case "DID_FAIL_TO_RENEW": return subtype === "GRACE_PERIOD" ? "grace" : "past_due";
     case "GRACE_PERIOD_EXPIRED": case "EXPIRED": return "expired";
