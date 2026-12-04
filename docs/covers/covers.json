@@ -14,29 +14,15 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-the-hunger-games-sunrise-on-the-reaping",
-  "title": "The Hunger Games: Sunrise on the Reaping",
+  "slug": "movie-the-man-with-the-bag",
+  "title": "The Man with the Bag",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-the-lord-of-the-rings-the-rings-of-power",
-  "title": "The Lord of the Rings: The Rings of Power",
-  "year": "2022",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-street-fighter",
-  "title": "Street Fighter",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-fool-night",
-  "title": "Fool Night",
+  "slug": "tv-trinity",
+  "title": "Trinity",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
@@ -49,22 +35,8 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-dexter-resurrection",
-  "title": "Dexter: Resurrection",
-  "year": "2025",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-clayface",
-  "title": "Clayface",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-body",
-  "title": "The Body",
+  "slug": "tv-pride-and-prejudice",
+  "title": "Pride and Prejudice",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
@@ -77,15 +49,141 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-100-days-of-deception",
-  "title": "100 Days of Deception",
+  "slug": "tv-the-devil-s-hour",
+  "title": "The Devil's Hour",
+  "year": "2022",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-street-fighter",
+  "title": "Street Fighter",
   "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-dexter-resurrection",
+  "title": "Dexter: Resurrection",
+  "year": "2025",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-gallerist",
+  "title": "The Gallerist",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-the-lord-of-the-rings-the-rings-of-power",
+  "title": "The Lord of the Rings: The Rings of Power",
+  "year": "2022",
   "kind": "tv",
   "source": "TMDB"
  },
  {
   "slug": "movie-spider-man-brand-new-day",
   "title": "Spider-Man: Brand New Day",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-the-body",
+  "title": "The Body",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-hunger-games-sunrise-on-the-reaping",
+  "title": "The Hunger Games: Sunrise on the Reaping",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-percy-jackson-and-the-olympians",
+  "title": "Percy Jackson and the Olympians",
+  "year": "2023",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-odyssey",
+  "title": "The Odyssey",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-fool-night",
+  "title": "Fool Night",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-clayface",
+  "title": "Clayface",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-12-12-12",
+  "title": "12 12 12",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-hunchback-soul-of-paris",
+  "title": "The Hunchback, Soul of Paris",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-mobland",
+  "title": "MobLand",
+  "year": "2025",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-hexed",
+  "title": "Hexed",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-jojo-s-bizarre-adventure",
+  "title": "JoJo's Bizarre Adventure",
+  "year": "2012",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-violent-night-2",
+  "title": "Violent Night 2",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-tulsa-king",
+  "title": "Tulsa King",
+  "year": "2022",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-in-a-holidaze",
+  "title": "In a Holidaze",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
@@ -98,30 +196,16 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-the-odyssey",
-  "title": "The Odyssey",
+  "slug": "movie-you-can-see-everything",
+  "title": "You Can See Everything",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-visionquest",
-  "title": "VisionQuest",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-hexed",
-  "title": "Hexed",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-mobland",
-  "title": "MobLand",
-  "year": "2025",
+  "slug": "tv-bad-monkey",
+  "title": "Bad Monkey",
+  "year": "2024",
   "kind": "tv",
   "source": "TMDB"
  },
@@ -140,34 +224,6 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-you-can-see-everything",
-  "title": "You Can See Everything",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-remarried-empress",
-  "title": "The Remarried Empress",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-hunchback-soul-of-paris",
-  "title": "The Hunchback, Soul of Paris",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-percy-jackson-and-the-olympians",
-  "title": "Percy Jackson and the Olympians",
-  "year": "2023",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
   "slug": "movie-way-of-the-warrior-kid",
   "title": "Way of the Warrior Kid",
   "year": "2026",
@@ -175,127 +231,29 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-dig",
-  "title": "DIG",
+  "slug": "tv-nocturne",
+  "title": "Nocturne",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  },
  {
-  "slug": "movie-the-social-reckoning",
-  "title": "The Social Reckoning",
+  "slug": "movie-scene",
+  "title": "Scene",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-12-12-12",
-  "title": "12 12 12",
+  "slug": "tv-100-days-of-deception",
+  "title": "100 Days of Deception",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  },
  {
-  "slug": "movie-wicker",
-  "title": "Wicker",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-harry-potter",
-  "title": "Harry Potter",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-steps",
-  "title": "Steps",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-south-park",
-  "title": "South Park",
-  "year": "1997",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-focker-in-law",
-  "title": "Focker In-Law",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-tulsa-king",
-  "title": "Tulsa King",
-  "year": "2022",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-clashing-through-the-snow",
-  "title": "Clashing Through the Snow",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-river-of-no-return",
-  "title": "River of No Return",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-violent-night-2",
-  "title": "Violent Night 2",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-gilded-age",
-  "title": "The Gilded Age",
-  "year": "2022",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-resident-evil",
-  "title": "Resident Evil",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-chosen",
-  "title": "The Chosen",
-  "year": "2019",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-godzilla-minus-zero",
-  "title": "Godzilla Minus Zero",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-marshals",
-  "title": "Marshals",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-further-mis-adventures-of-cliff-booth",
-  "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+  "slug": "movie-my-crazy-feminist-girlfriend",
+  "title": "My Crazy Feminist Girlfriend",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
@@ -308,22 +266,64 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-fjord",
-  "title": "Fjord",
+  "slug": "movie-steps",
+  "title": "Steps",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-black-clover",
-  "title": "Black Clover",
-  "year": "2017",
+  "slug": "tv-harry-potter",
+  "title": "Harry Potter",
+  "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  },
  {
-  "slug": "movie-wild-horse-nine",
-  "title": "Wild Horse Nine",
+  "slug": "movie-resident-evil",
+  "title": "Resident Evil",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-nine-to-six",
+  "title": "Nine to Six",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-la-bola-negra",
+  "title": "LA BOLA NEGRA",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-visionquest",
+  "title": "VisionQuest",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-wicker",
+  "title": "Wicker",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-empress-of-flames",
+  "title": "Empress of Flames",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-social-reckoning",
+  "title": "The Social Reckoning",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
