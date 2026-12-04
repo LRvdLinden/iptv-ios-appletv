@@ -4,8 +4,18 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.7 · Build 221
+## Versie 1.1.7 · Build 222
 _4 december 2026_
+
+### iOS, iPadOS, tvOS en macOS
+
+**Verbeterd**
+
+- Het scherm Verbinding vereist onderscheidt nu geen verbinding van een server die weigert of faalt: bereikt Bingr de server wel, dan staat er geen Verbind met het internet meer, maar een neutrale melding, met onderaan een korte foutcode in kleine tekst (bijvoorbeeld 503 · entitlements) die ook in de diagnose voor support staat.
+
+**Opgelost**
+
+- Een nieuw account wordt niet meer vastgezet op het scherm Verbinding vereist als de server even niet goed antwoordt: bij een onbekende of tijdelijke serverfout kun je Bingr de eerste minuten gewoon gebruiken en probeert Bingr het op de achtergrond opnieuw. Bij een duidelijke weigering of zonder internet blijft het scherm staan.
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 

@@ -10,6 +10,11 @@ struct ConnectRequiredView: View {
     @State private var confirmSignOut = false
     @State private var showSupport = false
 
+    /// build 222: de server antwoordde wel (weigerde of faalde): geen "Connect to the internet"
+    private var serverReached: Bool {
+        ent.lastFailure.map(Build222.serverReached) ?? false
+    }
+
     var body: some View {
         ZStack {
             AuthBackdrop()
@@ -17,15 +22,22 @@ struct ConnectRequiredView: View {
                 VStack(spacing: tvScaled(20)) {
                     BingrLogo(size: tvScaled(34)).padding(.top, tvScaled(24))
                     VStack(spacing: tvScaled(8)) {
-                        Text(L("Connection required"))
+                        Text(serverReached ? L("Can't check your account") : L("Connection required"))
                             .font(.system(size: tvScaled(30), weight: .bold))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
-                        Text(L("Bingr needs to check your plan. Connect to the internet and try again. Your servers, lists, profiles and settings are saved."))
+                        Text(serverReached
+                             ? L("Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.")
+                             : L("Bingr needs to check your plan. Connect to the internet and try again. Your servers, lists, profiles and settings are saved."))
                             .font(.system(size: tvScaled(15)))
                             .foregroundStyle(Theme.secondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let code = ent.failureCode {   // build 222: korte foutcode, zonder persoonsgegevens
+                            Text(L("Code: %@", code))
+                                .font(.system(size: tvScaled(11), design: .monospaced))
+                                .foregroundStyle(Theme.secondary.opacity(0.8))
+                        }
                         if let email = account.email {
                             Text(L("Signed in as %@", email))
                                 .font(.system(size: tvScaled(13)))

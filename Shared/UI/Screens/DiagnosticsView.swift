@@ -246,6 +246,9 @@ final class DiagnosticsModel: ObservableObject {
         ]
         if let sync = store.lastSync { state["lastSync"] = SupportDiagnostics.iso(sync) }
         if let plan = EntitlementsService.shared.plan { state["plan"] = plan.rawValue }
+        // build 222: waarom het toegangsrecht niet kwam (korte code, geen persoonsgegevens) en of de coulance loopt
+        if let code = EntitlementsService.shared.failureCode { state["accessError"] = code }
+        if EntitlementsService.shared.graceActive { state["accessGrace"] = true }
         d.state = state
         // build 147: altijd ook de startdiagnose (deze en de vorige start), ophalen per server, verbinding en opslag
         DiagnosticsBuilder.enrich(&d, problem: nil, playlists: playlists)

@@ -1014,16 +1014,27 @@ final class AccountService: ObservableObject {
 
     /// device-auth `entitlements`: het antwoord (of nil bij een fout, offline of een oudere server).
     func fetchEntitlements() async -> [String: Any]? {
-        guard Secrets.accountsConfigured, isSignedIn else { return nil }
+        if case .success(let j) = await fetchEntitlementsResult() { return j }
+        return nil
+    }
+
+    /// build 222: als `fetchEntitlements`, maar met de reden van een mislukking (geen verbinding, serverstatus, geen
+    /// plan, ban), voor de foutcode op het scherm "Verbinding vereist".
+    func fetchEntitlementsResult() async -> Result<[String: Any], Build222.Failure> {
+        guard Secrets.accountsConfigured, isSignedIn else { return .failure(.network) }
         do {
             let r = try await authorized { token in
                 try await self.post("/functions/v1/device-auth", ["action": "entitlements", "platform": Self.entitlementsPlatform,
                                                                      "device_id": self.deviceID], bearer: token)
             }
-            guard r.status == 200, isSignedIn else { return nil }
-            return r.json
+            guard isSignedIn else { return .failure(.network) }
+            guard r.status == 200 else { return .failure(.status(r.status)) }
+            return .success(r.json)
+        } catch let e as AccountError {
+            if case .message(let m) = e, m == AccountService.bannedMessage { return .failure(.banned) }
+            return .failure(.network)
         } catch {
-            return nil
+            return .failure(.network)
         }
     }
 

@@ -4792,5 +4792,48 @@ do {
     check(rep.watchers == nil && rep.rows.first?.count == nil, "221: melding zonder extra's blijft zoals voorheen")
 }
 
+// MARK: Build 222: foutcode en coulance voor een nieuw gratis account
+do {
+    eq(Build222.code(.network), "net · entitlements", "222: netwerkfout")
+    eq(Build222.code(.status(503)), "503 · entitlements", "222: 5xx")
+    eq(Build222.code(.status(401)), "401 · entitlements", "222: 401")
+    eq(Build222.code(.noPlan), "noplan · entitlements", "222: geen plan")
+    eq(Build222.code(.banned, source: "x"), "ban · x", "222: ban en eigen bron")
+    check(!Build222.serverReached(.network), "222: netwerkfout = geen verbinding")
+    check(Build222.serverReached(.status(500)) && Build222.serverReached(.noPlan) && Build222.serverReached(.status(401)),
+          "222: serverantwoord = server bereikt")
+    check(Build222.grantsGrace(.status(500)) && Build222.grantsGrace(.status(503)) && Build222.grantsGrace(.status(599)),
+          "222: 5xx geeft coulance")
+    check(Build222.grantsGrace(.status(429)) && Build222.grantsGrace(.noPlan), "222: 429 en geen plan geven coulance")
+    check(!Build222.grantsGrace(.network), "222: offline geeft geen coulance")
+    check(!Build222.grantsGrace(.status(401)) && !Build222.grantsGrace(.status(403)) && !Build222.grantsGrace(.status(404))
+          && !Build222.grantsGrace(.banned), "222: duidelijke weigering geeft geen coulance")
+    check(!Build222.grantsGrace(.status(600)) && !Build222.grantsGrace(.status(200)), "222: buiten 5xx geen coulance")
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    check(Build222.newAccountGrace >= 15 * 60 && Build222.newAccountGrace <= 30 * 60, "222: coulance 15 tot 30 minuten")
+    check(Build222.graceActive(start: t0, now: t0.addingTimeInterval(60), hasEntitlements: false, failure: .status(503)),
+          "222: coulance loopt na een 5xx")
+    check(!Build222.graceActive(start: t0, now: t0.addingTimeInterval(Build222.newAccountGrace + 1), hasEntitlements: false,
+                                failure: .status(503)), "222: coulance verloopt")
+    check(!Build222.graceActive(start: t0, now: t0.addingTimeInterval(60), hasEntitlements: true, failure: .status(503)),
+          "222: met bestaand recht geen coulance")
+    check(!Build222.graceActive(start: nil, now: t0, hasEntitlements: false, failure: .status(503)), "222: zonder start geen coulance")
+    check(!Build222.graceActive(start: t0, now: t0.addingTimeInterval(60), hasEntitlements: false, failure: .status(401)),
+          "222: 401 stopt de coulance meteen")
+    check(!Build222.graceActive(start: t0, now: t0.addingTimeInterval(60), hasEntitlements: false, failure: .network),
+          "222: offline stopt de coulance")
+    check(!Build222.graceActive(start: t0, now: t0.addingTimeInterval(60), hasEntitlements: false, failure: nil),
+          "222: zonder fout geen coulance")
+    check(!Build222.graceActive(start: t0.addingTimeInterval(100), now: t0, hasEntitlements: false, failure: .noPlan),
+          "222: klok die terugloopt telt niet")
+    eq(Build222.retryDelay(attempt: 0), 15, "222: eerste herhaling na 15 s")
+    eq(Build222.retryDelay(attempt: 2), 60, "222: derde herhaling na 60 s")
+    eq(Build222.retryDelay(attempt: 99), 240, "222: backoff stopt op 4 min")
+    eq(Build222.retryDelay(attempt: -1), 15, "222: negatieve poging = eerste")
+    // Build 201 blijft ongewijzigd: zonder recht en zonder coulance blokkeert het scherm nog steeds
+    check(Build201.needsConnection(accountsConfigured: true, signedIn: true, hasEntitlements: false, valid: false, forced: false),
+          "222: zonder recht blijft het scherm (build 201)")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

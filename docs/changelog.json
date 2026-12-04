@@ -1,18 +1,40 @@
 [
   {
-    "build": 221,
+    "build": 222,
     "version": "1.1.7",
     "date": "2026-12-04",
     "builds": {
-      "ios": 221,
-      "ipados": 221,
-      "tvos": 221,
-      "macos": 221,
+      "ios": 222,
+      "ipados": 222,
+      "tvos": 222,
+      "macos": 222,
       "android": 221,
       "androidtv": 221,
       "web": 221
     },
     "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Een nieuw account wordt niet meer vastgezet op het scherm Verbinding vereist als de server even niet goed antwoordt: bij een onbekende of tijdelijke serverfout kun je Bingr de eerste minuten gewoon gebruiken en probeert Bingr het op de achtergrond opnieuw. Bij een duidelijke weigering of zonder internet blijft het scherm staan.",
+        "en": "A new account is no longer stuck on the Connection required screen when the server briefly answers badly: on an unknown or temporary server error you can simply use Bingr for the first minutes while Bingr retries in the background. After a clear refusal, or without internet, the screen stays."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "Het scherm Verbinding vereist onderscheidt nu geen verbinding van een server die weigert of faalt: bereikt Bingr de server wel, dan staat er geen Verbind met het internet meer, maar een neutrale melding, met onderaan een korte foutcode in kleine tekst (bijvoorbeeld 503 · entitlements) die ook in de diagnose voor support staat.",
+        "en": "The Connection required screen now tells apart no connection from a server that refuses or fails: if Bingr does reach the server, it no longer says to connect to the internet but shows a neutral message, with a short error code in small text at the bottom (for example 503 · entitlements) that is also included in the support diagnostics."
+      },
       {
         "type": "fixed",
         "platforms": [

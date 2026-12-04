@@ -1471,7 +1471,10 @@
   "Already watching on your account:": "يُشاهَد بالفعل في حسابك:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "لا يوجد جهاز آخر في حسابك يشاهد حاليًا؛ ومع ذلك يُبلغ المزوّد عن أن الاتصال مشغول (قد يكون حسابًا آخر أو تطبيقًا خارج Bingr).",
   "and %d more": "و%d آخرين",
-  "this device": "هذا الجهاز"
+  "this device": "هذا الجهاز",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "وصل Bingr إلى الخادم لكنه لم يتمكن من تأكيد حسابك الآن. غالبًا ما يكون ذلك مؤقتًا. حاول مرة أخرى بعد قليل. خوادمك وقوائمك وملفاتك الشخصية وإعداداتك محفوظة.",
+  "Can't check your account": "تعذّر التحقق من حسابك",
+  "Code: %@": "الرمز: %@"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2945,7 +2948,10 @@
   "Already watching on your account:": "Schaut bereits auf deinem Konto:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Kein anderes Gerät deines Kontos schaut gerade; der Anbieter meldet die Verbindung trotzdem als belegt (es kann ein anderes Konto oder eine App außerhalb von Bingr sein).",
   "and %d more": "und %d weitere",
-  "this device": "dieses Gerät"
+  "this device": "dieses Gerät",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr hat den Server erreicht, konnte dein Konto aber gerade nicht bestätigen. Das ist meist vorübergehend. Versuche es gleich noch einmal. Deine Server, Listen, Profile und Einstellungen bleiben gespeichert.",
+  "Can't check your account": "Konto kann nicht geprüft werden",
+  "Code: %@": "Code: %@"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4419,7 +4425,10 @@
   "Already watching on your account:": "Ya se está viendo en tu cuenta:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Ningún otro dispositivo de tu cuenta está viendo nada; aun así, el proveedor indica que la conexión está ocupada (puede ser otra cuenta o una app ajena a Bingr).",
   "and %d more": "y %d más",
-  "this device": "este dispositivo"
+  "this device": "este dispositivo",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr llegó al servidor, pero ahora no pudo confirmar tu cuenta. Normalmente es algo temporal. Inténtalo de nuevo en un momento. Tus servidores, listas, perfiles y ajustes están guardados.",
+  "Can't check your account": "No se puede comprobar tu cuenta",
+  "Code: %@": "Código: %@"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5893,7 +5902,10 @@
   "Already watching on your account:": "Déjà en lecture sur ton compte :",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Aucun autre appareil de ton compte ne regarde ; le fournisseur signale pourtant la connexion comme occupée (ce peut être un autre compte ou une app extérieure à Bingr).",
   "and %d more": "et %d de plus",
-  "this device": "cet appareil"
+  "this device": "cet appareil",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr a joint le serveur, mais n'a pas pu confirmer votre compte pour le moment. C'est généralement temporaire. Réessayez dans un instant. Vos serveurs, listes, profils et réglages sont conservés.",
+  "Can't check your account": "Impossible de vérifier votre compte",
+  "Code: %@": "Code : %@"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7367,7 +7379,10 @@
   "Already watching on your account:": "Già in riproduzione sul tuo account:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Nessun altro dispositivo del tuo account sta guardando; il provider segnala comunque la connessione come occupata (può essere un altro account o un'app esterna a Bingr).",
   "and %d more": "e altri %d",
-  "this device": "questo dispositivo"
+  "this device": "questo dispositivo",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr ha raggiunto il server, ma al momento non è riuscito a confermare il tuo account. Di solito è temporaneo. Riprova tra un momento. I tuoi server, le liste, i profili e le impostazioni sono salvati.",
+  "Can't check your account": "Impossibile verificare il tuo account",
+  "Code: %@": "Codice: %@"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8841,7 +8856,10 @@
   "Already watching on your account:": "Op je account kijkt al:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Geen ander apparaat van je account kijkt; de provider meldt toch dat de verbinding bezet is (het kan een ander account of een app van buiten Bingr zijn).",
   "and %d more": "en nog %d",
-  "this device": "dit apparaat"
+  "this device": "dit apparaat",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr bereikte de server, maar kon je account nu niet bevestigen. Dit is meestal tijdelijk. Probeer het zo meteen opnieuw. Je servers, lijsten, profielen en instellingen blijven bewaard.",
+  "Can't check your account": "Account kan niet gecontroleerd worden",
+  "Code: %@": "Code: %@"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10315,7 +10333,10 @@
   "Already watching on your account:": "Już oglądane na Twoim koncie:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Żadne inne urządzenie na Twoim koncie nie ogląda; dostawca mimo to zgłasza połączenie jako zajęte (to może być inne konto lub aplikacja spoza Bingr).",
   "and %d more": "i jeszcze %d",
-  "this device": "to urządzenie"
+  "this device": "to urządzenie",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr połączył się z serwerem, ale w tej chwili nie mógł potwierdzić Twojego konta. Zwykle jest to chwilowe. Spróbuj ponownie za moment. Twoje serwery, listy, profile i ustawienia są zapisane.",
+  "Can't check your account": "Nie można sprawdzić Twojego konta",
+  "Code: %@": "Kod: %@"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11789,7 +11810,10 @@
   "Already watching on your account:": "Já a ver na tua conta:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Nenhum outro dispositivo da tua conta está a ver; mesmo assim, o fornecedor indica a ligação como ocupada (pode ser outra conta ou uma app fora do Bingr).",
   "and %d more": "e mais %d",
-  "this device": "este dispositivo"
+  "this device": "este dispositivo",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "O Bingr chegou ao servidor, mas não conseguiu confirmar a tua conta neste momento. Isto costuma ser temporário. Tenta novamente daqui a pouco. Os teus servidores, listas, perfis e definições ficam guardados.",
+  "Can't check your account": "Não foi possível verificar a tua conta",
+  "Code: %@": "Código: %@"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13263,7 +13287,10 @@
   "Already watching on your account:": "Hesabında zaten izleniyor:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Hesabındaki başka hiçbir cihaz izlemiyor; yine de sağlayıcı bağlantıyı meşgul olarak bildiriyor (başka bir hesap veya Bingr dışı bir uygulama olabilir).",
   "and %d more": "ve %d tane daha",
-  "this device": "bu cihaz"
+  "this device": "bu cihaz",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr sunucuya ulaştı ancak hesabını şu anda doğrulayamadı. Bu genellikle geçicidir. Birazdan tekrar dene. Sunucuların, listelerin, profillerin ve ayarların kayıtlı kalır.",
+  "Can't check your account": "Hesabın kontrol edilemiyor",
+  "Code: %@": "Kod: %@"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14737,6 +14764,9 @@
   "Already watching on your account:": "你的账户上已在观看:",
   "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "你账户上没有其他设备在观看;但提供商仍报告该连接已占满(可能是另一个账户或 Bingr 之外的应用)。",
   "and %d more": "另有 %d 个",
-  "this device": "此设备"
+  "this device": "此设备",
+  "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr 已连接到服务器，但目前无法确认你的账户。这通常是暂时的，请稍后再试。你的服务器、列表、个人资料和设置都已保存。",
+  "Can't check your account": "无法验证你的账户",
+  "Code: %@": "代码：%@"
  }
 }

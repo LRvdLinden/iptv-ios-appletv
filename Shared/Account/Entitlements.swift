@@ -164,6 +164,12 @@ final class EntitlementsService: ObservableObject {
     private var lastContact: Date?
     /// build 201: `stream_start` weigerde door een ontbrekend recht; geldt tot het volgende `entitlements`-antwoord
     private var forcedConnect = false
+    /// build 222: waarom het laatste ophalen mislukte (nil = gelukt of nog niet geprobeerd); voor de foutcode op het
+    /// scherm "Verbinding vereist" en in de Diagnostiek
+    @Published private(set) var lastFailure: Build222.Failure?
+    /// build 222: begin van de coulance voor een nieuw gratis account (bewaard, zodat herstarten haar niet verlengt)
+    private var graceStart: Date? = UserDefaults.standard.object(forKey: "entitlements.graceStart") as? Date
+    private var retryTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
     private var task: Task<Void, Never>?
     private var lastFetch: Date = .distantPast
@@ -176,7 +182,7 @@ final class EntitlementsService: ObservableObject {
 
     var plan: Plan? { current?.plan }
     var isFree: Bool { current?.plan == .free }
-    var limits: Limits { current?.limits ?? Self.lifetimeLimits }
+    var limits: Limits { current?.limits ?? (graceActive ? Self.freeLimits : Self.lifetimeLimits) }
 
     // MARK: Geldigheid (build 201)
 
@@ -196,9 +202,20 @@ final class EntitlementsService: ObservableObject {
     /// build 201: ingelogd account zonder geldig toegangsrecht en zonder verse server (scherm "Verbinding vereist").
     /// Zonder Supabase-sleutels of zonder account: nooit.
     var needsConnection: Bool {
-        Build201.needsConnection(accountsConfigured: Secrets.accountsConfigured, signedIn: AccountService.shared.isSignedIn,
+        if graceActive { return false }   // build 222: nieuw account, onbekende serverfout: tijdelijk door
+        return Build201.needsConnection(accountsConfigured: Secrets.accountsConfigured, signedIn: AccountService.shared.isSignedIn,
                                  hasEntitlements: current != nil, valid: accessValid(), forced: forcedConnect)
     }
+
+    /// build 222: loopt de coulance voor een nieuw gratis account (nog nooit een geldig antwoord, onbekende of 5xx-fout)?
+    /// Dan gelden strikt de gratis functies en limieten, nooit meer.
+    var graceActive: Bool {
+        guard Secrets.accountsConfigured, AccountService.shared.isSignedIn else { return false }
+        return Build222.graceActive(start: graceStart, now: Date(), hasEntitlements: current != nil, failure: lastFailure)
+    }
+
+    /// build 222: korte foutcode voor kleine tekst (nil als er geen fout is)
+    var failureCode: String? { lastFailure.map { Build222.code($0) } }
 
     /// Ingelogd maar zonder (geldig) antwoord: functies zijn niet toegestaan.
     private var failClosed: Bool { needsConnection }
@@ -266,7 +283,11 @@ final class EntitlementsService: ObservableObject {
 
     func allows(_ f: Feature) -> Bool {
         if failClosed { return false }   // build 201: ingelogd zonder geldig recht
-        guard let c = current else { return true }
+        guard let c = current else {
+            // build 222: coulance = strikt de gratis functies
+            if graceActive { return Self.graceFeatures(f) }
+            return true
+        }
         switch f {
         case .stats: return c.features.stats
         case .nowWatching: return c.features.nowWatching
@@ -279,10 +300,29 @@ final class EntitlementsService: ObservableObject {
         }
     }
 
+    /// build 222: de gratis functievlaggen voor de coulanceperiode
+    private static func graceFeatures(_ f: Feature) -> Bool {
+        let c = Features(FeatureFlags157(json: nil, lifetime: false))
+        switch f {
+        case .stats: return c.stats
+        case .nowWatching: return c.nowWatching
+        case .trakt: return c.trakt
+        case .multiServer: return c.multiServer
+        case .themes: return c.themes
+        case .continueWatching: return c.continueWatching
+        case .kidsProfiles: return c.kidsProfiles
+        case .opensubtitles: return c.openSubtitles
+        }
+    }
+
     /// Mag er nog een server bij (bij `count` servers)? Bestaande extra servers blijven bruikbaar.
     func canAddServer(count: Int) -> Bool {
         if failClosed { return false }   // build 201
-        guard let c = current, !c.features.multiServer else { return true }
+        guard let c = current else {
+            if graceActive { return Self.graceFeatures(.multiServer) || (Self.freeLimits.servers.map { count < $0 } ?? true) }
+            return true
+        }
+        guard !c.features.multiServer else { return true }
         guard let max = c.limits.servers else { return true }
         return count < max
     }
@@ -311,6 +351,7 @@ final class EntitlementsService: ObservableObject {
                     self.task?.cancel(); self.task = nil
                     self.lastFetch = .distantPast
                     self.answeredAt = nil; self.lastContact = nil; self.forcedConnect = false
+                    self.lastFailure = nil; self.clearGrace()
                     self.expiryTask?.cancel(); self.expiryTask = nil
                     self.set(nil, store: false)
                     self.fromCache = false
@@ -325,8 +366,11 @@ final class EntitlementsService: ObservableObject {
         if !force && Date().timeIntervalSince(lastFetch) < 600 { return }
         if let t = task { return await t.value }
         let t = Task { @MainActor in
-            if let j = await AccountService.shared.fetchEntitlements() {
-                self.apply(j)
+            switch await AccountService.shared.fetchEntitlementsResult() {
+            case .success(let j):
+                if Self.parse(j) != nil { self.apply(j) } else { self.noteFailure(.noPlan) }
+            case .failure(let f):
+                self.noteFailure(f)
             }
         }
         task = t
@@ -349,8 +393,60 @@ final class EntitlementsService: ObservableObject {
         answeredAt = lastFetch
         lastContact = lastFetch
         forcedConnect = false
+        lastFailure = nil
+        clearGrace()
         if fromCache { fromCache = false }
         set(e, store: true)
+    }
+
+    // MARK: Coulance en herhaling (build 222)
+
+    private func clearGrace() {
+        graceStart = nil
+        UserDefaults.standard.removeObject(forKey: "entitlements.graceStart")
+        retryTask?.cancel(); retryTask = nil
+        retryAttempt = 0
+    }
+
+    /// Het ophalen mislukte: onthoud de reden. Een nieuw account (nog nooit een geldig antwoord) krijgt bij een
+    /// onbekende of 5xx-fout een coulanceperiode; daarna probeert de app het op de achtergrond opnieuw (backoff).
+    private func noteFailure(_ f: Build222.Failure) {
+        lastFailure = f
+        if current == nil, Build222.grantsGrace(f), graceStart == nil {
+            graceStart = Date()
+            UserDefaults.standard.set(graceStart, forKey: "entitlements.graceStart")
+        }
+        if current == nil, AccountService.shared.isSignedIn { scheduleRetry() }
+        scheduleGraceEnd()
+        objectWillChange.send()
+    }
+
+    private var retryAttempt = 0
+
+    /// Herhaal het ophalen op de achtergrond zolang er geen geldig antwoord is (alleen als de coulance niet verlopen is
+    /// of het scherm zichtbaar is; een duidelijke weigering krijgt gewoon de knop "Try again").
+    private func scheduleRetry() {
+        guard retryTask == nil, let f = lastFailure, Build222.grantsGrace(f) else { return }
+        let delay = Build222.retryDelay(attempt: retryAttempt)
+        retryAttempt += 1
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.retryTask = nil
+            guard self.current == nil, AccountService.shared.isSignedIn else { return }
+            await self.refresh(force: true)
+        }
+    }
+
+    /// Op het einde van de coulance het scherm bijwerken.
+    private func scheduleGraceEnd() {
+        guard let s = graceStart else { return }
+        let delay = s.addingTimeInterval(Build222.newAccountGrace).timeIntervalSinceNow
+        guard delay > 0 else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64((delay + 1) * 1_000_000_000))
+            self?.objectWillChange.send()
+        }
     }
 
     /// De server weigerde een functie (403 `feature_locked`). build 97: één 403 verandert het abonnement niet en
