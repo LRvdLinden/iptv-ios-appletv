@@ -4686,5 +4686,61 @@ do {
     eq(amb.title(kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil), "a1", "220: exacte titel blijft voorrang houden")
 }
 
+
+// MARK: build 221: Mijn lijst ↔ Trakt-kijklijst, knop over server-id's heen, Populair
+do {
+    typealias E = ListEntry221
+    let m1 = E(tmdb: 1, isShow: false), m2 = E(tmdb: 2, isShow: false), s3 = E(tmdb: 3, isShow: true), m4 = E(tmdb: 4, isShow: false)
+    // eerste keer: samenvoegen, niets verwijderen
+    var p = ListSync221.plan(trakt: [m1, m2], list: [m2, s3], synced: nil)
+    eq(p.addToList, [m1], "221: eerste keer: wat alleen op Trakt staat komt in Mijn lijst")
+    eq(p.addToTrakt, [s3], "221: eerste keer: wat alleen in Mijn lijst staat gaat naar Trakt")
+    check(p.removeFromList.isEmpty && p.removeFromTrakt.isEmpty, "221: eerste keer: niets verwijderen")
+    // nieuw op Trakt/Track
+    p = ListSync221.plan(trakt: [m1, m2, m4], list: [m1, m2], synced: [m1, m2])
+    eq(p.addToList, [m4], "221: nieuw op Trakt of Track komt in Mijn lijst")
+    // in Bingr toegevoegd
+    p = ListSync221.plan(trakt: [m1], list: [m1, s3], synced: [m1])
+    eq(p.addToTrakt, [s3], "221: nieuw in Bingr gaat naar Trakt")
+    // op Trakt/Track verwijderd
+    p = ListSync221.plan(trakt: [m1], list: [m1, m2], synced: [m1, m2])
+    eq(p.removeFromList, [m2], "221: op Trakt of Track verwijderd haalt hem uit Mijn lijst")
+    check(p.addToTrakt.isEmpty, "221: verwijderd op Trakt komt niet terug via Mijn lijst")
+    // in Bingr verwijderd
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1], synced: [m1, m2])
+    eq(p.removeFromTrakt, [m2], "221: in Bingr verwijderd haalt hem van Trakt")
+    check(p.addToList.isEmpty, "221: in Bingr verwijderd komt niet terug via Trakt")
+    // conflict: aan één kant toegevoegd, aan de andere kant een andere titel verwijderd: beide gebeurt
+    p = ListSync221.plan(trakt: [m1], list: [m1, m2, s3], synced: [m1, m2])
+    eq(p.addToTrakt, [s3], "221: conflict: toevoegen in Bingr"); eq(p.removeFromList, [], "221: conflict: m2 staat nog in beide")
+    p = ListSync221.plan(trakt: [m1, m4], list: [m1], synced: [m1, m2])
+    eq(p.addToList, [m4], "221: verwijderd in Bingr en nieuw op Trakt: beide"); eq(p.removeFromTrakt, [], "221: m2 stond al niet meer op Trakt")
+    // opnieuw toegevoegd na verwijderen aan de andere kant: toevoegen wint (staat aan beide kanten)
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1, m2], synced: [m1, m2])
+    check(p.isEmpty, "221: gelijk: niets te doen")
+    // nieuwe stand
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1, s3], synced: [m1, m2])
+    eq(ListSync221.nextSynced(trakt: [m1, m2], plan: p), [m1, s3], "221: nieuwe stand na toepassen")
+    eq(ListSync221.nextSynced(trakt: [m1, m2], plan: p, failedAdd: [s3], failedRemove: [m2]), [m1, m2], "221: mislukte Trakt-aanroep: opnieuw proberen")
+    // sleutels
+    eq(ListSync221.tmdbEntry(ofItem: "tmdb-movie-603"), E(tmdb: 603, isShow: false), "221: tmdb-sleutel film")
+    eq(ListSync221.tmdbEntry(ofItem: "tmdb-tv-1399"), E(tmdb: 1399, isShow: true), "221: tmdb-sleutel serie")
+    eq(ListSync221.tmdbEntry(ofItem: "12345"), nil as E?, "221: bibliotheek-id is geen tmdb-sleutel")
+    eq(ListSync221.key(server: "S1", E(tmdb: 5, isShow: true)), "S1|tmdb-tv-5", "221: sleutel schrijven")
+    eq(ListSync221.serverForNewKeys(existing: ["A|12", "B|tmdb-movie-1"], open: "O"), "B", "221: server-id van een bestaande tmdb-sleutel")
+    eq(ListSync221.serverForNewKeys(existing: ["A|12"], open: "O"), "A", "221: anders een server-id uit de lijst")
+    eq(ListSync221.serverForNewKeys(existing: [], open: "O"), "O", "221: anders de open server")
+    eq(ListSync221.serverForNewKeys(existing: [], open: nil), ListSync221.fallbackServerID, "221: anders de vaste UUID")
+    eq(ListSync221.decode(ListSync221.encode([m1, s3])), [m1, s3], "221: stand bewaren en lezen")
+    // knop: titel onder een andere server-id, als tmdb-sleutel, of via een bibliotheeksleutel met hetzelfde TMDB-id
+    let meta: [String: E] = ["B|77": E(tmdb: 603, isShow: false), "C|88": E(tmdb: 603, isShow: true)]
+    let my: Set<String> = ["A|tmdb-movie-603", "B|77", "C|88", "A|99"]
+    eq(ListSync221.keys(in: my, of: E(tmdb: 603, isShow: false), lookup: { meta[$0] }), ["A|tmdb-movie-603", "B|77"], "221: alle sleutels van de film, onder elke server-id (serie met zelfde id niet)")
+    eq(ListSync221.keys(in: my, of: E(tmdb: 603, isShow: true), lookup: { meta[$0] }), ["C|88"], "221: serie met hetzelfde TMDB-id is een andere titel")
+    // Populair: afwisselend, zonder dubbelen, begrensd
+    eq(TraktRows221.interleave(["m1", "m2", "m3"], ["s1"], limit: 20), ["m1", "s1", "m2", "m3"], "221: films en series afwisselend")
+    eq(TraktRows221.interleave(["m1", "m1", "m2"], ["m1", "s1"], limit: 3), ["m1", "s1", "m2"], "221: zonder dubbelen, hooguit het maximum")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

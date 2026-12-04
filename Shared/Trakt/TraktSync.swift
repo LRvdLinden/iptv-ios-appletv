@@ -16,6 +16,11 @@ final class TraktSync: ObservableObject {
     @Published private(set) var watchedMovies: Set<String> = []                 // imdb
     @Published private(set) var watchedEpisodes: [String: Set<String>] = [:]    // show-imdb → "s-e"
     @Published private(set) var watchlist: Set<String> = []                     // imdb
+    /// Build 221: de kijklijst ("Beginnen met kijken") met TMDB-id's, voor de sync met Mijn lijst (docs/SYNC221.md)
+    struct WatchEntry: Codable, Hashable { var tmdb: Int; var isShow: Bool; var imdb: String? = nil; var title: String? = nil; var year: Int? = nil }
+    @Published private(set) var watchlistEntries: [WatchEntry] = []
+    /// De kijklijst is opgehaald (of uit de cache gelezen): pas dan mag de sync met Mijn lijst draaien
+    private(set) var watchlistLoaded = false
     /// Build 154: Trakt-gezien als inhoudssleutels (`w:m:`, `w:e:`, `w:s:`; docs/ACCOUNT.md "Build 154"), alleen in het
     /// geheugen en de cache, nooit in het account. Ook items zonder IMDb-id tellen mee.
     @Published private(set) var watchedKeys: Set<String> = [] { didSet { keyEpisodeIndex = nil } }
@@ -191,6 +196,7 @@ final class TraktSync: ObservableObject {
         Task { await bootstrap() }
         startPeriodic()
         observeBackground()
+        TraktListBridge221.shared.start()   // build 221
     }
 
     /// Naar de achtergrond (iOS, tvOS): de wachtrij nog even proberen te versturen voordat de app wordt bevroren.
@@ -406,6 +412,7 @@ final class TraktSync: ObservableObject {
         } else {
             isLoggedIn = false
             watchedMovies = []; watchedEpisodes = [:]; watchlist = []; playback = []
+            watchlistEntries = []; watchlistLoaded = false
             watchedKeys = []; airedByShow = [:]
         }
     }
@@ -443,6 +450,7 @@ final class TraktSync: ObservableObject {
             noteLinked(false)   // elders bewust uitgelogd
             isLoggedIn = false; username = nil
             watchedMovies = []; watchedEpisodes = [:]; watchlist = []; playback = []; titleIndex = TitleIndex()
+            watchlistEntries = []; watchlistLoaded = false
             watchedKeys = []; airedByShow = [:]
             displayName = nil; avatar = nil
             saveCache()
@@ -585,7 +593,9 @@ final class TraktSync: ObservableObject {
         do {
             let act: LastActivities = try await client.get("/sync/last_activities")
             if !force, let a = act.fingerprint, a == lastActivity, !watchedMovies.isEmpty || !watchedEpisodes.isEmpty || !watchedKeys.isEmpty {
-                lastRefresh = Date(); noteSuccess(); return
+                lastRefresh = Date(); noteSuccess()
+                if watchlistLoaded { TraktListBridge221.shared.schedule(delay: 1) }   // build 221
+                return
             }
             async let m: [WatchedMovie] = client.get("/sync/watched/movies")
             // build 154: extended=full voor `aired_episodes` (serie helemaal gezien)
@@ -645,6 +655,13 @@ final class TraktSync: ObservableObject {
                 return PlaybackItem(id: x.id, progress: x.progress, type: x.type, imdb: x.movie?.ids.imdb, title: x.movie?.title ?? "")
             }
             watchlist = Set(wl.compactMap { $0.movie?.ids.imdb ?? $0.show?.ids.imdb })
+            // build 221: met TMDB-id's (items zonder TMDB-id doen niet mee aan de sync met Mijn lijst)
+            watchlistEntries = wl.compactMap { x -> WatchEntry? in
+                if let m = x.movie, let t = m.ids.tmdb { return WatchEntry(tmdb: t, isShow: false, imdb: m.ids.imdb, title: m.title, year: m.year) }
+                if let m = x.show, let t = m.ids.tmdb { return WatchEntry(tmdb: t, isShow: true, imdb: m.ids.imdb, title: m.title, year: m.year) }
+                return nil
+            }
+            watchlistLoaded = true
             for x in wl {
                 if let mm = x.movie, let i = mm.ids.imdb { tIndex.add(title: mm.title, year: mm.year, imdb: i, show: false, tmdb: mm.ids.tmdb) }
                 if let ss = x.show, let i = ss.ids.imdb { tIndex.add(title: ss.title, year: ss.year, imdb: i, show: true, tmdb: ss.ids.tmdb) }
@@ -654,6 +671,7 @@ final class TraktSync: ObservableObject {
             lastRefresh = Date()
             noteSuccess()
             saveCache()
+            TraktListBridge221.shared.schedule(delay: 1)   // build 221: Mijn lijst ↔ kijklijst
         } catch {
             noteFailure(error)
             if case TraktError.notLoggedIn = error { isLoggedIn = false }
@@ -717,6 +735,36 @@ final class TraktSync: ObservableObject {
         do { try await client.postRaw(add ? "/sync/watchlist" : "/sync/watchlist/remove", body: body) }
         catch { noteFailure(error) }
     }
+
+    /// Build 221: kijklijst op TMDB-id (docs/SYNC221.md). Geeft de entries terug waarvan Trakt de wijziging aannam;
+    /// bij een fout blijft de lokale stand ongemoeid, zodat de volgende sync-ronde het opnieuw probeert.
+    func applyWatchlist(add: [WatchEntry], remove: [WatchEntry]) async -> (added: Set<WatchEntry>, removed: Set<WatchEntry>) {
+        guard isLoggedIn, profileAllowed else { return ([], []) }
+        var okAdd = Set<WatchEntry>(), okRemove = Set<WatchEntry>()
+        func body(_ l: [WatchEntry]) -> [String: Any] {
+            var out: [String: Any] = [:]
+            let m = l.filter { !$0.isShow }.map { ["ids": ["tmdb": $0.tmdb]] }
+            let s = l.filter { $0.isShow }.map { ["ids": ["tmdb": $0.tmdb]] }
+            if !m.isEmpty { out["movies"] = m }
+            if !s.isEmpty { out["shows"] = s }
+            return out
+        }
+        if !add.isEmpty {
+            do { try await client.postRaw("/sync/watchlist", body: body(add)); okAdd = Set(add) } catch { noteFailure(error) }
+        }
+        if !remove.isEmpty {
+            do { try await client.postRaw("/sync/watchlist/remove", body: body(remove)); okRemove = Set(remove) } catch { noteFailure(error) }
+        }
+        let gone = Set(okRemove.map { Key221(tmdb: $0.tmdb, isShow: $0.isShow) })
+        var list = watchlistEntries.filter { !gone.contains(Key221(tmdb: $0.tmdb, isShow: $0.isShow)) }
+        for a in okAdd where !list.contains(where: { $0.tmdb == a.tmdb && $0.isShow == a.isShow }) { list.append(a) }
+        watchlistEntries = list
+        let imdbGone = Set(okRemove.compactMap(\.imdb)); let imdbNew = okAdd.compactMap(\.imdb)
+        watchlist.subtract(imdbGone); watchlist.formUnion(imdbNew)
+        saveCache()
+        return (okAdd, okRemove)
+    }
+    private struct Key221: Hashable { let tmdb: Int; let isShow: Bool }
 
     enum ScrobbleAction: String { case start, pause, stop }
 
@@ -891,6 +939,13 @@ final class TraktSync: ObservableObject {
         return r ?? []
     }
 
+    /// Build 221: populair op Trakt (zonder inloggen), voor de rij "Populair" op Home
+    func popular(shows: Bool) async -> [TraktMedia] {
+        guard Secrets.isSet(Secrets.traktClientID) else { return [] }
+        let r: [TraktMedia]? = try? await client.get(shows ? "/shows/popular" : "/movies/popular", query: ["limit": "40"], auth: false)
+        return r ?? []
+    }
+
     struct TrendingEntry: Decodable { let movie: TraktMedia?; let show: TraktMedia? }
     func trending(shows: Bool) async -> [TraktMedia] {
         let r: [TrendingEntry]? = try? await client.get(shows ? "/shows/trending" : "/movies/trending",
@@ -904,7 +959,7 @@ final class TraktSync: ObservableObject {
     /// build 154: `k` = inhoudssleutels, `ae` = uitgezonden afleveringen per show-vorm
     private struct Cache: Codable {
         var m: Set<String>; var e: [String: Set<String>]; var w: Set<String>; var a: String?; var t: TitleIndex?; var v: Int?
-        var k: Set<String>?; var ae: [String: Int]?
+        var k: Set<String>?; var ae: [String: Int]?; var we: [WatchEntry]?
     }
     private static let cacheVersion = 3
     private var cacheURL: URL {
@@ -912,13 +967,14 @@ final class TraktSync: ObservableObject {
     }
     private func saveCache() {
         let c = Cache(m: watchedMovies, e: watchedEpisodes, w: watchlist, a: lastActivity, t: titleIndex, v: Self.cacheVersion,
-                      k: watchedKeys, ae: airedByShow)
+                      k: watchedKeys, ae: airedByShow, we: watchlistEntries)
         if let d = try? JSONEncoder().encode(c) { try? d.write(to: cacheURL) }
     }
     private func loadCache() {
         guard isLoggedIn, profileAllowed, let d = try? Data(contentsOf: cacheURL), let c = try? JSONDecoder().decode(Cache.self, from: d) else { return }
         watchedMovies = c.m; watchedEpisodes = c.e; watchlist = c.w; titleIndex = c.t ?? TitleIndex()
         watchedKeys = c.k ?? []; airedByShow = c.ae ?? [:]
+        if let we = c.we { watchlistEntries = we; watchlistLoaded = true }   // build 221
         // oude cache (zonder TMDB-ids/jaren): de volgende verversing niet overslaan
         lastActivity = c.v == Self.cacheVersion ? c.a : nil
     }

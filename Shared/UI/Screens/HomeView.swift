@@ -18,6 +18,8 @@ struct HomeView: View {
     @State private var trendingMovies: [Movie] = []
     @State private var trendingSeries: [Series] = []
     @State private var forYou: [DetailTarget] = []
+    /// Build 221: rij Populair van Trakt (alleen met Trakt gekoppeld), onder de Top 10 films vandaag
+    @State private var traktPopular: [DetailTarget] = []
     /// Build 140: zonder kijkgeschiedenis van dit profiel: populaire titels onder de kop "Populair"
     @State private var forYouPopular = false
     /// Build 179: rij "Voor jou" uit te zetten (Instellingen > Startscherm, alleen dit apparaat) en de duimen
@@ -224,6 +226,7 @@ struct HomeView: View {
             recentRow
             forYouRow
             top10MoviesRow
+            traktPopularRow   // build 221
             ForEach(store.activeCollections) { c in collectionRow(c) }
         case .series:
             continueRow
@@ -259,6 +262,8 @@ struct HomeView: View {
     enum HomeSlot: Hashable, Identifiable {
         case key(String)
         case top10Series, top10Movies
+        /// Build 221: Populair op Trakt, direct onder de Top 10 films
+        case traktPopular
         case movieGroup(String), seriesGroup(String)
         case browse
         /// Build 149: Ontdek categorieën
@@ -291,6 +296,7 @@ struct HomeView: View {
                 // zoals Netflix: eerst de Top 10 series, daarna de films
                 slots.append((.top10Series, !trendingSeries.isEmpty))
                 slots.append((.top10Movies, !trendingMovies.isEmpty))
+                slots.append((.traktPopular, !traktPopular.isEmpty))   // build 221
             case "categories":
                 guard r.visible else { continue }
                 for g in index.movieGroups.prefix(8) { slots.append((.movieGroup(g.id), true)) }
@@ -489,6 +495,7 @@ struct HomeView: View {
         switch slot {
         case .top10Series: top10SeriesRow
         case .top10Movies: top10MoviesRow
+        case .traktPopular: traktPopularRow
         case .movieGroup(let id):
             if let g = index.movieGroups.first(where: { $0.id == id }) { movieRow(g.id, Array(g.items.prefix(40)), all: g.items) }
         case .seriesGroup(let id):
@@ -552,6 +559,66 @@ struct HomeView: View {
         if !trendingMovies.isEmpty {
             top10Row(kids ? L("Top 10 kids movies") : L("Top 10 movies today"), movies: Array(trendingMovies.prefix(10)))
         }
+    }
+
+    /// Build 221: Populair op Trakt (films en series door elkaar), alleen met Trakt gekoppeld en op het hoofdprofiel
+    @ViewBuilder private var traktPopularRow: some View {
+        let items = traktPopular.filter { t in
+            switch (filter, t) {
+            case (.movies, .series), (.series, .movie): return false
+            default: return true
+            }
+        }
+        if items.count >= TraktRows221.minPopular && trakt.isLoggedIn && store.isMainActive {
+            let title = L("Popular")
+            MediaRow(title: title, onSeeAll: { category = CategoryTarget(title: title, items: items) }) {
+                ForEach(items) { t in
+                    Button { detail = t } label: {
+                        switch t {
+                        case .movie(let m):
+                            PosterCard(title: m.title, poster: m.poster,
+                                       watched: Playables.isWatched(movie: m, imdb: trakt.imdb(for: m)),
+                                       badge: L("MOVIE"), badgeAlignment: .topLeading, language: ContentLanguage.of(m))
+                                .titlePreview176(.movie(m))
+                        case .series(let s):
+                            PosterCard(title: s.title, poster: s.poster,
+                                       watched: Playables.isSeriesWatched(s, imdb: trakt.imdb(for: s)), badge: L("SERIES"), watchedEpisodes: Playables.watchedEpisodeCount(s, imdb: trakt.imdb(for: s)),
+                                       badgeAlignment: .topLeading, language: ContentLanguage.of(s))
+                                .titlePreview176(.series(s))
+                        }
+                    }
+                    .cardButton()
+                }
+            }
+        }
+    }
+
+    /// Build 221: Populair van Trakt (`/movies/popular` en `/shows/popular`), gekoppeld aan de servers van het account
+    /// (titel + jaar), films en series afwisselend, hooguit 20. Zonder Trakt, op een ander profiel dan het hoofdprofiel
+    /// en op een kinderprofiel: geen rij.
+    private func loadTraktPopular(matcher: TitleMatcher, others: [(UUID, Library)], kids: Bool) async {
+        guard store.isMainActive, trakt.isLoggedIn, !kids else { if !traktPopular.isEmpty { traktPopular = [] }; return }
+        async let pm = trakt.popular(shows: false)
+        async let ps = trakt.popular(shows: true)
+        let (m, x) = await (pm, ps)
+        guard !Task.isCancelled else { return }
+        func ext(_ l: [TraktSync.TraktMedia]) -> [ExternalTitle] { l.compactMap { t in t.title.map { ExternalTitle(titles: [$0], year: t.year) } } }
+        let other = await AccountLibrary.shared.othersMatcher(others)
+        var movies: [DetailTarget] = [], shows: [DetailTarget] = []
+        for e in ext(m).prefix(40) {
+            if let hit = matcher.movies([e], limit: 1).first { movies.append(.movie(hit)) }
+            else if let hit = other?.movies([e], limit: 1).first { movies.append(.movie(hit)) }
+        }
+        for e in ext(x).prefix(40) {
+            if let hit = matcher.series([e], limit: 1).first { shows.append(.series(hit)) }
+            else if let hit = other?.series([e], limit: 1).first { shows.append(.series(hit)) }
+        }
+        var byID: [String: DetailTarget] = [:]
+        func k(_ t: DetailTarget) -> String { (t.isSeries ? "s|" : "m|") + t.id }
+        for t in movies + shows { byID[k(t)] = t }
+        let order = TraktRows221.interleave(movies.map(k), shows.map(k), limit: TraktRows221.maxPopular)
+        let result = dedupeTitles(order.compactMap { byID[$0] })
+        if result != traktPopular { traktPopular = result }
     }
 
     @ViewBuilder private var top10SeriesRow: some View {
@@ -1574,6 +1641,7 @@ struct HomeView: View {
         let (m, s) = await (mv, sv)
         guard !Task.isCancelled else { return }
         applyTrending(matcher, idx, movies: m, series: s)
+        await loadTraktPopular(matcher: matcher, others: others, kids: kids)   // build 221
         let fy = await buildForYou(useNetwork: true, matcher: matcher, idx: idx, lib: l, others: others)
         guard !Task.isCancelled else { return }
         forYou = dedupeTitles(fy.items)
@@ -1654,7 +1722,31 @@ struct HomeView: View {
             case .series(let x): return Build179.thumbKey(tmdb: x.tmdbID, isShow: true, server: server, id: x.id)
             }
         }
-        guard !seeds.isEmpty || !liked.isEmpty else {
+        // build 221: met Trakt gekoppeld (hoofdprofiel) begint "Voor jou" met je Trakt-aanbevelingen, gekoppeld aan de
+        // servers van het account; daarna vult de eigen logica de rij aan. Zonder Trakt: de eigen logica.
+        var traktRecs: [DetailTarget] = []
+        if useNetwork && store.isMainActive && trakt.isLoggedIn && !(store.activeProfile?.kids ?? false) {
+            func ext(_ l: [TraktSync.TraktMedia]) -> [ExternalTitle] { l.compactMap { t in t.title.map { ExternalTitle(titles: [$0], year: t.year) } } }
+            var rm: [TraktSync.TraktMedia] = [], rs: [TraktSync.TraktMedia] = []
+            if filter != .series { rm = await trakt.recommendations(shows: false) }
+            if filter != .movies { rs = await trakt.recommendations(shows: true) }
+            let om = await AccountLibrary.shared.othersMatcher(others)
+            var ms: [DetailTarget] = [], ss: [DetailTarget] = []
+            for e in ext(rm).prefix(50) {
+                if let h = matcher.movies([e], limit: 1).first { ms.append(.movie(h)) }
+                else if let h = om?.movies([e], limit: 1).first { ms.append(.movie(h)) }
+            }
+            for e in ext(rs).prefix(50) {
+                if let h = matcher.series([e], limit: 1).first { ss.append(.series(h)) }
+                else if let h = om?.series([e], limit: 1).first { ss.append(.series(h)) }
+            }
+            var byID: [String: DetailTarget] = [:]
+            func k(_ t: DetailTarget) -> String { (t.isSeries ? "s|" : "m|") + t.id }
+            for t in ms + ss { byID[k(t)] = t }
+            traktRecs = TraktRows221.interleave(ms.map(k), ss.map(k), limit: 30).compactMap { byID[$0] }
+            if Task.isCancelled { return ([], false) }
+        }
+        guard !seeds.isEmpty || !liked.isEmpty || !traktRecs.isEmpty else {
             return (popularTitles(idx).filter { !disliked.contains(tkey($0)) }, true)
         }
 
@@ -1671,6 +1763,8 @@ struct HomeView: View {
             if case .series(let x) = t, Playables.watchedEpisodeCount(x, imdb: trakt.imdb(for: x)) > 0 { return }
             seen.insert(t.id); out.append(t)
         }
+
+        for t in traktRecs { add(t) }   // build 221: Trakt-aanbevelingen eerst
 
         // build 179: de score van het contract (`forYou`): genres en cast van titels met een duim en bekeken titels,
         // plus TMDB-aanbevelingen (3 × bij duim omhoog, 1 × bij bekeken). Wat daarna volgt vult de rij aan.
@@ -1769,15 +1863,7 @@ struct HomeView: View {
         }.value
         for t in ranked where out.count < 30 { add(t) }
 
-        // 4. hoofdprofiel met Trakt: zijn persoonlijke Trakt-aanbevelingen
-        if useNetwork && store.isMainActive && trakt.isLoggedIn && out.count < 30 {
-            func ext(_ l: [TraktSync.TraktMedia]) -> [ExternalTitle] { l.compactMap { t in t.title.map { ExternalTitle(titles: [$0], year: t.year) } } }
-            var rm: [TraktSync.TraktMedia] = [], rs: [TraktSync.TraktMedia] = []
-            if filter != .series { rm = await trakt.recommendations(shows: false) }
-            if filter != .movies { rs = await trakt.recommendations(shows: true) }
-            matcher.movies(ext(rm), limit: 10).forEach { add(.movie($0)) }
-            matcher.series(ext(rs), limit: 10).forEach { add(.series($0)) }
-        }
+        // build 221: de Trakt-aanbevelingen staan nu vooraan (zie boven)
         if out.isEmpty { return (popularTitles(idx).filter { !disliked.contains(tkey($0)) }, true) }
         return (Array(out.prefix(30)), false)
     }

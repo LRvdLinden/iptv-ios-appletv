@@ -15,6 +15,8 @@ struct DetailView: View {
     @ObservedObject private var thumbs = Thumbs179.shared
     /// Build 179: beoordelingen van MDBList (via de server-functie `ratings`); nil = niet (meer) beschikbaar
     @State private var moreRatings: [TitleDetails.Rating]?
+    /// Build 221: sleutels van deze titel in Mijn lijst onder een andere server-id (of als tmdb-sleutel, bijv. via Bingr Track)
+    @State private var listKeys221: Set<String> = []
     // build 206: beoordelingen van Trakt (publiek, zonder Trakt-account); bij een fout of geen gegevens gewoon verborgen
     @State private var traktRating: TraktRatingInfo?
     @State private var traktSeasonRating: [Int: TraktRatingInfo] = [:]
@@ -276,6 +278,8 @@ struct DetailView: View {
         .task(id: "\(target.id)-\(d?.tmdbID ?? -1)-\(imdb ?? "")") { await loadMoreRatings() }
         .task(id: "t206-\(target.id)-\(imdb ?? d?.traktSlug ?? "")") { await loadTraktRating206() }
         .task(id: target.id) { await resolveCrossServer() }
+        .task(id: "l221-\(target.id)-\(d?.tmdbID ?? -1)") { refreshListKeys221() }   // build 221
+        .onChange(of: store.myList) { refreshListKeys221() }
         .crossServerPrompt($crossPrompt)
         .task(id: "\(target.id)-\(playlists.libraryVersion)") { await loadLanguageVersions() }
         .task(id: d?.recommendations.map(\.id) ?? []) { await matchRecommendations() }
@@ -1765,8 +1769,21 @@ struct DetailView: View {
     }
 
     private var inMyList: Bool {
+        if !listKeys221.isEmpty { return true }   // build 221: ook onder een andere server-id of via Bingr Track
         guard let pid, let id = listID else { return false }
         return store.inMyList(pid, id)
+    }
+
+    /// Build 221: alle sleutels van deze titel (zelfde TMDB-id en soort) in Mijn lijst, onder welke server-id dan ook
+    private func refreshListKeys221() {
+        guard let tm = shareTMDBID else { if !listKeys221.isEmpty { listKeys221 = [] }; return }
+        let e = ListEntry221(tmdb: tm, isShow: !isMovie)
+        let items = CrossServer.shared.meta.items
+        let found = ListSync221.keys(in: store.myList, of: e) { k in
+            guard let m = items[CatalogKey.normalize(k)], let t = m.tmdb, m.kind == .movie || m.kind == .series else { return nil }
+            return ListEntry221(tmdb: t, isShow: m.kind == .series)
+        }
+        if found != listKeys221 { listKeys221 = found }
     }
 
     /// Build 141: het id waaronder deze titel in Mijn lijst staat. Een titel die niet uit een bibliotheek komt (een
@@ -1882,6 +1899,7 @@ struct DetailView: View {
                 CrossServer.shared.noteListed(target, server: pid)
             }
         }
+        if !on { store.removeMyListKeys(listKeys221) }   // build 221: ook onder andere server-id's en als tmdb-sleutel
         store.setMyList(pid, id, on)
         PlusCheckFeedback.toggled()
         if let imdb, store.isMainActive { Task { await trakt.setWatchlist(imdb: imdb, isShow: target.isSeries, on) } }
