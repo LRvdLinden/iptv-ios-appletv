@@ -43,6 +43,8 @@ enum Busy208 {
     struct Row: Equatable {
         let serverName: String
         let status: Status
+        /// Build 221: "1/1" (verbindingen van anderen / limiet) als de provider het meldde
+        var count: String? = nil
     }
 
     /// De melding "Alle streams bezet".
@@ -50,7 +52,9 @@ enum Busy208 {
         let title: String
         /// Speelt er nog iets door (dan staat dat in de tekst)
         let somethingPlaying: Bool
-        let rows: [Row]
+        var rows: [Row]
+        /// Build 221: wie er al kijkt (`list_streams`); nil = niet op te halen (niets tonen), [] = niemand
+        var watchers: [Busy221.WatchLine]? = nil
     }
 
     /// Bouwt de melding: elke server van het account komt erin, in de volgorde van het account. Een server waar de

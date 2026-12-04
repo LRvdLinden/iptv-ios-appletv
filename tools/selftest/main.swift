@@ -4686,5 +4686,111 @@ do {
     eq(amb.title(kind: .movie, title: "Planet Earth One", year: nil, tmdb: nil), "a1", "220: exacte titel blijft voorrang houden")
 }
 
+
+// MARK: build 221: Mijn lijst ↔ Trakt-kijklijst, knop over server-id's heen, Populair
+do {
+    typealias E = ListEntry221
+    let m1 = E(tmdb: 1, isShow: false), m2 = E(tmdb: 2, isShow: false), s3 = E(tmdb: 3, isShow: true), m4 = E(tmdb: 4, isShow: false)
+    // eerste keer: samenvoegen, niets verwijderen
+    var p = ListSync221.plan(trakt: [m1, m2], list: [m2, s3], synced: nil)
+    eq(p.addToList, [m1], "221: eerste keer: wat alleen op Trakt staat komt in Mijn lijst")
+    eq(p.addToTrakt, [s3], "221: eerste keer: wat alleen in Mijn lijst staat gaat naar Trakt")
+    check(p.removeFromList.isEmpty && p.removeFromTrakt.isEmpty, "221: eerste keer: niets verwijderen")
+    // nieuw op Trakt/Track
+    p = ListSync221.plan(trakt: [m1, m2, m4], list: [m1, m2], synced: [m1, m2])
+    eq(p.addToList, [m4], "221: nieuw op Trakt of Track komt in Mijn lijst")
+    // in Bingr toegevoegd
+    p = ListSync221.plan(trakt: [m1], list: [m1, s3], synced: [m1])
+    eq(p.addToTrakt, [s3], "221: nieuw in Bingr gaat naar Trakt")
+    // op Trakt/Track verwijderd
+    p = ListSync221.plan(trakt: [m1], list: [m1, m2], synced: [m1, m2])
+    eq(p.removeFromList, [m2], "221: op Trakt of Track verwijderd haalt hem uit Mijn lijst")
+    check(p.addToTrakt.isEmpty, "221: verwijderd op Trakt komt niet terug via Mijn lijst")
+    // in Bingr verwijderd
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1], synced: [m1, m2])
+    eq(p.removeFromTrakt, [m2], "221: in Bingr verwijderd haalt hem van Trakt")
+    check(p.addToList.isEmpty, "221: in Bingr verwijderd komt niet terug via Trakt")
+    // conflict: aan één kant toegevoegd, aan de andere kant een andere titel verwijderd: beide gebeurt
+    p = ListSync221.plan(trakt: [m1], list: [m1, m2, s3], synced: [m1, m2])
+    eq(p.addToTrakt, [s3], "221: conflict: toevoegen in Bingr"); eq(p.removeFromList, [m2], "221: conflict: m2 op Trakt verwijderd: ook uit Mijn lijst")
+    p = ListSync221.plan(trakt: [m1, m4], list: [m1], synced: [m1, m2])
+    eq(p.addToList, [m4], "221: verwijderd in Bingr en nieuw op Trakt: beide"); eq(p.removeFromTrakt, [], "221: m2 stond al niet meer op Trakt")
+    // opnieuw toegevoegd na verwijderen aan de andere kant: toevoegen wint (staat aan beide kanten)
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1, m2], synced: [m1, m2])
+    check(p.isEmpty, "221: gelijk: niets te doen")
+    // nieuwe stand
+    p = ListSync221.plan(trakt: [m1, m2], list: [m1, s3], synced: [m1, m2])
+    eq(ListSync221.nextSynced(trakt: [m1, m2], plan: p), [m1, s3], "221: nieuwe stand na toepassen")
+    eq(ListSync221.nextSynced(trakt: [m1, m2], plan: p, failedAdd: [s3], failedRemove: [m2]), [m1, m2], "221: mislukte Trakt-aanroep: opnieuw proberen")
+    // sleutels
+    eq(ListSync221.tmdbEntry(ofItem: "tmdb-movie-603"), E(tmdb: 603, isShow: false), "221: tmdb-sleutel film")
+    eq(ListSync221.tmdbEntry(ofItem: "tmdb-tv-1399"), E(tmdb: 1399, isShow: true), "221: tmdb-sleutel serie")
+    eq(ListSync221.tmdbEntry(ofItem: "12345"), nil as E?, "221: bibliotheek-id is geen tmdb-sleutel")
+    eq(ListSync221.key(server: "S1", E(tmdb: 5, isShow: true)), "S1|tmdb-tv-5", "221: sleutel schrijven")
+    eq(ListSync221.serverForNewKeys(existing: ["A|12", "B|tmdb-movie-1"], open: "O"), "B", "221: server-id van een bestaande tmdb-sleutel")
+    eq(ListSync221.serverForNewKeys(existing: ["A|12"], open: "O"), "A", "221: anders een server-id uit de lijst")
+    eq(ListSync221.serverForNewKeys(existing: [], open: "O"), "O", "221: anders de open server")
+    eq(ListSync221.serverForNewKeys(existing: [], open: nil), ListSync221.fallbackServerID, "221: anders de vaste UUID")
+    eq(ListSync221.decode(ListSync221.encode([m1, s3])), [m1, s3], "221: stand bewaren en lezen")
+    // knop: titel onder een andere server-id, als tmdb-sleutel, of via een bibliotheeksleutel met hetzelfde TMDB-id
+    let meta: [String: E] = ["B|77": E(tmdb: 603, isShow: false), "C|88": E(tmdb: 603, isShow: true)]
+    let my: Set<String> = ["A|tmdb-movie-603", "B|77", "C|88", "A|99"]
+    eq(ListSync221.keys(in: my, of: E(tmdb: 603, isShow: false), lookup: { meta[$0] }), ["A|tmdb-movie-603", "B|77"], "221: alle sleutels van de film, onder elke server-id (serie met zelfde id niet)")
+    eq(ListSync221.keys(in: my, of: E(tmdb: 603, isShow: true), lookup: { meta[$0] }), ["C|88"], "221: serie met hetzelfde TMDB-id is een andere titel")
+    // Populair: afwisselend, zonder dubbelen, begrensd
+    eq(TraktRows221.interleave(["m1", "m2", "m3"], ["s1"], limit: 20), ["m1", "s1", "m2", "m3"], "221: films en series afwisselend")
+    eq(TraktRows221.interleave(["m1", "m1", "m2"], ["m1", "s1"], limit: 3), ["m1", "s1", "m2"], "221: zonder dubbelen, hooguit het maximum")
+}
+
+// Build 221: "Alle streams bezet" (provider-sleutel, vrijgavevenster, tweede controle, tellingen, wie kijkt er)
+do {
+    let k1 = Busy221.providerKey(server: "http://Prov.example.com:8080/", username: " Leon ")
+    let k2 = Busy221.providerKey(server: "https://prov.example.com:8080", username: "leon")
+    eq(k1, k2, "221: dezelfde provider onder twee servers heeft één sleutel")
+    check(k1 != Busy221.providerKey(server: "prov.example.com:8080", username: "ander"), "221: andere gebruiker = andere provider")
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    var tr = Busy221.Tracker()
+    eq(tr.releasing(k1, replacingNow: false, now: t0), 0, "221: niets losgelaten = 0")
+    tr.note(k1, at: t0)
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(30)), 1, "221: 30 s na loslaten telt hij niet mee")
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(59)), 1, "221: 59 s nog niet mee")
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(61)), 0, "221: na 60 s telt hij weer")
+    eq(tr.releasing("ander", replacingNow: false, now: t0.addingTimeInterval(5)), 0, "221: andere provider onaangetast")
+    eq(tr.releasing("ander", replacingNow: true, now: t0), 1, "221: stream die nu wordt vervangen telt niet mee")
+    eq(Busy221.Tracker.decode(tr.encoded()), tr, "221: bewaren en terugzetten")
+    eq(Busy221.Tracker.decode(Data("x".utf8)), Busy221.Tracker(), "221: kapotte opslag = leeg")
+    // tellingen
+    let busy1 = Busy221.ServerCheck(name: "A", active: 1, limit: 1, own: 0)
+    let free1 = Busy221.ServerCheck(name: "A", active: 1, limit: 1, own: 1)
+    check(busy1.busy, "221: 1/1 en niets van mij = bezet")
+    check(!free1.busy, "221: 1/1 maar die ene is mijn losgelaten stream = vrij")
+    eq(busy1.countText, "1/1", "221: telling 1/1")
+    eq(free1.countText, "0/1", "221: telling na aftrek eigen stream 0/1")
+    check(!Busy221.ServerCheck(name: "A", active: 5, limit: 0, own: 0).busy, "221: limiet onbekend = nooit bezet")
+    check(Busy221.confirmedBusy(first: busy1, second: busy1), "221: twee keer vol = bezet")
+    check(!Busy221.confirmedBusy(first: busy1, second: free1), "221: tweede controle vrij = niet bezet")
+    check(!Busy221.confirmedBusy(first: busy1, second: nil), "221: geen antwoord op de tweede = niet blokkeren")
+    check(!Busy221.confirmedBusy(first: free1, second: busy1), "221: eerste vrij = niet bezet")
+    check(Busy221.logLine(busy1, stage: "2").contains("1/1"), "221: logregel met tellingen")
+    // wie kijkt er
+    let now = Date(timeIntervalSince1970: 2_000_000)
+    let ws = [
+        Busy221.Watcher(deviceID: "me", profile: "Leon", device: "Apple TV", title: "Film", lastPing: now.addingTimeInterval(-10)),
+        Busy221.Watcher(deviceID: "x", profile: "Kids", device: "iPad", title: "Serie · S1E2", lastPing: now.addingTimeInterval(-60)),
+        Busy221.Watcher(deviceID: "old", profile: "Oud", device: "Telefoon", title: "Oud", lastPing: now.addingTimeInterval(-91)),
+        Busy221.Watcher(deviceID: "nil", profile: "Z", device: "Web", title: "T", lastPing: nil),
+    ]
+    let ls = Busy221.lines(ws, ownDeviceID: "me", now: now)
+    eq(ls.count, 3, "221: stream ouder dan 90 s valt weg")
+    eq(ls[0], .here(profile: "Leon", title: "Film"), "221: eigen apparaat als 'here'")
+    eq(Busy221.text(ls[0], template: "%@ op %@ kijkt %@", thisDevice: "dit apparaat"), "Leon op dit apparaat kijkt Film", "221: tekst eigen apparaat")
+    eq(Busy221.text(ls[1], template: "%@ op %@ kijkt %@", thisDevice: "dit apparaat"), "Kids op iPad kijkt Serie · S1E2", "221: tekst ander apparaat")
+    eq(Busy221.text(ls[1], template: "%3$@ / %@", thisDevice: "x"), "%3$@ / Kids", "221: onbekende opmaak blijft heel")
+    eq(Busy221.lines([], ownDeviceID: "me", now: now), [], "221: niemand kijkt = lege lijst")
+    eq(Busy221.shown(6).more, 2, "221: en nog 2")
+    let rep = Busy208.report(title: "T", servers: [(id: UUID(), name: "S")], hasTitle: [], somethingPlaying: false)
+    check(rep.watchers == nil && rep.rows.first?.count == nil, "221: melding zonder extra's blijft zoals voorheen")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

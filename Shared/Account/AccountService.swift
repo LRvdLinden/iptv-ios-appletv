@@ -610,6 +610,8 @@ final class AccountService: ObservableObject {
         let kind: String
         let startedAt: Date?
         let signedInAt: Date?
+        /// Build 221: laatste `stream_ping` (nil bij oudere servers)
+        var lastPing: Date? = nil
         var id: String { deviceID }
     }
 
@@ -927,7 +929,7 @@ final class AccountService: ObservableObject {
         return ActiveStream(deviceID: id, deviceName: name, platform: platform, profileID: profileID(j),
                             profileName: j["profile_name"] as? String ?? "", title: j["title"] as? String ?? "",
                             kind: j["kind"] as? String ?? "", startedAt: parseDate(j["started_at"]),
-                            signedInAt: parseDate(j["signed_in_at"]))
+                            signedInAt: parseDate(j["signed_in_at"]), lastPing: parseDate(j["last_ping"]))
     }
 
     private func setRegistered(_ v: Bool) {

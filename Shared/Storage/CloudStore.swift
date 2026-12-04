@@ -1161,6 +1161,20 @@ final class CloudStore: ObservableObject {
         edited(.profile)
     }
     func inMyList(_ playlist: UUID, _ item: String) -> Bool { contains(myList, playlist, item) }
+    /// Build 221: sleutels uit Mijn lijst halen / erbij zetten (de sync met Trakt en de knop over server-id's heen)
+    func removeMyListKeys(_ keys: Set<String>) {
+        guard !keys.isEmpty, !myList.isDisjoint(with: keys) else { return }
+        myList.subtract(keys)
+        write(myList, pk(K.myList))
+        edited(.profile)
+    }
+    func addMyListKeys(_ keys: [String]) {
+        let new = keys.filter { !myList.contains($0) }
+        guard !new.isEmpty else { return }
+        myList.formUnion(new)
+        write(myList, pk(K.myList))
+        edited(.profile)
+    }
     func setMyList(_ playlist: UUID, _ item: String, _ on: Bool) {
         guard inMyList(playlist, item) != on else { return }
         toggleMyList(playlist, item)

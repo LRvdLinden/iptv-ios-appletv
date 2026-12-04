@@ -148,7 +148,7 @@ struct MultiviewScreen: View {
         // spelen worden daarbij nooit aangeraakt. Onbekend (geen Xtream, geen antwoord) = gewoon starten.
         Task { @MainActor in
             guard let srv = playlists.source(for: c.sourceID), srv.kind == .xtream,
-                  await BusyFallback208.probe(srv, releasing: BusyFallback208.releasing(server: srv.id, replacingNow: false)) == true
+                  await BusyFallback208.probe(srv) == true
             else { startTile(c, url: nil); return }
             let found = await AlternativeSources.liveMatches(for: c.id, playlists: playlists)
             var busy: Set<UUID> = []

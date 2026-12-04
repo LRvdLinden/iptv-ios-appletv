@@ -4,14 +4,27 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.7 · Build 220
-_2 december 2026_
+## Versie 1.1.7 · Build 221
+_4 december 2026_
 
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 
+**Nieuw**
+
+- Met Trakt gekoppeld loopt Mijn lijst voortaan synchroon met je Trakt-kijklijst en Bingr Track: toevoegen en verwijderen gaan beide kanten op.
+- Met Trakt gekoppeld toont Voor jou je Trakt-aanbevelingen en staat er een nieuwe rij Populair onder de Top 10 films vandaag.
+
 **Opgelost**
 
+- De melding Alle streams bezet verschijnt niet meer onterecht: een stream die je net zelf hebt gestopt of vervangen telt een minuut niet mee, pauze en laden tellen als jouw eigen stream en Bingr controleert een bezette server nog een keer vers voordat de melding komt. De melding toont nu per server hoeveel verbindingen bezet zijn en welk profiel op welk apparaat al kijkt.
+- De knop Mijn lijst herkent een titel nu ook als die onder een andere server staat of via Bingr Track is toegevoegd, en haalt hem bij uitzetten overal weer uit je lijst.
 - Opgelost: een titel in Mijn lijst, favorieten of Verder kijken waarvan de server is verwijderd, wordt nu ook op je andere servers teruggevonden als hij daar een paar tekens anders heet, een label voor de titel heeft (bijvoorbeeld ‘NF - ’) of als serie in plaats van film staat.
+
+### Website
+
+**Verbeterd**
+
+- De bovenkant van bingr.online toont echte covers, net als het startscherm van de apps.
 
 ## Versie 1.1.6 · Build 219
 _2 december 2026_

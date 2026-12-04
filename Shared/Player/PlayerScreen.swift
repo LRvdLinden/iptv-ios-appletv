@@ -1271,6 +1271,7 @@ struct PlayerScreen: View {
             }
             player.start(url: first.url)
             ownServer = nil
+            BusyFallback208.hold(nil)
         } else {
             let resolved = await playlists.resolve(it)
             guard !player.dismissed, player.item.id == it.id, streamLimit == nil else { return }
@@ -1279,6 +1280,7 @@ struct PlayerScreen: View {
             player.liveURL = url
             player.start(url: url)
             ownServer = (serving ?? serverOf(it))?.id   // build 208
+            BusyFallback208.hold(ownServer)             // build 221: hartslag tijdens het kijken
         }
         poke()
         await findNext(it)
@@ -1777,6 +1779,7 @@ struct PlayerScreen: View {
         // build 208: vanaf nu telt de server van deze bron (providerlimiet, eigen verbinding)
         servingFrom = alt.isCurrentSource ? nil : alt.source
         ownServer = alt.source.id
+        BusyFallback208.hold(ownServer)
         let src = servingFrom ?? providerSource(it)
         player.providerLimitCheck = { await ProviderLimit.failureMessage(src) }
         let label = alt.isCurrentSource ? alt.name : alt.source.name
@@ -1802,8 +1805,11 @@ struct PlayerScreen: View {
               let srv = serving ?? serverOf(it), srv.kind == .xtream else { return false }
         let token = UUID()
         busyToken = token
-        let releasing = BusyFallback208.releasing(server: srv.id, replacingNow: replacing && ownServer == srv.id)
-        let busy = await BusyFallback208.probe(srv, releasing: releasing)
+        // build 221: een voorbeeld dat nog dicht gaat telt bij de provider ook nog mee: eerst laten sluiten. Een eigen
+        // stream naar dezelfde PROVIDER (ook onder een andere server) die laadt, pauzeert of speelt, wordt vervangen.
+        await PreviewTeardown179.shared.settle()
+        let replacingNow = (replacing || ownServer != nil) && BusyFallback208.sameProvider(ownServer, srv.id)
+        let busy = await BusyFallback208.probe(srv, replacingNow: replacingNow)
         guard busyToken == token, !player.dismissed else { return true }   // intussen gesloten of een nieuwe poging
         guard busy == true else { return false }
         return await runBusy(it, from: srv, token: token, mode: .start(stopCurrent: stopCurrent),
@@ -1828,7 +1834,7 @@ struct PlayerScreen: View {
         guard player.isLive, let srv = servingFrom ?? serverOf(player.item), srv.kind == .xtream,
               player.url?.isFileURL != true else { return autoFailover() }
         Task { @MainActor in
-            let busy = await BusyFallback208.probe(srv, releasing: 0)
+            let busy = await BusyFallback208.probe(srv)
             guard !player.dismissed else { return }
             // vol: de foutmelding geeft de bezet-flow (onProviderBusy); anders de gewone back-upbron
             if busy != true, autoFailover() { return }

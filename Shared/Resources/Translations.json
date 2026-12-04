@@ -1466,7 +1466,12 @@
   "Genre": "النوع",
   "Clear filter": "مسح التصفية",
   "No titles with these genres.": "لا توجد عناوين بهذه الأنواع.",
-  "Adding genres…": "جارٍ إضافة الأنواع…"
+  "Adding genres…": "جارٍ إضافة الأنواع…",
+  "%@ on %@ is watching %@": "%@ على %@ يشاهد %@",
+  "Already watching on your account:": "يُشاهَد بالفعل في حسابك:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "لا يوجد جهاز آخر في حسابك يشاهد حاليًا؛ ومع ذلك يُبلغ المزوّد عن أن الاتصال مشغول (قد يكون حسابًا آخر أو تطبيقًا خارج Bingr).",
+  "and %d more": "و%d آخرين",
+  "this device": "هذا الجهاز"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2935,7 +2940,12 @@
   "Genre": "Genre",
   "Clear filter": "Filter löschen",
   "No titles with these genres.": "Keine Titel mit diesen Genres.",
-  "Adding genres…": "Genres werden ergänzt…"
+  "Adding genres…": "Genres werden ergänzt…",
+  "%@ on %@ is watching %@": "%@ auf %@ schaut %@",
+  "Already watching on your account:": "Schaut bereits auf deinem Konto:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Kein anderes Gerät deines Kontos schaut gerade; der Anbieter meldet die Verbindung trotzdem als belegt (es kann ein anderes Konto oder eine App außerhalb von Bingr sein).",
+  "and %d more": "und %d weitere",
+  "this device": "dieses Gerät"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4404,7 +4414,12 @@
   "Genre": "Género",
   "Clear filter": "Borrar filtro",
   "No titles with these genres.": "Ningún título con estos géneros.",
-  "Adding genres…": "Añadiendo géneros…"
+  "Adding genres…": "Añadiendo géneros…",
+  "%@ on %@ is watching %@": "%@ en %@ está viendo %@",
+  "Already watching on your account:": "Ya se está viendo en tu cuenta:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Ningún otro dispositivo de tu cuenta está viendo nada; aun así, el proveedor indica que la conexión está ocupada (puede ser otra cuenta o una app ajena a Bingr).",
+  "and %d more": "y %d más",
+  "this device": "este dispositivo"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5873,7 +5888,12 @@
   "Genre": "Genre",
   "Clear filter": "Effacer le filtre",
   "No titles with these genres.": "Aucun titre avec ces genres.",
-  "Adding genres…": "Ajout des genres…"
+  "Adding genres…": "Ajout des genres…",
+  "%@ on %@ is watching %@": "%@ sur %@ regarde %@",
+  "Already watching on your account:": "Déjà en lecture sur ton compte :",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Aucun autre appareil de ton compte ne regarde ; le fournisseur signale pourtant la connexion comme occupée (ce peut être un autre compte ou une app extérieure à Bingr).",
+  "and %d more": "et %d de plus",
+  "this device": "cet appareil"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7342,7 +7362,12 @@
   "Genre": "Genere",
   "Clear filter": "Cancella filtro",
   "No titles with these genres.": "Nessun titolo con questi generi.",
-  "Adding genres…": "Aggiunta dei generi…"
+  "Adding genres…": "Aggiunta dei generi…",
+  "%@ on %@ is watching %@": "%@ su %@ guarda %@",
+  "Already watching on your account:": "Già in riproduzione sul tuo account:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Nessun altro dispositivo del tuo account sta guardando; il provider segnala comunque la connessione come occupata (può essere un altro account o un'app esterna a Bingr).",
+  "and %d more": "e altri %d",
+  "this device": "questo dispositivo"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8811,7 +8836,12 @@
   "Genre": "Genre",
   "Clear filter": "Filter wissen",
   "No titles with these genres.": "Geen titels met deze genres.",
-  "Adding genres…": "Bezig met aanvullen…"
+  "Adding genres…": "Bezig met aanvullen…",
+  "%@ on %@ is watching %@": "%@ op %@ kijkt %@",
+  "Already watching on your account:": "Op je account kijkt al:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Geen ander apparaat van je account kijkt; de provider meldt toch dat de verbinding bezet is (het kan een ander account of een app van buiten Bingr zijn).",
+  "and %d more": "en nog %d",
+  "this device": "dit apparaat"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10280,7 +10310,12 @@
   "Genre": "Gatunek",
   "Clear filter": "Wyczyść filtr",
   "No titles with these genres.": "Brak tytułów z tymi gatunkami.",
-  "Adding genres…": "Uzupełnianie gatunków…"
+  "Adding genres…": "Uzupełnianie gatunków…",
+  "%@ on %@ is watching %@": "%@ na %@ ogląda %@",
+  "Already watching on your account:": "Już oglądane na Twoim koncie:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Żadne inne urządzenie na Twoim koncie nie ogląda; dostawca mimo to zgłasza połączenie jako zajęte (to może być inne konto lub aplikacja spoza Bingr).",
+  "and %d more": "i jeszcze %d",
+  "this device": "to urządzenie"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11749,7 +11784,12 @@
   "Genre": "Género",
   "Clear filter": "Limpar filtro",
   "No titles with these genres.": "Nenhum título com estes géneros.",
-  "Adding genres…": "A adicionar géneros…"
+  "Adding genres…": "A adicionar géneros…",
+  "%@ on %@ is watching %@": "%@ em %@ está a ver %@",
+  "Already watching on your account:": "Já a ver na tua conta:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Nenhum outro dispositivo da tua conta está a ver; mesmo assim, o fornecedor indica a ligação como ocupada (pode ser outra conta ou uma app fora do Bingr).",
+  "and %d more": "e mais %d",
+  "this device": "este dispositivo"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13218,7 +13258,12 @@
   "Genre": "Tür",
   "Clear filter": "Filtreyi temizle",
   "No titles with these genres.": "Bu türlere sahip yapım yok.",
-  "Adding genres…": "Türler ekleniyor…"
+  "Adding genres…": "Türler ekleniyor…",
+  "%@ on %@ is watching %@": "%@, %@ üzerinde %@ izliyor",
+  "Already watching on your account:": "Hesabında zaten izleniyor:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "Hesabındaki başka hiçbir cihaz izlemiyor; yine de sağlayıcı bağlantıyı meşgul olarak bildiriyor (başka bir hesap veya Bingr dışı bir uygulama olabilir).",
+  "and %d more": "ve %d tane daha",
+  "this device": "bu cihaz"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14687,6 +14732,11 @@
   "Genre": "类型",
   "Clear filter": "清除筛选",
   "No titles with these genres.": "没有同时属于这些类型的作品。",
-  "Adding genres…": "正在补充类型…"
+  "Adding genres…": "正在补充类型…",
+  "%@ on %@ is watching %@": "%@ 在 %@ 上观看 %@",
+  "Already watching on your account:": "你的账户上已在观看:",
+  "No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr).": "你账户上没有其他设备在观看;但提供商仍报告该连接已占满(可能是另一个账户或 Bingr 之外的应用)。",
+  "and %d more": "另有 %d 个",
+  "this device": "此设备"
  }
 }
