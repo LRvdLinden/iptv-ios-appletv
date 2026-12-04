@@ -4712,7 +4712,7 @@ do {
     check(p.addToList.isEmpty, "221: in Bingr verwijderd komt niet terug via Trakt")
     // conflict: aan één kant toegevoegd, aan de andere kant een andere titel verwijderd: beide gebeurt
     p = ListSync221.plan(trakt: [m1], list: [m1, m2, s3], synced: [m1, m2])
-    eq(p.addToTrakt, [s3], "221: conflict: toevoegen in Bingr"); eq(p.removeFromList, [], "221: conflict: m2 staat nog in beide")
+    eq(p.addToTrakt, [s3], "221: conflict: toevoegen in Bingr"); eq(p.removeFromList, [m2], "221: conflict: m2 op Trakt verwijderd: ook uit Mijn lijst")
     p = ListSync221.plan(trakt: [m1, m4], list: [m1], synced: [m1, m2])
     eq(p.addToList, [m4], "221: verwijderd in Bingr en nieuw op Trakt: beide"); eq(p.removeFromTrakt, [], "221: m2 stond al niet meer op Trakt")
     // opnieuw toegevoegd na verwijderen aan de andere kant: toevoegen wint (staat aan beide kanten)
