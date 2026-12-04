@@ -24,6 +24,20 @@
           "androidtv",
           "web"
         ],
+        "nl": "De melding Alle streams bezet verschijnt niet meer onterecht: een stream die je net zelf hebt gestopt of vervangen telt een minuut niet mee, pauze en laden tellen als jouw eigen stream en Bingr controleert een bezette server nog een keer vers voordat de melding komt. De melding toont nu per server hoeveel verbindingen bezet zijn en welk profiel op welk apparaat al kijkt.",
+        "en": "The All streams busy message no longer appears wrongly: a stream you just stopped or replaced yourself does not count for a minute, pause and loading count as your own stream, and Bingr double-checks a busy server with a fresh check before showing the message. The message now shows how many connections are in use per server and which profile is already watching on which device."
+      },
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
         "nl": "De knop Mijn lijst herkent een titel nu ook als die onder een andere server staat of via Bingr Track is toegevoegd, en haalt hem bij uitzetten overal weer uit je lijst.",
         "en": "The My List button now also recognises a title that is saved under another server or was added through Bingr Track, and removes it everywhere when you turn it off."
       },

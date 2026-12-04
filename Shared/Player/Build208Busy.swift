@@ -6,30 +6,94 @@ import SwiftUI
 /// `active_cons`). Dat is iets anders dan "Too many people are watching" (limiet van het Bingr-account).
 @MainActor
 enum BusyFallback208 {
-    /// Wanneer een eigen stream naar een server het laatst is losgelaten: de provider telt hem nog even mee
-    /// (`active_cons` loopt achter), dus dan telt die ene verbinding niet mee als "bezet".
-    private static var released: [UUID: Date] = [:]
-    private static let releaseWindow: TimeInterval = 90
+    /// Build 221: per PROVIDER (server + gebruikersnaam), niet per server-id: twee servers op dezelfde provider delen
+    /// één verbindingslimiet. Bewaard op het apparaat (een gedode app sluit zijn stream nooit netjes) en met een
+    /// hartslag tijdens het kijken, zodat ook na een geforceerd afsluiten het venster van 60 s klopt.
+    private static let trackerKey = "bingr.busyReleased.v221"
+    private static var tracker: Busy221.Tracker = Busy221.Tracker.decode(UserDefaults.standard.data(forKey: trackerKey))
+    private static var heartbeat: Task<Void, Never>?
+    /// Laatste controle per server (voor de tellingen in de melding)
+    private static var lastChecks: [UUID: Busy221.ServerCheck] = [:]
+
+    private static func key(of id: UUID?) -> String? {
+        guard let id, let s = CloudStore.shared.playlists.first(where: { $0.id == id }), s.kind == .xtream else { return nil }
+        return Busy221.providerKey(server: s.serverURL, username: s.username)
+    }
+
+    private static func stamp(_ k: String) {
+        tracker.note(k, at: Date())
+        if let d = tracker.encoded() { UserDefaults.standard.set(d, forKey: trackerKey) }
+    }
+
+    /// Dezelfde provider als de eigen stream die nu loopt (of laadt, of gepauzeerd is: telt ook als eigen)?
+    static func sameProvider(_ a: UUID?, _ b: UUID?) -> Bool {
+        guard let ka = key(of: a), let kb = key(of: b) else { return a != nil && a == b }
+        return ka == kb
+    }
+
+    /// Er loopt (of laadt, of staat op pauze) een eigen stream naar deze server: elke 15 s bijwerken.
+    static func hold(_ server: UUID?) {
+        heartbeat?.cancel(); heartbeat = nil
+        guard let k = key(of: server) else { return }
+        stamp(k)
+        heartbeat = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                if !Task.isCancelled { stamp(k) }
+            }
+        }
+    }
 
     static func noteReleased(_ server: UUID?) {
-        guard let server else { return }
-        released[server] = Date()
+        heartbeat?.cancel(); heartbeat = nil
+        guard let k = key(of: server) else { return }
+        stamp(k)
     }
 
     /// Aantal eigen verbindingen naar `server` dat de nieuwe stream vervangt of dat net is losgelaten.
     static func releasing(server: UUID, replacingNow: Bool) -> Int {
-        if replacingNow { return 1 }
-        if let t = released[server], Date().timeIntervalSince(t) < releaseWindow { return 1 }
-        return 0
+        guard let k = key(of: server) else { return replacingNow ? 1 : 0 }
+        return tracker.releasing(k, replacingNow: replacingNow, now: Date())
     }
 
-    /// Goedkope voorcontrole: zit de provider van deze server vol? nil = onbekend (M3U, MAC-portal, geen antwoord
-    /// binnen de korte time-out): dan niet blokkeren, het afspelen zelf beslist.
-    static func probe(_ s: PlaylistSource, releasing: Int) async -> Bool? {
+    /// Eén controle: provider-telling min de eigen stream die niet meetelt. nil = onbekend.
+    private static func check(_ s: PlaylistSource, replacingNow: Bool, fresh: Bool) async -> Busy221.ServerCheck? {
         guard s.kind == .xtream else { return nil }
         let x = XtreamClient(source: s, password: Keychain.get(s.passwordKey) ?? "")
-        guard let c = await x.connections(timeout: 3) else { return nil }
-        return Busy208.isBusy(limit: c.max, active: c.active, ownReleasing: releasing)
+        guard let c = await x.connections(timeout: 3, fresh: fresh) else { return nil }
+        let own = releasing(server: s.id, replacingNow: replacingNow)
+        return Busy221.ServerCheck(name: s.name, active: c.active, limit: c.max, own: own)
+    }
+
+    /// Voorcontrole: zit de provider van deze server vol? nil = onbekend (M3U, MAC-portal, geen antwoord binnen de
+    /// korte time-out): dan niet blokkeren, het afspelen zelf beslist. Build 221: ziet de eerste controle "vol", dan
+    /// volgt na ± 3 s een verse tweede; pas als die het ook zegt is de server bezet. Telling en log per server.
+    /// `replacingNow`: de eigen stream naar deze provider wordt door de nieuwe vervangen.
+    static func probe(_ s: PlaylistSource, replacingNow: Bool = false) async -> Bool? {
+        guard let first = await check(s, replacingNow: replacingNow, fresh: false) else { return nil }
+        lastChecks[s.id] = first
+        BingrLog221.add(Busy221.logLine(first, stage: "1"))
+        guard first.busy else { return false }
+        try? await Task.sleep(nanoseconds: UInt64(Busy221.recheckDelay * 1_000_000_000))
+        let second = await check(s, replacingNow: replacingNow, fresh: true)
+        if let second { lastChecks[s.id] = second; BingrLog221.add(Busy221.logLine(second, stage: "2")) }
+        else { BingrLog221.add("busy221 2 \(s.name): geen antwoord → niet blokkeren") }
+        return Busy221.confirmedBusy(first: first, second: second)
+    }
+
+    /// Wie kijkt er al (device-auth `list_streams`, korte time-out, fouten genegeerd). nil = niet op te halen (geen
+    /// account, Gratis-abonnement, offline): dan toont de melding niets over kijkers.
+    static func watchers() async -> [Busy221.WatchLine]? {
+        let fetch = Task { @MainActor in try? await AccountService.shared.listStreams() }
+        let limit = Task { try? await Task.sleep(nanoseconds: 4_000_000_000); fetch.cancel() }
+        let r = await fetch.value
+        limit.cancel()
+        guard let r else { return nil }
+        let ws = r.streams.map {
+            Busy221.Watcher(deviceID: $0.deviceID, profile: $0.profileName, device: $0.deviceName,
+                            title: $0.title, lastPing: $0.lastPing)
+        }
+        return Busy221.lines(ws, ownDeviceID: AccountService.shared.deviceID, now: Date())
     }
 
     enum Outcome {
@@ -51,7 +115,7 @@ enum BusyFallback208 {
             candidates.append(Busy208.Candidate(key: a.id, serverID: a.source.id, serverName: a.source.name))
         }
         while let c = Busy208.nextCandidate(candidates, busyServers: busy, triedKeys: tried), let alt = byKey[c.key] {
-            if await probe(alt.source, releasing: 0) == true {
+            if await probe(alt.source) == true {
                 busy.insert(c.serverID)
                 continue
             }
@@ -60,7 +124,25 @@ enum BusyFallback208 {
         var hasTitle = Set(candidates.map(\.serverID))
         if let o = original { hasTitle.insert(o.id) }
         let servers = CloudStore.shared.playlists.map { (id: $0.id, name: $0.name) }
-        return .allBusy(Busy208.report(title: title, servers: servers, hasTitle: hasTitle, somethingPlaying: somethingPlaying))
+        var report = Busy208.report(title: title, servers: servers, hasTitle: hasTitle, somethingPlaying: somethingPlaying)
+        for i in report.rows.indices {
+            if let id = servers.first(where: { $0.name == report.rows[i].serverName })?.id, report.rows[i].status == .busy,
+               let c = lastChecks[id], c.limit > 0 { report.rows[i].count = c.countText }
+        }
+        report.watchers = await watchers()
+        return .allBusy(report)
+    }
+}
+
+/// Build 221: korte log van de bezet-controles (laatste 30 regels, alleen tellingen), voor Diagnose en meldingen.
+@MainActor
+enum BingrLog221 {
+    private static let key = "bingr.busyLog.v221"
+    static var lines: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    static func add(_ line: String) {
+        var l = lines
+        l.append(ISO8601DateFormatter().string(from: Date()) + " " + line)
+        UserDefaults.standard.set(Array(l.suffix(30)), forKey: key)
     }
 }
 
@@ -84,6 +166,26 @@ struct AllBusyView208: View {
         }
     }
 
+    /// Build 221: wie er al kijkt. Geen lijst (niet op te halen) = niets tonen; lege lijst = de verklarende zin.
+    @ViewBuilder private var watchersView: some View {
+        if let w = report.watchers {
+            let n = Busy221.shown(w.count)
+            VStack(alignment: .leading, spacing: tvScaled(4)) {
+                if w.isEmpty {
+                    Text(L("No other device on your account is watching. The provider still reports the connection as busy (it can be another account or an app outside Bingr)."))
+                } else {
+                    Text(L("Already watching on your account:")).fontWeight(.semibold)
+                    ForEach(Array(w.prefix(n.shown).enumerated()), id: \.offset) { _, line in
+                        Text(Busy221.text(line, template: L("%@ on %@ is watching %@"), thisDevice: L("this device")))
+                    }
+                    if n.more > 0 { Text(L("and %d more", n.more)) }
+                }
+            }
+            .font(.system(size: tvScaled(14))).foregroundStyle(Theme.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     var body: some View {
         ZStack {
             Color.black.opacity(0.88).ignoresSafeArea()
@@ -95,13 +197,14 @@ struct AllBusyView208: View {
                 Text(message)
                     .font(.system(size: tvScaled(15))).foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                watchersView
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(report.rows.enumerated()), id: \.offset) { i, row in
                             HStack(spacing: tvScaled(12)) {
                                 Text(row.serverName).font(.system(size: tvScaled(15), weight: .semibold)).lineLimit(1)
                                 Spacer(minLength: tvScaled(8))
-                                Text(row.status == .busy ? L("busy") : L("not available"))
+                                Text(row.status == .busy ? (row.count.map { L("busy") + " " + $0 } ?? L("busy")) : L("not available"))
                                     .font(.system(size: tvScaled(14)))
                                     .foregroundStyle(row.status == .busy ? Theme.alert : Theme.secondary)
                             }

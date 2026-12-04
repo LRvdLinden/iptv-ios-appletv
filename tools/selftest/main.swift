@@ -4742,5 +4742,55 @@ do {
     eq(TraktRows221.interleave(["m1", "m1", "m2"], ["m1", "s1"], limit: 3), ["m1", "s1", "m2"], "221: zonder dubbelen, hooguit het maximum")
 }
 
+// Build 221: "Alle streams bezet" (provider-sleutel, vrijgavevenster, tweede controle, tellingen, wie kijkt er)
+do {
+    let k1 = Busy221.providerKey(server: "http://Prov.example.com:8080/", username: " Leon ")
+    let k2 = Busy221.providerKey(server: "https://prov.example.com:8080", username: "leon")
+    eq(k1, k2, "221: dezelfde provider onder twee servers heeft één sleutel")
+    check(k1 != Busy221.providerKey(server: "prov.example.com:8080", username: "ander"), "221: andere gebruiker = andere provider")
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    var tr = Busy221.Tracker()
+    eq(tr.releasing(k1, replacingNow: false, now: t0), 0, "221: niets losgelaten = 0")
+    tr.note(k1, at: t0)
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(30)), 1, "221: 30 s na loslaten telt hij niet mee")
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(59)), 1, "221: 59 s nog niet mee")
+    eq(tr.releasing(k1, replacingNow: false, now: t0.addingTimeInterval(61)), 0, "221: na 60 s telt hij weer")
+    eq(tr.releasing("ander", replacingNow: false, now: t0.addingTimeInterval(5)), 0, "221: andere provider onaangetast")
+    eq(tr.releasing("ander", replacingNow: true, now: t0), 1, "221: stream die nu wordt vervangen telt niet mee")
+    eq(Busy221.Tracker.decode(tr.encoded()), tr, "221: bewaren en terugzetten")
+    eq(Busy221.Tracker.decode(Data("x".utf8)), Busy221.Tracker(), "221: kapotte opslag = leeg")
+    // tellingen
+    let busy1 = Busy221.ServerCheck(name: "A", active: 1, limit: 1, own: 0)
+    let free1 = Busy221.ServerCheck(name: "A", active: 1, limit: 1, own: 1)
+    check(busy1.busy, "221: 1/1 en niets van mij = bezet")
+    check(!free1.busy, "221: 1/1 maar die ene is mijn losgelaten stream = vrij")
+    eq(busy1.countText, "1/1", "221: telling 1/1")
+    eq(free1.countText, "0/1", "221: telling na aftrek eigen stream 0/1")
+    check(!Busy221.ServerCheck(name: "A", active: 5, limit: 0, own: 0).busy, "221: limiet onbekend = nooit bezet")
+    check(Busy221.confirmedBusy(first: busy1, second: busy1), "221: twee keer vol = bezet")
+    check(!Busy221.confirmedBusy(first: busy1, second: free1), "221: tweede controle vrij = niet bezet")
+    check(!Busy221.confirmedBusy(first: busy1, second: nil), "221: geen antwoord op de tweede = niet blokkeren")
+    check(!Busy221.confirmedBusy(first: free1, second: busy1), "221: eerste vrij = niet bezet")
+    check(Busy221.logLine(busy1, stage: "2").contains("1/1"), "221: logregel met tellingen")
+    // wie kijkt er
+    let now = Date(timeIntervalSince1970: 2_000_000)
+    let ws = [
+        Busy221.Watcher(deviceID: "me", profile: "Leon", device: "Apple TV", title: "Film", lastPing: now.addingTimeInterval(-10)),
+        Busy221.Watcher(deviceID: "x", profile: "Kids", device: "iPad", title: "Serie · S1E2", lastPing: now.addingTimeInterval(-60)),
+        Busy221.Watcher(deviceID: "old", profile: "Oud", device: "Telefoon", title: "Oud", lastPing: now.addingTimeInterval(-91)),
+        Busy221.Watcher(deviceID: "nil", profile: "Z", device: "Web", title: "T", lastPing: nil),
+    ]
+    let ls = Busy221.lines(ws, ownDeviceID: "me", now: now)
+    eq(ls.count, 3, "221: stream ouder dan 90 s valt weg")
+    eq(ls[0], .here(profile: "Leon", title: "Film"), "221: eigen apparaat als 'here'")
+    eq(Busy221.text(ls[0], template: "%@ op %@ kijkt %@", thisDevice: "dit apparaat"), "Leon op dit apparaat kijkt Film", "221: tekst eigen apparaat")
+    eq(Busy221.text(ls[1], template: "%@ op %@ kijkt %@", thisDevice: "dit apparaat"), "Kids op iPad kijkt Serie · S1E2", "221: tekst ander apparaat")
+    eq(Busy221.text(ls[1], template: "%3$@ / %@", thisDevice: "x"), "%3$@ / Kids", "221: onbekende opmaak blijft heel")
+    eq(Busy221.lines([], ownDeviceID: "me", now: now), [], "221: niemand kijkt = lege lijst")
+    eq(Busy221.shown(6).more, 2, "221: en nog 2")
+    let rep = Busy208.report(title: "T", servers: [(id: UUID(), name: "S")], hasTitle: [], somethingPlaying: false)
+    check(rep.watchers == nil && rep.rows.first?.count == nil, "221: melding zonder extra's blijft zoals voorheen")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
