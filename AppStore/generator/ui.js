@@ -93,10 +93,11 @@ function top10(id, rank, w, s = 1, badge) {
 function rowHead(title, all, fs = 19, pad = 16, s = 1) {
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 ${pad}px ${8 * s}px"><div style="font-size:${fs}px;font-weight:700">${title}</div>${all ? `<div style="font-size:${15 * s}px;font-weight:600">${t('Bekijk allemaal', 'See all')}</div>` : ''}</div>`;
 }
-function imdb(r, px) { return `<span style="display:inline-flex;align-items:center;gap:${px * .25}px;font-weight:600">${I('star', px * .95, IMDB)}${r.toFixed(1)}</span>`; }
-function ageBox(a, px) { return `<span style="border:${Math.max(1.5, px * .08)}px solid ${SEC};border-radius:${px * .2}px;padding:0 ${px * .3}px;font-weight:600;font-size:${px * .85}px;line-height:1.25">${a}</span>`; }
+function imdb(r, px) { if (r == null) return ''; return `<span style="display:inline-flex;align-items:center;gap:${px * .25}px;font-weight:600">${I('star', px * .95, IMDB)}${r.toFixed(1)}</span>`; }
+function ageBox(a, px) { if (a == null) return ''; return `<span style="border:${Math.max(1.5, px * .08)}px solid ${SEC};border-radius:${px * .2}px;padding:0 ${px * .3}px;font-weight:600;font-size:${px * .85}px;line-height:1.25">${a}</span>`; }
 function tags(id) {
-  const x = TBY[id]; const g = (LANG === 'en' ? x.ge : x.g).slice(0, 2).join(' • ');
+  const x = TBY[id];
+  if (x.real) return [x.year, x.type === 'film' ? t('Film', 'Movie') : t('Serie', 'Series')].filter(Boolean).join('  •  '); const g = (LANG === 'en' ? x.ge : x.g).slice(0, 2).join(' • ');
   const len = x.type === 'film' ? t(`${Math.floor(x.len / 60)}u ${x.len % 60}m`, `${Math.floor(x.len / 60)}h ${x.len % 60}m`) : t(`${x.seasons} ${x.seasons === 1 ? 'seizoen' : 'seizoenen'}`, `${x.seasons} ${x.seasons === 1 ? 'season' : 'seasons'}`);
   return `${x.year}  •  ${g}  •  ${len}`;
 }
@@ -125,6 +126,8 @@ const EPS = [
   ['Echo', 'Echo', 'De bemanning moet kiezen: vertrekken of het geheim ontrafelen.', 'The crew must choose: leave, or unravel the secret.', 49, 0],
   ['Dageraad', 'Dawn', 'Na maanden duisternis komt de zon op, en alles wordt zichtbaar.', 'After months of darkness the sun rises, and everything is revealed.', 58, 0],
 ];
+// Echte titels (real.js): geen verzonnen afleveringstitels of -omschrijvingen
+if (TITLES.some(x => x.real)) EPS.forEach((e, i) => { e[0] = 'Aflevering ' + (i + 1); e[1] = 'Episode ' + (i + 1); e[2] = ''; e[3] = ''; e[4] = 0; });
 const GENRES = [
   ['Actie', 'Action', '#c2410c', '#3b0d02', ['vuurlinie', 'nachtrit', 'kortsluiting'], 214],
   ['Drama', 'Drama', '#7c3aed', '#1e0b46', ['erfenis', 'kustlijn', 'stillestad'], 486],
@@ -202,7 +205,7 @@ const PHONE = {
       <div style="position:absolute;top:146px;left:36px;width:330px;height:470px;border-radius:12px;overflow:hidden;${bg(sceneURL(HERO, 330, 470))};box-shadow:0 10px 40px #000a,0 0 0 1px #ffffff1f">
         <div style="position:absolute;inset:0;background:linear-gradient(#0000 50%,#000000d9)"></div>
         <div style="position:absolute;left:16px;right:16px;bottom:16px;text-align:center">
-          <div style="font-family:${FONT.display};font-weight:900;font-size:30px;letter-spacing:1px;text-shadow:0 2px 8px #0008">${TN(HERO).toUpperCase()}</div>
+          <div style="font-family:${FONT.display};font-weight:900;font-size:30px;letter-spacing:1px;text-shadow:0 2px 8px #0008">${TBY[HERO].real ? '' : TN(HERO).toUpperCase()}</div>
           <div style="font-size:12px;font-weight:500;color:#ffffffd9;margin:9px 0 12px">${tags(HERO)}</div>
           <div style="display:flex;gap:10px">${btn('w', 'play', t('Afspelen', 'Play'), 16, '10px 0', 'flex:1;border-radius:6px')}${btn('g', 'info', 'Info', 16, '10px 0', 'flex:1;border-radius:6px')}</div></div></div>
       <div style="position:absolute;top:636px;left:0;right:0">${rowHead(t('Mijn lijst', 'My List'), true)}<div style="display:flex;gap:8px;padding:0 16px">${MYLIST.slice(0, 4).map(id => poster(id, 112)).join('')}</div></div>
@@ -217,10 +220,10 @@ const PHONE = {
       <div style="position:absolute;top:58px;right:16px;width:40px;height:40px;border-radius:50%;background:#ffffff33;backdrop-filter:blur(10px);display:grid;place-items:center">${I('x', 17)}</div>
       <div style="position:absolute;top:322px;left:0;right:0;display:flex;justify-content:center">${titleLogo(id, LANG, 40)}</div>
       <div style="position:absolute;top:384px;left:16px;right:16px">
-        <div style="display:flex;justify-content:center;gap:12px;align-items:center;font-size:15px;color:#ddd">${imdb(x.rating, 15)}<span>${x.year}</span>${ageBox(x.age, 14)}<span>${t('2 seizoenen', '2 seasons')}</span></div>
+        <div style="display:flex;justify-content:center;gap:12px;align-items:center;font-size:15px;color:#ddd">${imdb(x.rating, 15)}<span>${x.year}</span>${ageBox(x.age, 14)}${x.real ? '' : `<span>${t('2 seizoenen', '2 seasons')}</span>`}</div>
         <div style="margin-top:16px;background:#fff;color:#000;border-radius:999px;height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px">${I('play', 17)}${t('Speel seizoen 1: aflevering 4', 'Play Season 1: Episode 4')}</div>
         <div style="display:flex;gap:10px;margin-top:10px">${['heart', 'clapper', 'download'].map((k, i) => `<div style="width:48px;height:48px;border-radius:50%;background:#ffffff1f;display:grid;place-items:center">${I(k, 20, i === 0 ? RED : '#fff')}</div>`).join('')}<div style="flex:1;height:48px;border-radius:999px;background:#ffffff1f;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:600">${I('stack3d', 17)}${t('Andere bronnen', 'Other sources')}</div></div>
-        <p style="font-size:15px;line-height:1.4;margin:16px 0 0;color:#ffffffeb">${LANG === 'en' ? x.de : x.d}</p>
+        <p style="font-size:15px;line-height:1.4;margin:16px 0 0;color:#ffffffeb">${x.real ? '' : (LANG === 'en' ? x.de : x.d)}</p>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px"><div style="font-size:19px;font-weight:700">${t('Afleveringen', 'Episodes')}</div><div style="background:#ffffff1f;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center">${t('Seizoen 1', 'Season 1')}${I('chevD', 13)}</div></div>
         <div style="display:flex;gap:12px;margin-top:12px">${EPS.slice(2, 4).map((e, i) => `<div style="width:262px;flex:none;background:#ffffff0f;border-radius:12px;padding-bottom:10px;overflow:hidden">
           <div style="height:128px;position:relative;${bg(sceneURL(id, 262, 128, 10 + i))};border-radius:12px">${e[5] === 1 ? `<div style="position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:${RED};display:grid;place-items:center">${I('check', 13, '#fff')}</div>` : ''}<div style="position:absolute;left:12px;right:12px;bottom:10px;height:4px;border-radius:4px;background:#ffffff4d"><div style="height:100%;width:${e[5] * 100}%;background:#fff;border-radius:4px"></div></div></div>
@@ -353,7 +356,7 @@ const WIDE = {
       ${mac ? '' : `<div style="position:absolute;top:34px;left:26px">${logo(24)}</div>`}
       <div style="position:absolute;top:${top}px;left:${(w - cw) / 2}px;width:${cw}px;height:${ch}px;border-radius:12px;overflow:hidden;${bg(sceneURL(HERO, cw, ch))};box-shadow:0 10px 40px #000a,0 0 0 1px #ffffff1f">
         <div style="position:absolute;inset:0;background:linear-gradient(#0000 50%,#000000d9)"></div>
-        <div style="position:absolute;left:16px;right:16px;bottom:16px;text-align:center"><div style="font-family:${FONT.display};font-weight:900;font-size:30px;letter-spacing:1px">${TN(HERO).toUpperCase()}</div>
+        <div style="position:absolute;left:16px;right:16px;bottom:16px;text-align:center"><div style="font-family:${FONT.display};font-weight:900;font-size:30px;letter-spacing:1px">${TBY[HERO].real ? '' : TN(HERO).toUpperCase()}</div>
         <div style="font-size:12px;font-weight:500;color:#ffffffd9;margin:9px 0 12px">${tags(HERO)}</div>
         <div style="display:flex;gap:10px">${btn('w', 'play', t('Afspelen', 'Play'), 16, '10px 0', 'flex:1;border-radius:6px')}${btn('g', 'info', 'Info', 16, '10px 0', 'flex:1;border-radius:6px')}</div></div></div>
       <div style="position:absolute;top:${top + ch + 26}px;left:0;right:0">
@@ -372,14 +375,14 @@ const WIDE = {
       <div style="position:absolute;left:${mac ? 40 : 40}px;top:${mac ? 70 : 250}px;display:flex;gap:30px;align-items:flex-end">
         ${poster(id, mac ? 150 : 200, { r: 8 })}
         <div style="padding-bottom:6px">${titleLogo(id, LANG, mac ? 40 : 52, 'left')}
-          <div style="display:flex;gap:14px;align-items:center;font-size:16px;color:#ddd;margin:14px 0 18px">${imdb(x.rating, 16)}<span>${x.year}</span>${ageBox(x.age, 15)}<span>${t('2 seizoenen', '2 seasons')}</span><span style="color:${SEC}">${(LANG === 'en' ? x.ge : x.g).join(' • ')}</span></div>
+          <div style="display:flex;gap:14px;align-items:center;font-size:16px;color:#ddd;margin:14px 0 18px">${imdb(x.rating, 16)}<span>${x.year}</span>${ageBox(x.age, 15)}${x.real ? '' : `<span>${t('2 seizoenen', '2 seasons')}</span>`}${x.real ? '' : `<span style="color:${SEC}">${(LANG === 'en' ? x.ge : x.g).join(' • ')}</span>`}</div>
           <div style="display:flex;gap:10px">${btn('w', 'play', t('Afspelen S1:A4', 'Play S1:E4'), 16, '12px 26px', 'border-radius:99px')}${btn('g', 'clapper', 'Trailer', 16, '12px 22px', 'border-radius:99px')}${btn('g', 'check', t('Mijn lijst', 'My List'), 16, '12px 22px', 'border-radius:99px')}${btn('g', 'stack3d', t('Andere bronnen', 'Other sources'), 16, '12px 22px', 'border-radius:99px')}</div></div></div>
       <div style="position:absolute;left:40px;right:40px;top:${mac ? 330 : 590}px">
-        ${mac ? '' : `<p style="font-size:17px;line-height:1.45;max-width:760px;color:#ffffffe6;margin-bottom:26px">${LANG === 'en' ? x.de : x.d}</p>`}
+        ${mac ? '' : `<p style="font-size:17px;line-height:1.45;max-width:760px;color:#ffffffe6;margin-bottom:26px">${x.real ? '' : (LANG === 'en' ? x.de : x.d)}</p>`}
         <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:22px;font-weight:700">${t('Afleveringen', 'Episodes')}</div><div style="background:#ffffff1f;border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px;display:flex;gap:6px;align-items:center">${t('Seizoen 1 · 50% bekeken', 'Season 1 · 50% watched')}${I('chevD', 14)}</div></div>
         <div style="display:grid;grid-template-columns:${mac ? '1fr 1fr 1fr' : '1fr 1fr'};gap:18px 28px;margin-top:18px">${EPS.slice(0, mac ? 3 : 6).map((e, i) => `<div style="display:flex;gap:16px;align-items:flex-start">
           <div style="width:${mac ? 150 : 200}px;height:${mac ? 84 : 112}px;flex:none;border-radius:8px;position:relative;${bg(sceneURL(id, 200, 112, 20 + i))}"><div style="position:absolute;inset:0;display:grid;place-items:center"><div style="width:34px;height:34px;border-radius:50%;background:#0008;border:1.5px solid #fff;display:grid;place-items:center;padding-left:2px">${I('play', 14)}</div></div>${e[5] > 0 && e[5] < 1 ? `<div style="position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffffff4d"><div style="height:100%;width:${e[5] * 100}%;background:${RED}"></div></div>` : ''}${e[5] === 1 ? `<div style="position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:${RED};display:grid;place-items:center">${I('check', 12, '#fff')}</div>` : ''}</div>
-          <div style="min-width:0"><div style="font-size:16px;font-weight:600">${i + 1}. ${LANG === 'en' ? e[1] : e[0]}</div><div style="font-size:13px;color:${SEC};margin:3px 0 5px">${e[4]} min</div><div style="font-size:13px;color:#ffffffbf;line-height:1.35">${LANG === 'en' ? e[3] : e[2]}</div></div></div>`).join('')}</div></div></div>`;
+          <div style="min-width:0"><div style="font-size:16px;font-weight:600">${i + 1}. ${LANG === 'en' ? e[1] : e[0]}</div><div style="font-size:13px;color:${SEC};margin:3px 0 5px">${e[4] ? e[4] + ' min' : ''}</div><div style="font-size:13px;color:#ffffffbf;line-height:1.35">${LANG === 'en' ? e[3] : e[2]}</div></div></div>`).join('')}</div></div></div>`;
   },
   guide(o) {
     const { w, h, mac } = o; const top = mac ? 18 : 96;
@@ -450,7 +453,7 @@ const TV = {
       <div style="position:absolute;left:80px;top:250px;width:1000px">
         <div style="font-family:${FONT.serif};font-size:92px;font-weight:700;line-height:1">${TN(id)}</div>
         <div style="display:flex;gap:18px;align-items:center;margin:24px 0;font-size:26px;color:${SEC}">${imdb(TBY[id].rating, 26).replace('font-weight:600', 'font-weight:600;color:#fff')}<span>${tags(id)}</span></div>
-        <p style="font-size:26px;max-width:900px;line-height:1.38;color:#ffffffe6">${LANG === 'en' ? TBY[id].de : TBY[id].d}</p>
+        <p style="font-size:26px;max-width:900px;line-height:1.38;color:#ffffffe6">${TBY[id].real ? '' : (LANG === 'en' ? TBY[id].de : TBY[id].d)}</p>
         <div style="display:flex;gap:24px;margin-top:32px">${btn('w', 'play', t('Afspelen', 'Play'), 30, '19px 44px', 'transform:scale(1.08);transform-origin:0 50%;box-shadow:0 12px 30px #0009;margin-right:12px')}${btn('g', 'info', t('Meer info', 'More info'), 30, '19px 40px')}</div></div>
       <div style="position:absolute;left:0;right:0;top:770px">
         <div style="font-size:38px;font-weight:700;margin-left:80px">${t('Mijn lijst', 'My List')}</div>
@@ -463,13 +466,13 @@ const TV = {
       <div style="position:absolute;inset:0 0 auto 0;height:702px;background:linear-gradient(90deg,#000000e6,#0000 70%),linear-gradient(#0000 40%,#000)"></div>
       <div style="position:absolute;left:120px;top:110px;display:flex;gap:56px;align-items:flex-end">${poster(id, 260, { r: 10, s: 2 })}
         <div style="padding-bottom:8px">${titleLogo(id, LANG, 80, 'left')}
-          <div style="display:flex;gap:22px;align-items:center;font-size:26px;color:#ddd;margin:22px 0 30px">${imdb(x.rating, 26)}<span>${x.year}</span>${ageBox(x.age, 24)}<span>${t('2 seizoenen', '2 seasons')}</span><span style="color:${SEC}">${(LANG === 'en' ? x.ge : x.g).join(' • ')}</span></div>
+          <div style="display:flex;gap:22px;align-items:center;font-size:26px;color:#ddd;margin:22px 0 30px">${imdb(x.rating, 26)}<span>${x.year}</span>${ageBox(x.age, 24)}${x.real ? '' : `<span>${t('2 seizoenen', '2 seasons')}</span>`}${x.real ? '' : `<span style="color:${SEC}">${(LANG === 'en' ? x.ge : x.g).join(' • ')}</span>`}</div>
           <div style="display:flex;gap:28px">${btn('w', 'play', t('Afspelen S1:A4', 'Play S1:E4'), 29, '18px 40px', 'transform:scale(1.08);transform-origin:0 50%;margin-right:14px;box-shadow:0 12px 30px #0009')}${btn('g', 'clapper', 'Trailer', 29, '18px 36px')}${btn('g', 'check', t('Mijn lijst', 'My List'), 29, '18px 34px')}${btn('g', 'stack3d', t('Andere bronnen', 'Other sources'), 29, '18px 34px')}</div></div></div>
       <div style="position:absolute;left:120px;right:120px;top:600px">
         <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:38px">${t('Afleveringen', 'Episodes')}</b><span style="background:${EL};padding:12px 26px;border-radius:10px;font-size:26px;font-weight:600;display:flex;gap:10px;align-items:center">${t('Seizoen 1', 'Season 1')}${I('chevD', 22)}</span></div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:30px 44px;margin-top:28px">${EPS.slice(0, 6).map((e, i) => `<div style="display:flex;align-items:center;gap:22px;${i === 3 ? 'transform:scale(1.05);transform-origin:0 50%;' : ''}">
           <div style="width:236px;height:133px;border-radius:10px;flex:none;position:relative;${bg(sceneURL(id, 236, 133, 20 + i))};${i === 3 ? 'box-shadow:0 0 0 5px #fff,0 18px 30px #000' : ''}">${e[5] > 0 && e[5] < 1 ? `<div style="position:absolute;left:0;right:0;bottom:0;height:7px;background:#ffffff4d"><div style="height:100%;width:${e[5] * 100}%;background:${RED}"></div></div>` : ''}</div>
-          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i + 1}. ${LANG === 'en' ? e[1] : e[0]}</div><div style="font-size:21px;color:${SEC};margin-top:4px">${e[4]} min</div></div>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i + 1}. ${LANG === 'en' ? e[1] : e[0]}</div><div style="font-size:21px;color:${SEC};margin-top:4px">${e[4] ? e[4] + ' min' : ''}</div></div>
           ${e[5] === 1 ? `<div style="width:42px;height:42px;border-radius:50%;background:${RED};display:grid;place-items:center;flex:none">${I('check', 24, '#fff')}</div>` : `<div style="width:42px;height:42px;border-radius:50%;border:3px solid #777;flex:none"></div>`}</div>`).join('')}</div></div></div>`;
   },
   guide() {

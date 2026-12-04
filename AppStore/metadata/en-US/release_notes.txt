@@ -1,21 +1,27 @@
-New in Bingr 1.0.5
+New in Bingr 1.1.7
 
-• All-new TV guide
-The TV guide has been completely redesigned. On iPhone the selected channel plays live at the top, with channels on the left and the day's programmes on the right. On iPad and Mac you get a large live preview with Watch live and Start over. On Apple TV the guide uses the full screen: browse the channel columns, and the channel you're on starts playing live in the NOW card after a second.
+• Trakt, in sync
+With Trakt linked, My List now stays in sync with your Trakt watchlist and Bingr Track: adding and removing work both ways. For you shows your Trakt recommendations, and there is a new Popular row below the Top 10 movies today.
 
-• Live TV opens in the guide
-Live TV now always starts in the TV guide. Use the existing button to switch to the list.
+• Smarter My List
+The My List button also recognises a title that is saved under another server, and removes it everywhere when you turn it off. Titles in My List, favourites and Continue Watching are found on your other servers too, even when the name differs slightly.
 
-• Only days with programmes
-The guide now only shows days that have programme information. Earlier days are shown for channels with catch-up.
+• Filter by genre
+On a category page, pick one or more genres next to Sort and only see titles that have all of them.
 
-• Live preview your way
-Choose in Settings whether the live preview in the guide plays always, on Wi-Fi only, or never.
+• Ratings on every title
+The detail screens show the Trakt score with a small vote chart, plus IMDb, TMDB, Rotten Tomatoes and Metascore when known, also for seasons and episodes.
 
-• Bingr Lifetime in the app
-Buy Bingr Lifetime right in the app, with Restore Purchases for your other devices. New to Bingr? Buy Lifetime first, then create your account.
+• CarPlay
+Radio in the car, and video for live TV, movies and series when the car is parked and supports video. Kids profiles only see what is allowed.
 
-• Bingr is going Lifetime
-From 1 December 2026, Bingr is available with Lifetime only. On Free today? Your servers, lists, profiles and settings stay saved.
+• Busy stream? Bingr finds another
+If your provider's connection limit is reached, Bingr looks for the same channel, movie or episode on your other servers and plays it there.
+
+• Real covers on the intro
+The intro and sign-in screen show this week's most popular movies and series.
+
+• Better on iPhone Duo and in the TV guide
+Buttons stay visible in sheets on iPhone Duo, and the TV guide preview fits the available width.
 
 Plus small improvements and fixes.

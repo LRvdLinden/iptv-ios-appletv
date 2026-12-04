@@ -9,6 +9,11 @@ WHAT BINGR DOES
 • Profiles for everyone at home, each with its own My List and progress
 • Your server's categories, merged and without messy country tags in the names
 • Search across channels, movies and series
+• Filter categories by genre and sort them your way
+• Ratings from Trakt, IMDb, TMDB, Rotten Tomatoes and Metascore on the detail screens
+• Trakt: keep My List in sync with your watchlist, get recommendations and scrobble what you watch
+• Catch up and watch back on channels that support it
+• CarPlay: radio while driving, and video for live TV, movies and series when the car is parked
 • Multiview: up to four live channels side by side
 • AirPlay and Chromecast on your own network
 • Works with M3U/M3U8, Xtream Codes, MAC portals and media servers such as Plex, Jellyfin and Emby
@@ -18,8 +23,13 @@ ON ALL YOUR DEVICES
 • On Apple TV you sign in by scanning a code with your phone
 • Your servers, profiles, lists and progress sync through your Bingr account
 
-FREE AND LIFETIME
-Bingr is free to use with your own IPTV. Extra features with Lifetime via your Bingr account: Continue Watching, kids profiles with age limits, viewing statistics, Trakt, subtitles via OpenSubtitles, multiple servers, themes and up to 3 screens at once (how many you can watch at once also depends on your IPTV provider).
+TRY FREE, THEN PREMIUM OR LIFETIME
+New accounts try Bingr free for 3 days. After that, choose Bingr Premium (monthly, every 6 months or yearly) or Bingr Lifetime, a single purchase. Premium and Lifetime include: up to 3 screens at once (how many you can watch at once also depends on your IPTV provider), kids profiles with age limits, Continue Watching, viewing statistics, Trakt, subtitles via OpenSubtitles, multiple servers and themes. Your servers, profiles and settings are always kept.
+
+SUBSCRIPTION INFORMATION
+Payment is charged to your Apple Account at confirmation of purchase. Bingr Premium renews automatically unless cancelled at least 24 hours before the end of the current period. You can manage or cancel your subscription in Settings > Apple Account > Subscriptions. Any unused part of a free trial is forfeited when you purchase a subscription. Restore Purchases is in the app.
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://bingr.online/privacy.html
 
 PRIVACY
 Bingr requires an account (name and email address). Bingr shows no ads and uses no tracking or analytics. More at bingr.online/privacy.html.

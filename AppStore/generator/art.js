@@ -424,6 +424,19 @@ const TITLES = [
 ];
 const TBY = Object.fromEntries(TITLES.map(t => [t.id, t]));
 
+// Echte covers (TMDB) als real.js bestaat (fetch_real.py): posters, titels en jaartallen zijn echt; verzonnen gegevens
+// (beoordeling, leeftijd, genres, omschrijving, afleveringen) worden bij echte titels niet getoond.
+const REAL_FILES = (typeof window !== 'undefined' && window.REAL) || [];
+if (REAL_FILES.length) {
+  const tv = REAL_FILES.filter(r => r.kind === 'tv'), mv = REAL_FILES.filter(r => r.kind === 'movie');
+  let a = 0, b = 0;
+  for (const t of TITLES) {
+    const r = t.type === 'serie' ? tv[a++ % tv.length] : mv[b++ % mv.length];
+    Object.assign(t, { real: true, file: r.slug, nl: r.title, en: r.title, year: r.year || '', rating: null, age: null,
+      g: [], ge: [], d: '', de: '', lines: null, font: FONT.display, weight: 800, ls: 0, upper: false, lower: false, italic: false, color: '#fff', sx: 1 });
+  }
+}
+
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function svgURL(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29'); }
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -452,6 +465,7 @@ function posterTitle(t, lang) {
   return `<defs>${sh}</defs><g filter="url(#ts)">${tx}</g>${bill}`;
 }
 function posterURL(id, lang) {
+  if (TBY[id].real) return '.covers/' + TBY[id].file + '.jpg';
   const k = `p:${id}:${lang}`; if (_cache[k]) return _cache[k];
   const t = TBY[id]; const r = rng(hashStr(id));
   const shade = t.pos === 'top'
@@ -461,6 +475,7 @@ function posterURL(id, lang) {
   return (_cache[k] = svgURL(svg));
 }
 function backdropURL(id, seed = 0, w = 1600, h = 900) {
+  if (TBY[id].real) return '.covers/' + TBY[id].file + (h > w * 0.9 ? '.jpg' : w < 700 ? '_st.jpg' : '_bd.jpg');   // hochte kaarten: de poster zelf, breed: vervaagde achtergrond
   const k = `b:${id}:${seed}:${w}x${h}`; if (_cache[k]) return _cache[k];
   return (_cache[k] = svgURL(sceneSVG(id, w, h, seed)));
 }

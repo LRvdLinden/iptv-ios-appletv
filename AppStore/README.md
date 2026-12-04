@@ -1,4 +1,4 @@
-# Bingr — App Store Connect-pakket 1.0.5 (build 166)
+# Bingr — App Store Connect-pakket 1.1.7 (build 221; alleen en-US bijgewerkt, nl-NL staat nog op 1.0.5)
 
 Alles voor App Store Connect voor **Bingr** (`nl.lrvdlinden.bingr`) op iPhone, iPad, Apple TV en Mac.
 Niets hiervan is gepubliceerd: uploaden doet Léon zelf.
@@ -23,18 +23,17 @@ talen). De andere talen van de winkelpagina tonen de en-US-set als je die als st
 - Apple TV: 1 Home · 2 Tv-gids (build 166) · 3 Detail · 4 Profielen · 5 Categorieën · 6 Inloggen met je telefoon
 - Mac: 1 Home · 2 Tv-gids · 3 Detail · 4 Categorieën · 5 Alle apparaten
 
-**Het zijn getrouwe recreaties, geen simulatoropnames.** De schermen zijn in HTML nagebouwd naar de SwiftUI-code
-(o.a. `Shared/UI/Screens/GuideView.swift` en `LiveTVView.swift` voor de tv-gids van build 164–166) en met Chromium
-gerenderd. Alle titels, zenders, programma's en beelden zijn verzonnen en zelfgetekend: geen posters of afbeeldingen van
-TMDB/IMDb, geen echte film- of serietitels, geen echte zendernamen of -logo's, geen IMDb-logo (score als ster), geen
-landcodes tussen streepjes, geen prijs of koopknop. Rijen met Lifetime-functies (Verder kijken, statistieken, pincode)
-staan er niet in.
+**Het zijn getrouwe recreaties, geen simulatoropnames.** De schermen zijn in HTML nagebouwd naar de SwiftUI-code en met Chromium
+gerenderd (`generator/`). Voor en-US tonen ze **echte covers en titels** van de populairste films en series van deze week
+(TMDB, via de functie `splash-covers`; `generator/fetch_real.py` haalt ze op, ze worden niet in git bewaard). Bij die titels staan
+geen verzonnen omschrijvingen, scores of afleveringen. Zenders, programma's en logo's blijven verzonnen. Het nl-NL-pakket bevat
+nog de oude, volledig verzonnen beelden. Review-risico: rechten op posters en titels (TMDB-voorwaarden, bronvermelding in de app).
 
 De oude afbeeldingen in `docs/screenshots/` (mockups met echte covers, 1290×2796) en `docs/appstore/out/` (oude tv-gids,
 IMDb-logo, "NL | Series") zijn niet gebruikt.
 
 ## Uploadlijst
-1. App Store Connect → Bingr → nieuwe versie **1.0.5**, build 166 (iOS, tvOS en macOS).
+1. App Store Connect → Bingr → nieuwe versie **1.1.7**, build 221 (iOS, tvOS en macOS).
 2. Per taal (nl-NL, en-US): naam, ondertitel, promotietekst, beschrijving, trefwoorden, "Wat is er nieuw", URL's uit `metadata/<taal>/`.
 3. Screenshots uit `screenshots/<taal>/` per apparaat (6,3"/6,1" iPhone, 13" iPad, Apple TV, Mac).
 4. Marketing: header- en zoekresultaatafbeeldingen uit `marketing/<taal>/` (alleen als ASC erom vraagt).

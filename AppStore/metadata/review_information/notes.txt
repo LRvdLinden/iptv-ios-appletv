@@ -6,23 +6,32 @@ Bingr does not provide, sell, host or distribute television channels, movies, se
 
 SUPPORTED SOURCES
 
-Xtream Codes API, M3U/M3U8 playlists, MAC Portal/Stalker, Plex, Jellyfin, Emby, Stremio and local NAS media servers via SMB.
+Xtream Codes API, M3U/M3U8 playlists, MAC Portal/Stalker, Plex, Jellyfin, Emby, Stremio, WebDAV and local NAS media servers via SMB.
 
-Features include live TV with a redesigned TV guide (EPG) and live channel preview, movie and series libraries, profiles, parental controls, watchlists, viewing-progress sync and multiview where supported.
+FEATURES
 
-IN-APP PURCHASE: BINGR LIFETIME
+Live TV with a TV guide (EPG), live channel preview and catch-up; movie and series libraries with genre filters and ratings (Trakt, IMDb, TMDB, Rotten Tomatoes, Metascore); profiles with parental controls and PIN; My List and Continue Watching; optional Trakt sync; multiview where supported; iPhone Duo support.
 
-Bingr Lifetime (nl.lrvdlinden.bingr.lifetime) is a one-time, non-consumable in-app purchase that unlocks the full app: up to 3 screens at once, 15 devices, unlimited servers, statistics, Trakt, themes, kids profiles and subtitles. From 1 December 2026 Bingr is available with Lifetime only; existing users keep their data.
+CARPLAY
+
+Bingr uses the CarPlay Audio entitlement (com.apple.developer.carplay-audio). In the car it lists radio stations from the user's own server (favourites first) with Now Playing. When the car is parked and supports video, live TV, movies and series can also be watched; while driving it stays with radio and audio. Kids profiles only see allowed content. If the user is signed out, has no plan or no connection, CarPlay shows a clear message to open Bingr on the iPhone.
+
+IN-APP PURCHASES (StoreKit)
+
+New accounts try Bingr free for 3 days (introductory offer of the subscription group). After that, the user chooses:
+- Bingr Premium, auto-renewable subscriptions in one group: monthly (bingr.premium.monthly), every 6 months (bingr.premium.sixmonths) or yearly (bingr.premium.yearly), each with a 3-day free introductory offer for new accounts.
+- Bingr Lifetime (bingr.lifetime4999), a one-time non-consumable purchase, no trial. The earlier Lifetime product (nl.lrvdlinden.bingr.lifetime) stays valid for existing owners.
+Purchases use StoreKit only; there are no external links, prices or payment pages in the Apple apps. Prices come from StoreKit. Restore Purchases and Manage Subscription are on the plan screen and in Settings > Subscription. Existing users keep their servers, profiles and settings.
 
 DEMO ACCOUNT
 
-The demo account in Sign-In Information is intentionally on the Free plan, so the in-app purchase flow can be reviewed. The Free plan allows 2 devices and 1 server. The test playlist is already added to this account.
+Please use the demo account in Sign-In Information. The test playlist is already added to it.
 
-TO TEST THE PURCHASE (please do this first)
+TO TEST THE PURCHASE
 
 1. Launch Bingr and sign in with the demo account.
-2. Go to Settings > Subscription and tap Buy Lifetime.
-3. Complete the purchase with your sandbox Apple ID. Lifetime is activated immediately and unlocks all features on all devices.
+2. On the "Choose your plan" screen (or Settings > Subscription) pick Premium or Lifetime.
+3. Complete the purchase with your sandbox Apple ID. Access is activated immediately on all devices.
 4. Restore Purchases is on the same screen.
 
 TEST PLAYLIST

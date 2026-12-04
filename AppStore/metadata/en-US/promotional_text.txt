@@ -1,1 +1,1 @@
-New in 1.0.5: a redesigned TV guide with a live preview of the channel you pick. Bingr plays your own IPTV subscription and does not provide any content.
+New in 1.1.7: Trakt keeps My List and recommendations in sync, filter by genre, CarPlay and more. Try Bingr free for 3 days. Bring your own IPTV: no content included.
