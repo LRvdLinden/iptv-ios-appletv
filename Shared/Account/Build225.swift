@@ -4,6 +4,9 @@ import Foundation
 /// 1) het overslaan van het verwerken van een ongewijzigde Xtream-catalogus (vingerafdruk per download).
 ///    Op een Apple TV 4K (1e generatie) hing de app 25 s na elke verversing van ≈54.000 titels, ook als de
 ///    provider niets had veranderd. Er wordt alleen een SHA-256 per download bewaard, nooit inhoud of servergegevens.
+/// 2) niet publiceren als de uitkomst gelijk is, en een echte wijziging uitstellen tijdens Live TV of afspelen.
+/// 3) de lichte modus voor Apple TV 4K 1e generatie staat in `Build224.lightModels` (één modelcontrole).
+/// 5) korte anonieme diagnoseregels (`appendNote`, bewaard door `Build225Log`).
 enum Build225 {
     // MARK: 1. vingerafdruk van de downloads
 
@@ -80,7 +83,7 @@ enum Build225 {
     /// Wat is er veranderd tussen de gepubliceerde lijst en de nieuwe uitkomst?
     enum PublishChange: Equatable {
         /// niets: niet publiceren (libraryVersion en epgVersion blijven staan)
-        case none
+        case unchanged
         /// alleen de gids: wel publiceren, maar alleen epgVersion ophogen
         case guideOnly
         /// zenders, films of series zijn anders
@@ -89,7 +92,7 @@ enum Build225 {
 
     static func publishChange(sameCatalog: Bool, sameGuide: Bool) -> PublishChange {
         if !sameCatalog { return .full }
-        return sameGuide ? .none : .guideOnly
+        return sameGuide ? .unchanged : .guideOnly
     }
 
     /// Zo lang (seconden) wacht een verversing op het verlaten van Live TV; daarna toch toepassen (behalve tijdens afspelen)

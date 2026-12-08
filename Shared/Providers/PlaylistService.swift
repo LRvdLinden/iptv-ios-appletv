@@ -789,7 +789,7 @@ final class PlaylistService: ObservableObject {
             let lib = Self.apply(raw, ctx)
             FetchLog.shared.noteVisibility(s.id, Self.visibilityStats(raw, lib, ctx))
             let change = previous.map { Self.publishChange225($0, lib) } ?? .full
-            if change != .none { publishChanged225(lib, guideOnly: change == .guideOnly) } else { noteSkippedPublish225(newRaw: libraryRawVersion != rv) }
+            if change != .unchanged { publishChanged225(lib, guideOnly: change == .guideOnly) } else { noteSkippedPublish225(newRaw: libraryRawVersion != rv) }
             libraryRawVersion = rv
             libraryContext = ctx
             return nil
@@ -809,7 +809,7 @@ final class PlaylistService: ObservableObject {
                 // build 225: vergelijken buiten de hoofdthread: niets anders = niet publiceren, alleen de gids = epgVersion
                 guard let previous else { return (lib, vis, .full) }
                 let change = Self.publishChange225(previous, lib)
-                return (change == .none ? nil : lib, vis, change)
+                return (change == .unchanged ? nil : lib, vis, change)
             }.value
             timing.indexMs = Date().timeIntervalSince(t0) * 1000
             guard gen == self.filterGeneration else { return timing }   // intussen opnieuw gefilterd

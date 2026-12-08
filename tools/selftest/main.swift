@@ -4889,5 +4889,129 @@ do {
           && !Build224.showsStillInPane(light: false, hasOwnChoice: false), "224: logo in het vak alleen op HD zonder keuze")
 }
 
+// MARK: build 225: ongewijzigde catalogus overslaan, publiceren uitstellen, lichte modus 4K 1e generatie
+
+do {
+    func hashes(_ v: String = "a") -> [String: String] {
+        Dictionary(uniqueKeysWithValues: Build225.hashKeys.map { ($0, v + $0) })
+    }
+    let sig = Build225.signature(build: "224", other: "Other", skip: "none")
+    let rec = Build225.HashRecord(schema: Build225.schema, signature: sig, hashes: hashes(), at: 1)
+
+    // vingerafdrukken vergelijken
+    check(Build225.isComplete(hashes()), "225: zes vingerafdrukken is volledig")
+    var five = hashes(); five.removeValue(forKey: "ss")
+    check(!Build225.isComplete(five), "225: vijf vingerafdrukken is niet volledig")
+    var empty = hashes(); empty["lc"] = ""
+    check(!Build225.isComplete(empty), "225: een lege vingerafdruk telt niet")
+    check(Build225.canSkip(stored: rec, current: hashes(), signature: sig, hasStoredLibrary: true, forced: false),
+          "225: alles gelijk = overslaan")
+    check(!Build225.canSkip(stored: rec, current: hashes("b"), signature: sig, hasStoredLibrary: true, forced: false),
+          "225: andere vingerafdrukken = verwerken")
+    var oneOff = hashes(); oneOff["vs"] = "x"
+    check(!Build225.canSkip(stored: rec, current: oneOff, signature: sig, hasStoredLibrary: true, forced: false),
+          "225: één andere download = verwerken")
+    check(!Build225.canSkip(stored: rec, current: five, signature: sig, hasStoredLibrary: true, forced: false),
+          "225: een mislukte download = verwerken")
+    check(!Build225.canSkip(stored: nil, current: hashes(), signature: sig, hasStoredLibrary: true, forced: false),
+          "225: geen bewaarde vingerafdruk = verwerken")
+    check(!Build225.canSkip(stored: rec, current: hashes(), signature: sig, hasStoredLibrary: false, forced: false),
+          "225: geen bewaarde lijst = verwerken")
+    check(!Build225.canSkip(stored: rec, current: hashes(), signature: sig, hasStoredLibrary: true, forced: true),
+          "225: handmatig vernieuwen negeert de controle")
+    check(!Build225.canSkip(stored: rec, current: hashes(), signature: Build225.signature(build: "225", other: "Other", skip: "none"),
+                            hasStoredLibrary: true, forced: false), "225: andere app-build = eenmalig opnieuw")
+    var oldSchema = rec; oldSchema.schema = Build225.schema + 1
+    check(!Build225.canSkip(stored: oldSchema, current: hashes(), signature: sig, hasStoredLibrary: true, forced: false),
+          "225: ander schema = verwerken")
+    check(Build225.couldSkip(stored: rec, signature: sig, hasStoredLibrary: true, forced: false), "225: kan overslaan")
+    check(!Build225.couldSkip(stored: rec, signature: sig, hasStoredLibrary: true, forced: true), "225: handmatig kan niet overslaan")
+    check(!Build225.couldSkip(stored: nil, signature: sig, hasStoredLibrary: true, forced: false), "225: zonder record kan niet")
+    check(Build225.shouldStore(hashes: hashes(), complete: true, libraryEmpty: false, cacheSaved: true), "225: geslaagd = bewaren")
+    check(!Build225.shouldStore(hashes: hashes(), complete: true, libraryEmpty: false, cacheSaved: false), "225: writeCache mislukt = niet bewaren")
+    check(!Build225.shouldStore(hashes: hashes(), complete: false, libraryEmpty: false, cacheSaved: true), "225: onvolledig geleverd = niet bewaren")
+    check(!Build225.shouldStore(hashes: hashes(), complete: true, libraryEmpty: true, cacheSaved: true), "225: lege lijst = niet bewaren")
+    check(!Build225.shouldStore(hashes: five, complete: true, libraryEmpty: false, cacheSaved: true), "225: onvolledige hashes = niet bewaren")
+
+    // CatalogCheck225 (zelfde regels, met de vingerafdrukken die libraryWithStatus erin zet)
+    let c = CatalogCheck225(stored: rec, signature: sig, hasStoredLibrary: true, forced: false)
+    c.record(hashes())
+    check(c.hashes == hashes() && c.unchanged(c.hashes) && c.couldSkip, "225: CatalogCheck225 gelijk")
+    c.record(hashes("z"))
+    check(!c.unchanged(c.hashes), "225: CatalogCheck225 anders")
+
+    // handtekening en skipfilter
+    eq(Build225.fnv1a("abc"), Build225.fnv1a("abc"), "225: fnv1a is stabiel")
+    check(Build225.fnv1a("abc") != Build225.fnv1a("abd"), "225: fnv1a verschilt")
+    eq(Build225.skipSignature(active: false, hiddenGroups: ["x"], hiddenKeys: [], merged: [:]), "none", "225: zonder skipfilter none")
+    eq(Build225.skipSignature(active: true, hiddenGroups: ["b", "a"], hiddenKeys: ["group:z", "group:y"], merged: ["m": "n", "o": "p"]),
+       Build225.skipSignature(active: true, hiddenGroups: ["a", "b"], hiddenKeys: ["group:y", "group:z"], merged: ["o": "p", "m": "n"]),
+       "225: skipsignatuur hangt niet af van de volgorde")
+    check(Build225.skipSignature(active: true, hiddenGroups: ["a"], hiddenKeys: [], merged: [:])
+          != Build225.skipSignature(active: true, hiddenGroups: ["a", "b"], hiddenKeys: [], merged: [:]), "225: andere verborgen categorie = andere signatuur")
+    check(Build225.skipSignature(active: true, hiddenGroups: ["a"], hiddenKeys: [], merged: [:])
+          != Build225.skipSignature(active: true, hiddenGroups: ["a"], hiddenKeys: [], merged: ["a": "b"]), "225: samenvoegen telt mee")
+    check(Build225.skipSignature(active: true, hiddenGroups: [], hiddenKeys: [], merged: [:]) != "none", "225: actief filter is nooit none")
+    check(Build225.signature(build: "224", other: "Other", skip: "none") != Build225.signature(build: "224", other: "Overig", skip: "none"),
+          "225: andere taal = andere signatuur")
+    check(Build225.signature(build: "224", other: "Other", skip: "none") != Build225.signature(build: "224", other: "Other", skip: "abc"),
+          "225: ander skipfilter = andere signatuur")
+
+    // bewaren en lezen (klein bestand)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("bingr-selftest-225-\(UUID().uuidString).json")
+    Build225.save(rec, to: url)
+    check(Build225.load(url) == rec, "225: bewaard record komt terug")
+    Build225.remove(url)
+    check(Build225.load(url) == nil, "225: verwijderd record is weg")
+    try? Data("kapot".utf8).write(to: url)
+    check(Build225.load(url) == nil, "225: kapot bestand = geen record (dan volledig verwerken)")
+    Build225.remove(url)
+
+    // publiceren: wat verandert er
+    check(Build225.publishChange(sameCatalog: true, sameGuide: true) == .unchanged, "225: niets anders = niet publiceren")
+    check(Build225.publishChange(sameCatalog: true, sameGuide: false) == .guideOnly, "225: alleen gids = epgVersion")
+    check(Build225.publishChange(sameCatalog: false, sameGuide: true) == .full, "225: andere catalogus = publiceren")
+    check(Build225.publishChange(sameCatalog: false, sameGuide: false) == .full, "225: alles anders = publiceren")
+
+    // publiceren: uitstellen
+    func defers(current: Bool = true, playing: Bool = false, live: Bool = false, bg: Bool = false, waited: TimeInterval = 0) -> Bool {
+        Build225.shouldDefer(hasCurrent: current, playing: playing, liveScreen: live, backgrounded: bg, waited: waited)
+    }
+    check(!defers(), "225: ergens anders in de app = meteen publiceren")
+    check(defers(live: true), "225: in Live TV = wachten")
+    check(defers(live: true, waited: 599), "225: net voor de 10 minuten = nog wachten")
+    check(!defers(live: true, waited: 600), "225: na 10 minuten in Live TV toch toepassen")
+    check(defers(playing: true), "225: tijdens afspelen wachten")
+    check(defers(playing: true, live: true, waited: 5000), "225: tijdens afspelen nooit, ook niet na 10 minuten")
+    check(!defers(live: true, bg: true), "225: naar de achtergrond = toepassen")
+    check(defers(playing: true, bg: true), "225: achtergrond maar er speelt iets = wachten")
+    check(!defers(current: false, playing: true, live: true), "225: nog niets op het scherm (eerste keer laden) = meteen")
+    eq(Build225.maxPublishWait, 600, "225: maximaal 10 minuten wachten")
+
+    // diagnoseregels
+    var notes: [String] = []
+    notes = Build225.appendNote(notes, "catalogus ongewijzigd: overgeslagen (hash)", stamp: "2026-12-09T10:00:00Z")
+    eq(notes, ["2026-12-09T10:00:00Z catalogus ongewijzigd: overgeslagen (hash)"], "225: eerste regel")
+    notes = Build225.appendNote(notes, "catalogus ongewijzigd: overgeslagen (hash)", stamp: "2026-12-09T11:00:00Z")
+    eq(notes.count, 1, "225: dezelfde regel direct achter elkaar wordt samengevoegd")
+    check(notes[0].hasPrefix("2026-12-09T11:00:00Z"), "225: samengevoegde regel heeft het nieuwste tijdstip")
+    for i in 0..<20 { notes = Build225.appendNote(notes, "regel \(i)", stamp: "t") }
+    eq(notes.count, 12, "225: maximaal 12 regels")
+    check(notes.last == "t regel 19" && notes.first == "t regel 8", "225: oudste vallen af, nieuwste onderaan")
+    check(Build225.appendNote([], String(repeating: "x", count: 200), stamp: "2026-12-09T10:00:00Z")[0].count <= 80, "225: regel max. 80 tekens")
+
+    // lichte modus: één modelcontrole
+    check(Build224.isLightModel("AppleTV5,3"), "225: Apple TV HD blijft licht")
+    check(Build224.isLightModel("AppleTV6,2"), "225: Apple TV 4K 1e generatie (A1842) is licht")
+    check(Build224.isLightModel(" AppleTV6,2\n"), "225: spaties rond het model tellen niet")
+    check(!Build224.isLightModel("AppleTV11,1") && !Build224.isLightModel("AppleTV14,1"), "225: 4K 2e en 3e generatie niet licht")
+    check(!Build224.isLightModel("AppleTV6,1") && !Build224.isLightModel("AppleTV6,20"), "225: alleen exact AppleTV6,2")
+    check(!Build224.isLightModel("iPhone15,2") && !Build224.isLightModel("iPad14,1") && !Build224.isLightModel("Mac14,2") && !Build224.isLightModel(""),
+          "225: andere apparaten niet licht")
+    eq(Build224.previewDelay(base: 1.0, light: Build224.isLightModel("AppleTV6,2")), 2.5, "225: 4K 1e generatie: voorbeeld na 2,5 s")
+    eq(Build224.guideImagePixel(light: Build224.isLightModel("AppleTV6,2")), 320, "225: 4K 1e generatie: gidsplaatjes 320 px")
+    eq(Build224.guideImagePixel(light: Build224.isLightModel("AppleTV11,1")), 480, "225: 4K 2e generatie: gidsplaatjes 480 px")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
