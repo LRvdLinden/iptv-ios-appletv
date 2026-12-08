@@ -6871,3 +6871,67 @@ revoke all on function public.bingr_admin_app_update_set(text, boolean, int, tex
 grant execute on function public.bingr_admin_app_update_get() to service_role;
 grant execute on function public.bingr_admin_app_update_set(text, boolean, int, text) to service_role;
 -- <<< unittest app-update
+
+-- Build 226: BingrTV (eigen video's van Bingr op bingrtv.bingr.online). Alleen de functie bingrtv en de functie admin (bingr-beheer)
+-- lezen en schrijven (service role); RLS aan, geen policies. In de database staat alleen het PAD van een bestand (nooit een
+-- ondertekende link of de sleutel BINGRTV_KEY). bingrtv_events = anonieme afspeelsessies: geen account-id, e-mail of IP.
+-- >>> unittest bingrtv
+create table if not exists public.bingrtv_items (
+  id            uuid primary key default gen_random_uuid(),
+  title         text not null,
+  description   text,
+  video_path    text not null,
+  cover_path    text not null,
+  video_hd_path text,
+  visible       boolean not null default true,
+  sort          int not null default 100,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+alter table public.bingrtv_items enable row level security;
+revoke all on public.bingrtv_items from anon, authenticated;
+create index if not exists bingrtv_items_list_idx on public.bingrtv_items (sort, created_at desc);
+
+create table if not exists public.bingrtv_events (
+  session    text primary key,
+  item_id    uuid references public.bingrtv_items(id) on delete cascade,
+  surface    text check (surface in ('live', 'series')),
+  platform   text,
+  device     text,
+  seconds    int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.bingrtv_events enable row level security;
+revoke all on public.bingrtv_events from anon, authenticated;
+create index if not exists bingrtv_events_item_idx on public.bingrtv_events (item_id);
+create index if not exists bingrtv_events_created_idx on public.bingrtv_events (created_at);
+
+-- Upsert van een afspeelsessie: seconds = het maximum tot dan toe (een late of dubbele melding verlaagt nooit). Item, scherm,
+-- platform en apparaat van de eerste melding blijven staan. Een onbekend item (FK) geeft false, de rest true.
+create or replace function public.bingr_bingrtv_event(p_session text, p_item uuid, p_surface text, p_platform text, p_device text, p_seconds int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s int := least(greatest(coalesce(p_seconds, 0), 0), 86400);
+begin
+  if p_session is null or length(p_session) < 8 or length(p_session) > 64 then raise exception 'bad_bingrtv_session' using errcode = '22023'; end if;
+  if p_surface is null or p_surface not in ('live', 'series') then raise exception 'bad_bingrtv_surface' using errcode = '22023'; end if;
+  insert into public.bingrtv_events (session, item_id, surface, platform, device, seconds)
+    values (p_session, p_item, p_surface, left(p_platform, 20), left(p_device, 40), s)
+  on conflict (session) do update
+    set seconds = greatest(public.bingrtv_events.seconds, excluded.seconds), updated_at = now();
+  return true;
+exception when foreign_key_violation then
+  return false;
+end $$;
+
+-- Totalen per item voor het beheer (lijst): sessies en kijktijd. Alleen aantallen.
+create or replace function public.bingr_admin_bingrtv_totals()
+returns table (item_id uuid, plays bigint, seconds bigint) language sql stable security definer set search_path = public as $$
+  select e.item_id, count(*)::bigint, coalesce(sum(e.seconds), 0)::bigint from public.bingrtv_events e where e.item_id is not null group by e.item_id
+$$;
+
+revoke all on function public.bingr_bingrtv_event(text, uuid, text, text, text, int) from public, anon, authenticated;
+revoke all on function public.bingr_admin_bingrtv_totals() from public, anon, authenticated;
+grant execute on function public.bingr_bingrtv_event(text, uuid, text, text, text, int) to service_role;
+grant execute on function public.bingr_admin_bingrtv_totals() to service_role;
+-- <<< unittest bingrtv

@@ -27,6 +27,10 @@ verify_jwt = false
 
 # build 179: ratings (MDBList) en introdb (TheIntroDB) valideren het access token zelf (401 met CORS, zodat de
 # preflight van de webspeler werkt), zoals push en billing
+# build 226: BingrTV (eigen video's); openbaar, geen account: lijst met ondertekende links en anonieme afspeelmeldingen
+[functions.bingrtv]
+verify_jwt = false
+
 [functions.ratings]
 verify_jwt = false
 

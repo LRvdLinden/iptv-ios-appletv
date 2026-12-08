@@ -1,0 +1,156 @@
+// deno test supabase/functions/bingrtv/bingrtv_test.ts — zonder netwerk of database. De sleutel is een testwaarde.
+import { cleanPath, expiry, LINK_TTL, parseMediaUrl, plainUrl, signature, signedUrl } from "../_shared/bingrtv.ts";
+import { cleanDevice, listView, parseEvent } from "./logic.ts";
+function eq(a: unknown, b: unknown, msg = "") {
+  const x = JSON.stringify(a), y = JSON.stringify(b);
+  if (x !== y) throw new Error(`${msg} verwacht ${y}, kreeg ${x}`);
+}
+const KEY = "0123456789abcdef".repeat(4);
+const H = "https://bingrtv.bingr.online/";
+
+Deno.test("handtekening: gelijk aan een met de hand berekende waarde (python hmac)", async () => {
+  // python3: hmac.new(KEY.encode(), (pad + "|" + str(e)).encode(), sha256).hexdigest()
+  eq(await signature(KEY, "noorse-kerst-lodge-4k/Cozy_Christmas_Cabin_3u_4K.mp4", 1792152000), "f9e4a685634105d5f0b529226ddf7f09f673065a6c0428686c2b2786db2746af");
+  eq(await signature(KEY, "film één/Café 4K.mp4", 1792173600), "78a283f3da6e853e81244be46ca8f60c307f536881d0747e6c5fdb548f8aed02");
+});
+
+Deno.test("link: vorm, codering van het pad en verloop", async () => {
+  const u = await signedUrl(KEY, "noorse-kerst-lodge-4k/Cozy_Christmas_Cabin_3u_4K.mp4", 1792152000);
+  eq(u, "https://bingrtv.bingr.online/play.php?f=noorse-kerst-lodge-4k%2FCozy_Christmas_Cabin_3u_4K.mp4&e=1792152000&s=f9e4a685634105d5f0b529226ddf7f09f673065a6c0428686c2b2786db2746af");
+  const v = new URL(await signedUrl(KEY, "film één/Café 4K.mp4", 1792173600));
+  eq(v.searchParams.get("f"), "film één/Café 4K.mp4");
+  eq(v.searchParams.get("s"), "78a283f3da6e853e81244be46ca8f60c307f536881d0747e6c5fdb548f8aed02");
+  eq(expiry(Date.parse("2026-10-16T12:00:00Z"), LINK_TTL), 1792152000 + LINK_TTL);
+  eq(LINK_TTL, 21600);
+});
+
+Deno.test("handtekening: korte sleutel of rare verlooptijd wordt geweigerd", async () => {
+  for (const f of [() => signature("", "a.mp4", 1), () => signature("kort", "a.mp4", 1), () => signature(KEY, "a.mp4", 0), () => signature(KEY, "a.mp4", 1.5)]) {
+    let failed = false;
+    try { await f(); } catch { failed = true; }
+    if (!failed) throw new Error("hoort te falen");
+  }
+});
+
+Deno.test("URL -> pad: geldig", () => {
+  eq(parseMediaUrl(H + "noorse-kerst-lodge-4k/Cozy_Christmas_Cabin_3u_4K.mp4", "video"), { ok: true, path: "noorse-kerst-lodge-4k/Cozy_Christmas_Cabin_3u_4K.mp4" });
+  eq(parseMediaUrl("  " + H + "a/b.JPG ", "cover"), { ok: true, path: "a/b.JPG" });
+  eq(parseMediaUrl("https://BINGRTV.bingr.online/a/b.webp", "cover"), { ok: true, path: "a/b.webp" });
+  eq(parseMediaUrl(H + "film%20%C3%A9%C3%A9n/Caf%C3%A9%204K.mp4", "video"), { ok: true, path: "film één/Café 4K.mp4" });
+  eq(parseMediaUrl(H + "los.mp4", "video"), { ok: true, path: "los.mp4" });
+  eq(plainUrl("film één/Café 4K.mp4"), H + "film%20%C3%A9%C3%A9n/Caf%C3%A9%204K.mp4");
+  eq(parseMediaUrl(plainUrl("film één/Café 4K.mp4"), "video"), { ok: true, path: "film één/Café 4K.mp4" });
+});
+
+Deno.test("URL -> pad: andere host, schema, gegevens en trucs", () => {
+  const host = (u: string) => (parseMediaUrl(u, "video") as { error?: string }).error;
+  eq(host("https://bingr.online/a.mp4"), "bad_host");
+  eq(host("https://evil.example/bingrtv.bingr.online/a.mp4"), "bad_host");
+  eq(host("https://bingrtv.bingr.online.evil.example/a.mp4"), "bad_host");
+  eq(host("https://www.bingrtv.bingr.online/a.mp4"), "bad_host");
+  eq(host("http://bingrtv.bingr.online/a.mp4"), "bad_url");
+  eq(host("ftp://bingrtv.bingr.online/a.mp4"), "bad_url");
+  eq(host("//bingrtv.bingr.online/a.mp4"), "bad_url");
+  eq(host("a/b.mp4"), "bad_url");
+  eq(host(""), "bad_url");
+  eq(host("https://user:pw@bingrtv.bingr.online/a.mp4"), "bad_path");
+  eq(host("https://bingrtv.bingr.online:8443/a.mp4"), "bad_path");
+  eq(host("https://bingrtv.bingr.online/a.mp4?x=1"), "bad_path");
+  eq(host("https://bingrtv.bingr.online/a.mp4#t=5"), "bad_path");
+  eq(host("https://bingrtv.bingr.online/a.mp4?"), "bad_path");
+  eq(host("https://bingrtv.bingr.online/play.php?f=a.mp4&e=1&s=2"), "bad_path");
+  eq(host(null as unknown as string), "bad_url");
+  eq(host(42 as unknown as string), "bad_url");
+});
+
+Deno.test("URL -> pad: ../, backslash, gecodeerde trucs, verborgen en vreemde bestanden", () => {
+  const bad = (u: string, kind: "video" | "cover" = "video") => {
+    const r = parseMediaUrl(u, kind);
+    if (r.ok) throw new Error(`hoort te falen: ${u} -> ${r.path}`);
+    return r.error;
+  };
+  bad(H + "../etc/passwd.mp4");
+  bad(H + "a/../b.mp4");
+  bad(H + "a/%2e%2e/b.mp4");
+  bad(H + "a/%2E%2E/b.mp4");
+  bad(H + "a%2Fb.mp4");
+  bad(H + "a%5Cb.mp4");
+  bad(H + "a\\b.mp4");
+  bad(H + "a/b%00.mp4");
+  bad(H + "a/%252e%252e/b.mp4");
+  bad(H + "a//b.mp4");
+  bad(H + "a/b.mp4/");
+  bad(H + ".htaccess.mp4");
+  bad(H + "a/.verborgen/b.mp4");
+  bad(H + "a/b%0A.mp4");
+  eq(bad(H + "a/b.php"), "bad_extension");
+  eq(bad(H + "a/b.mp4.php"), "bad_extension");
+  eq(bad(H + "a/b"), "bad_extension");
+  eq(bad(H + "a/b.jpg"), "bad_extension");           // een cover is geen video
+  eq(bad(H + "a/b.mp4", "cover"), "bad_extension");  // een video is geen cover
+  eq(bad(H + "play.php"), "bad_extension");
+  eq(bad(H + ""), "bad_path");
+  eq(bad(H + "a/" + "x".repeat(300) + ".mp4"), "bad_path");
+});
+
+Deno.test("cleanPath: pad uit de database opnieuw controleren", () => {
+  eq(cleanPath("a/b.mp4", "video"), { ok: true, path: "a/b.mp4" });
+  eq(cleanPath("/a/b.mp4", "video").ok, false);
+  eq(cleanPath("a/../b.mp4", "video").ok, false);
+  eq(cleanPath("a/b.webp", "cover"), { ok: true, path: "a/b.webp" });
+  eq(cleanPath(null, "video").ok, false);
+});
+
+Deno.test("parseEvent: geldig, afkappen en afwijzen", () => {
+  const base = { action: "event", session: "AAAAAAAA-1111-4111-8111-111111111111", item: "bbbbbbbb-2222-4222-8222-222222222222", surface: "live", platform: "tvos", device: "Apple TV 4K (3e gen.)", seconds: 123.9 };
+  eq(parseEvent(base), { session: "aaaaaaaa-1111-4111-8111-111111111111", item: "bbbbbbbb-2222-4222-8222-222222222222", surface: "live", platform: "tvos", device: "Apple TV 4K 3e gen.", seconds: 123 });
+  eq(parseEvent({ ...base, seconds: 0 })?.seconds, 0);
+  eq(parseEvent({ ...base, seconds: 9e9 })?.seconds, 86400);
+  eq(parseEvent({ ...base, platform: "WEB", surface: "series" })?.platform, "web");
+  eq(parseEvent({ ...base, device: undefined })?.device, null);
+  eq(parseEvent({ ...base, device: "x".repeat(200) })?.device?.length, 40);
+  for (const p of ["ios", "ipados", "tvos", "macos", "android", "androidtv", "web", "windows"]) eq(parseEvent({ ...base, platform: p })?.platform, p);
+  for (const bad of [null, [], "x", {}, { ...base, session: "nope" }, { ...base, item: "1" }, { ...base, surface: "film" }, { ...base, surface: undefined },
+    { ...base, platform: "tizen" }, { ...base, seconds: -1 }, { ...base, seconds: "5" }, { ...base, seconds: NaN }, { ...base, seconds: Infinity }, { ...base, seconds: null }]) {
+    eq(parseEvent(bad), null, JSON.stringify(bad));
+  }
+});
+
+Deno.test("cleanDevice: alleen letters, cijfers, spatie en , . - _", () => {
+  eq(cleanDevice("iPhone 15 Pro, 256GB"), "iPhone 15 Pro, 256GB");
+  eq(cleanDevice("<script>alert(1)</script>"), "scriptalert1script");
+  eq(cleanDevice("Pixel_8-a.1"), "Pixel_8-a.1");
+  eq(cleanDevice("  a   b  "), "a b");
+  eq(cleanDevice("🙂🙂"), null);
+  eq(cleanDevice(""), null);
+  eq(cleanDevice(5), null);
+  eq(cleanDevice("é".repeat(60))?.length, 40);
+});
+
+Deno.test("lijst: ondertekende links, verloop 6 uur, geen paden of sleutel in het antwoord", async () => {
+  const now = Date.parse("2026-10-16T12:00:00Z");
+  const rows = [
+    { id: "00000000-0000-4000-8000-0000000000a1", title: "Een", description: null, video_path: "a/een_4k.mp4", cover_path: "a/een.jpg", video_hd_path: "a/een_1080.mp4", sort: 10 },
+    { id: "00000000-0000-4000-8000-0000000000a2", title: "Twee", description: "Tekst", video_path: "a/twee.mp4", cover_path: "a/twee.webp", video_hd_path: null, sort: 20 },
+  ];
+  const out = await listView(rows, KEY, now);
+  eq(out.ok, true);
+  eq(out.ttl, 21600);
+  eq(out.items.map((i) => i.id), [rows[0].id, rows[1].id]);
+  eq(out.items[0].description, "");
+  eq(out.items[1].videoHd, null);
+  const exp = 1792152000 + 21600;
+  for (const [i, row] of out.items.entries()) {
+    for (const [field, path] of [["video", rows[i].video_path], ["cover", rows[i].cover_path]] as const) {
+      const u = new URL(row[field]);
+      eq(u.origin + u.pathname, "https://bingrtv.bingr.online/play.php");
+      eq(u.searchParams.get("f"), path);
+      eq(u.searchParams.get("e"), String(exp));
+      eq(u.searchParams.get("s"), await signature(KEY, path, exp));
+    }
+  }
+  eq(new URL(out.items[0].videoHd!).searchParams.get("f"), "a/een_1080.mp4");
+  const text = JSON.stringify(out);
+  if (text.includes(KEY) || text.includes("video_path") || text.includes("visible")) throw new Error("lekt intern veld of sleutel");
+  eq(Object.keys(out.items[0]).sort(), ["cover", "description", "id", "sort", "title", "video", "videoHd"]);
+});
