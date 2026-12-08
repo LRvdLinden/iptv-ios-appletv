@@ -120,6 +120,7 @@ final class PlaylistService: ObservableObject {
     func select(_ s: PlaylistSource, forceRefresh: Bool = false) async {
         // build 145: een andere server gekozen → het bijwerken bij het openen stopt
         if source?.id != s.id { cancelServerUpdate() }
+        dropPending225()   // build 225: een wachtende (nog niet gepubliceerde) lijst hoort bij de vorige keuze
         lastSelectHadCache = false
         source = s
         // App Store-screenshots: de demo-bibliotheek uit het geheugen, geen netwerk en geen cache
@@ -270,7 +271,8 @@ final class PlaylistService: ObservableObject {
             if source?.id == s.id {
                 // build 148: filteren (indexeren) op de achtergrond, op de hoofdthread alleen het eindresultaat
                 let t0 = Date()
-                let task = setRaw(lib)
+                // build 225: tijdens Live TV of afspelen pas publiceren als dat klaar is (handmatig: meteen)
+                let task = installRaw225(lib, deferable: !ignoreHash)
                 var applyMs = Date().timeIntervalSince(t0) * 1000
                 if let task { let r = await task.value; rec.add("index", ms: r.indexMs); applyMs += r.applyMs }
                 // build 149: "toepassen" telt ook het tekenen van de nieuwe lijst (SwiftUI rekent pas na het publiceren;
@@ -336,6 +338,9 @@ final class PlaylistService: ObservableObject {
     /// pincodescherm)? Gezet door AppState.
     var isPlaying: (() -> Bool)?
     var mayLoad: (() -> Bool)?
+    /// Build 225: zit de gebruiker in Live TV (tv-gids, zenderlijst)? Gezet door AppState. Een verversing die iets
+    /// verandert wordt daar pas gepubliceerd als hij weggaat (of na `Build225.maxPublishWait`).
+    var isLiveScreen: (() -> Bool)?
 
     /// Build 145: "Servers bijwerken?" → Nu bijwerken, of de instelling Altijd: alle servers van het account, één voor
     /// één. Eerst de open server, op de achtergrond (het "Bijwerken"-pilletje; Home blijft bruikbaar), daarna de andere.
@@ -488,7 +493,8 @@ final class PlaylistService: ObservableObject {
         if isActive { isRefreshing = true }
         defer { if isActive { isRefreshing = false } }
         var base: Library
-        if isActive { base = rawLibrary } else {
+        // build 225: een nog wachtende nieuwe lijst van deze server is de basis (anders zou de gids hem terugdraaien)
+        if isActive, let p = pendingRaw, p.source == s.id { base = p.lib } else if isActive { base = rawLibrary } else {
             guard let c = await Task.detached(priority: .utility, operation: { Self.readCache(s) }).value else {
                 return await refresh(s, showSpinner: false, ignoreHash: true)
             }
@@ -499,7 +505,7 @@ final class PlaylistService: ObservableObject {
         guard !epg.isEmpty, !Task.isCancelled else { UpdateLog.shared.save(rec.finish(.failed)); return false }
         base.epg = epg
         if isActive, source?.id == s.id {
-            if let task = setRaw(base) { _ = await task.value }
+            if let task = installRaw225(base, deferable: true) { _ = await task.value }
         }
         await writeCache(s, base)
         UpdateLog.shared.save(rec.finish(.ok))
@@ -775,13 +781,15 @@ final class PlaylistService: ObservableObject {
         let rv = rawVersion
         // dezelfde bron opnieuw gefilterd (bijv. nieuwe leeftijdsclassificaties, iCloud-sync): alleen publiceren als
         // de uitkomst anders is. Anders bouwt elk scherm (Home, collecties, Live TV) alles opnieuw op terwijl je scrolt.
-        let previous: Library? = libraryRawVersion == rv && libraryContext?.sameRules(as: ctx) == true ? library : nil
+        // build 225: ook bij een nieuwe ongefilterde lijst (verversing) de huidige uitkomst vergelijken: is er niets echt
+        // anders, dan niet opnieuw publiceren (libraryVersion/epgVersion blijven staan, schermen bouwen niets opnieuw op)
+        let previous: Library? = libraryRawVersion >= 0 && libraryContext?.sameRules(as: ctx) == true ? library : nil
         // kleine lijsten: meteen; grote lijsten: op de achtergrond
         if raw.channels.count + raw.movies.count + raw.series.count < 3000 {
             let lib = Self.apply(raw, ctx)
             FetchLog.shared.noteVisibility(s.id, Self.visibilityStats(raw, lib, ctx))
-            if let previous, Self.sameContent(previous, lib) { return nil }
-            publish(lib)
+            let change = previous.map { Self.publishChange225($0, lib) } ?? .full
+            if change != .none { publishChanged225(lib, guideOnly: change == .guideOnly) } else { noteSkippedPublish225(newRaw: libraryRawVersion != rv) }
             libraryRawVersion = rv
             libraryContext = ctx
             return nil
@@ -795,22 +803,22 @@ final class PlaylistService: ObservableObject {
         return Task {
             var timing = ApplyTiming()
             let t0 = Date()
-            let (result, vis) = await Task.detached(priority: .userInitiated) { () -> (Library?, [FetchStatus.Kind: FetchVisibility]) in
+            let (result, vis, change) = await Task.detached(priority: .userInitiated) { () -> (Library?, [FetchStatus.Kind: FetchVisibility], Build225.PublishChange) in
                 let lib = Self.apply(raw, ctx)
                 let vis = Self.visibilityStats(raw, lib, ctx)
-                if let previous, Self.sameContent(previous, lib) { return (nil, vis) }
-                return (lib, vis)
+                // build 225: vergelijken buiten de hoofdthread: niets anders = niet publiceren, alleen de gids = epgVersion
+                guard let previous else { return (lib, vis, .full) }
+                let change = Self.publishChange225(previous, lib)
+                return (change == .none ? nil : lib, vis, change)
             }.value
             timing.indexMs = Date().timeIntervalSince(t0) * 1000
             guard gen == self.filterGeneration else { return timing }   // intussen opnieuw gefilterd
             let t1 = Date()
             FetchLog.shared.noteVisibility(sid, vis)
-            if let result {
-                MainTasks.shared.run("apply") {
-                    self.publish(result)
-                    self.libraryRawVersion = rv
-                    self.libraryContext = ctx
-                }
+            MainTasks.shared.run("apply") {
+                if let result { self.publishChanged225(result, guideOnly: change == .guideOnly) } else { self.noteSkippedPublish225(newRaw: self.libraryRawVersion != rv) }
+                self.libraryRawVersion = rv
+                self.libraryContext = ctx
             }
             if self.isFiltering { self.isFiltering = false }
             timing.applyMs = Date().timeIntervalSince(t1) * 1000
@@ -1460,6 +1468,108 @@ final class PlaylistService: ObservableObject {
             if var x = lib.series.first(where: { $0.id == id }) { x.sourceID = tag; return CrossServer.Found(series: x) }
             return nil
         }.value
+    }
+
+    // MARK: build 225: niet publiceren als er niets verandert, en uitstellen tijdens Live TV of afspelen
+
+    /// Wachtende (nog niet gepubliceerde) nieuwe ongefilterde lijst van de open server
+    private struct PendingRaw225 { var source: UUID; var lib: Library; var since: Date }
+    private var pendingRaw: PendingRaw225?
+    private var pendingTimer: Task<Void, Never>?
+
+    /// Goedkope vingerafdruk van de gids: aantal zenders en programma's plus een som over tijden en tekstlengtes.
+    nonisolated static func guideFingerprint225(_ epg: [String: [EPGProgram]]) -> [Int] {
+        var programs = 0, sum = 0
+        for (k, list) in epg {
+            programs += list.count
+            sum = sum &+ k.utf8.count
+            for p in list {
+                sum = sum &+ Int(p.start.timeIntervalSince1970) &+ (31 &* Int(p.end.timeIntervalSince1970))
+                    &+ p.title.utf8.count &+ (p.description?.utf8.count ?? 0) &+ (p.image?.utf8.count ?? 0)
+            }
+        }
+        return [epg.count, programs, sum]
+    }
+
+    /// Wat verandert er tussen de gepubliceerde lijst en de nieuwe? Aantallen eerst (goedkoop), dan de inhoud van
+    /// zenders, films en series zelf (exact; wordt buiten de hoofdthread aangeroepen), en de gids via een vingerafdruk.
+    nonisolated static func publishChange225(_ a: Library, _ b: Library) -> Build225.PublishChange {
+        let sameCatalog = a.channels.count == b.channels.count && a.movies.count == b.movies.count && a.series.count == b.series.count
+            && a.channels == b.channels && a.movies == b.movies && a.series == b.series
+        let sameGuide = Self.guideFingerprint225(a.epg) == Self.guideFingerprint225(b.epg)
+        return Build225.publishChange(sameCatalog: sameCatalog, sameGuide: sameGuide)
+    }
+
+    /// Publiceren van een gefilterde lijst die echt anders is; bij alleen een nieuwe gids blijft `libraryVersion` staan
+    private func publishChanged225(_ lib: Library, guideOnly: Bool) {
+        if guideOnly {
+            epgOnlyUpdate = true
+            publish(lib)
+            epgOnlyUpdate = false
+        } else {
+            publish(lib)
+        }
+    }
+
+    /// Alleen melden bij een nieuwe ongefilterde lijst (verversing), niet bij elk opnieuw filteren
+    private func noteSkippedPublish225(newRaw: Bool) {
+        if newRaw { Build225Log.shared.note("publiceren overgeslagen (geen verschil)") }
+    }
+
+    /// De nieuwe ongefilterde lijst van een verversing in gebruik nemen. `deferable`: zit de gebruiker in Live TV of speelt
+    /// er iets, dan wachten (alleen de laatste versie) tot hij weggaat, de app naar de achtergrond gaat, of na
+    /// `Build225.maxPublishWait` (maar nooit tijdens het afspelen). Niets op het scherm (eerste keer laden) = meteen.
+    @discardableResult
+    private func installRaw225(_ lib: Library, deferable: Bool) -> Task<ApplyTiming, Never>? {
+        let pendingSince = pendingRaw.flatMap { $0.source == source?.id ? $0.since : nil }
+        if deferable, let sid = source?.id,
+           Build225.shouldDefer(hasCurrent: !library.isEmptyLibrary, playing: isPlaying?() ?? false,
+                                liveScreen: isLiveScreen?() ?? false, backgrounded: false,
+                                waited: pendingSince.map { Date().timeIntervalSince($0) } ?? 0) {
+            if pendingRaw == nil { Build225Log.shared.note("publiceren uitgesteld (Live TV of speler)") }
+            if let old = pendingRaw { OffMain.release(old.lib) }
+            pendingRaw = PendingRaw225(source: sid, lib: lib, since: pendingSince ?? Date())
+            schedulePendingCheck225()
+            return nil
+        }
+        dropPending225()
+        return setRaw(lib)
+    }
+
+    private func dropPending225() {
+        if let old = pendingRaw { OffMain.release(old.lib) }
+        pendingRaw = nil
+        pendingTimer?.cancel()
+        pendingTimer = nil
+    }
+
+    /// Een wachtende lijst toepassen als dat nu mag. Aangeroepen als het scherm of de speler verandert (AppState), bij de
+    /// achtergrond en elke 30 s zolang er iets wacht.
+    func flushPending225(backgrounded: Bool = false) {
+        guard let p = pendingRaw else { return }
+        guard source?.id == p.source else { dropPending225(); return }   // intussen een andere server
+        if Build225.shouldDefer(hasCurrent: !library.isEmptyLibrary, playing: isPlaying?() ?? false,
+                                liveScreen: isLiveScreen?() ?? false, backgrounded: backgrounded,
+                                waited: Date().timeIntervalSince(p.since)) {
+            schedulePendingCheck225()
+            return
+        }
+        pendingRaw = nil
+        pendingTimer?.cancel()
+        pendingTimer = nil
+        Build225Log.shared.note("uitgesteld publiceren toegepast")
+        _ = setRaw(p.lib)
+    }
+
+    private func schedulePendingCheck225() {
+        guard pendingTimer == nil else { return }
+        pendingTimer = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled, let self, self.pendingRaw != nil else { break }
+                self.flushPending225()
+            }
+        }
     }
 
     // MARK: build 225: ongewijzigde catalogus overslaan

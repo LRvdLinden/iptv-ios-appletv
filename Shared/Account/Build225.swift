@@ -75,6 +75,39 @@ enum Build225 {
         fnv1a("\(schema)|\(build)|\(other)|\(skip)")
     }
 
+    // MARK: 2. publiceren overslaan of uitstellen
+
+    /// Wat is er veranderd tussen de gepubliceerde lijst en de nieuwe uitkomst?
+    enum PublishChange: Equatable {
+        /// niets: niet publiceren (libraryVersion en epgVersion blijven staan)
+        case none
+        /// alleen de gids: wel publiceren, maar alleen epgVersion ophogen
+        case guideOnly
+        /// zenders, films of series zijn anders
+        case full
+    }
+
+    static func publishChange(sameCatalog: Bool, sameGuide: Bool) -> PublishChange {
+        if !sameCatalog { return .full }
+        return sameGuide ? .none : .guideOnly
+    }
+
+    /// Zo lang (seconden) wacht een verversing op het verlaten van Live TV; daarna toch toepassen (behalve tijdens afspelen)
+    static let maxPublishWait: TimeInterval = 600
+
+    /// Moet het in gebruik nemen van een nieuwe lijst wachten?
+    /// - `hasCurrent`: er staat al een lijst op het scherm (anders niets om te beschermen: meteen).
+    /// - `playing`: er speelt iets (speler of multiview): altijd wachten.
+    /// - `backgrounded`: de app gaat naar de achtergrond: nu toepassen (er wordt niets getekend).
+    /// - `liveScreen`: de gebruiker zit in Live TV of de gids: wachten tot `maxWait`.
+    static func shouldDefer(hasCurrent: Bool, playing: Bool, liveScreen: Bool, backgrounded: Bool,
+                            waited: TimeInterval, maxWait: TimeInterval = maxPublishWait) -> Bool {
+        guard hasCurrent else { return false }
+        if playing { return true }
+        if backgrounded || !liveScreen { return false }
+        return waited < maxWait
+    }
+
     // MARK: diagnoseregels
 
     /// Een anonieme diagnoseregel erbij: nieuwste onderaan, max. 12 regels van max. 80 tekens, dezelfde tekst direct

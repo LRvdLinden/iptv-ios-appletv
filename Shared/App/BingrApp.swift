@@ -253,6 +253,13 @@ final class AppState: ObservableObject {
         // build 145: servers bijwerken alleen als het hoofdscherm open is en er niets speelt
         playlists.isPlaying = { [weak self] in self?.playing != nil || self?.showMultiview == true }
         playlists.mayLoad = { [weak self] in self?.stage == .main }
+        // build 225: een verversing die iets verandert, pas publiceren als de gebruiker niet in Live TV zit of kijkt
+        playlists.isLiveScreen = { [weak self] in self?.stage == .main && self?.selectedTab == 1 }
+        $selectedTab.map { _ in () }
+            .merge(with: $playing.map { _ in () }, $showMultiview.map { _ in () }, $stage.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.playlists.flushPending225() }
+            .store(in: &bag)
         // build 179: gids en servers vanzelf verversen (per apparaat, docs/ACCOUNT.md → "Build 179")
         AutoRefresh179.shared.start(playlists: playlists)
         // build 145: de oude vernieuwtermijn wordt eenmalig "Vragen"
@@ -669,6 +676,7 @@ struct RootView: View {
         .task { await update.check() }
         .onChange(of: scenePhase) { _, p in
             if p == .active { Task { await update.check() } }
+            if p == .background { playlists.flushPending225(backgrounded: true) }   // build 225
         }
         .onChange(of: update.required) { _, r in
             if r { app.playing = nil; app.showMultiview = false }
