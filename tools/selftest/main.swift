@@ -5013,5 +5013,130 @@ do {
     eq(Build224.guideImagePixel(light: Build224.isLightModel("AppleTV11,1")), 480, "225: 4K 2e generatie: gidsplaatjes 480 px")
 }
 
+// MARK: build 226: BingrTV
+
+do {
+    let json = """
+    {"ok":true,"ttl":21600,"items":[
+     {"id":"AAA-1","title":" Noorse Kerst Lodge ","description":"Rust","cover":"https://bingrtv.bingr.online/play.php?f=c.jpg&e=1&s=ab","video":"https://bingrtv.bingr.online/play.php?f=v4k.mp4&e=1&s=cd","videoHd":"https://bingrtv.bingr.online/play.php?f=v1080.mp4&e=1&s=ef","sort":10},
+     {"id":"bbb-2","title":"Haardvuur","description":null,"cover":"https://bingrtv.bingr.online/play.php?f=c2.jpg","video":"https://bingrtv.bingr.online/play.php?f=v2.mp4","videoHd":null,"sort":20},
+     {"id":"aaa-1","title":"dubbel","cover":"https://bingrtv.bingr.online/x","video":"https://bingrtv.bingr.online/y"},
+     {"id":"ccc-3","title":"andere host","cover":"https://evil.example.com/c.jpg","video":"https://bingrtv.bingr.online/y"},
+     {"id":"ddd-4","title":"http","cover":"http://bingrtv.bingr.online/c.jpg","video":"https://bingrtv.bingr.online/y"},
+     {"id":"","title":"zonder id","cover":"https://bingrtv.bingr.online/c","video":"https://bingrtv.bingr.online/y"},
+     {"id":"eee-5","title":"","cover":"https://bingrtv.bingr.online/c","video":"https://bingrtv.bingr.online/y"}
+    ]}
+    """.data(using: .utf8)!
+    let l = Build226.parseList(json)
+    eq(l?.items.count, 2, "226: alleen geldige items, dubbele en vreemde hosts vallen weg")
+    eq(l?.items.first?.id, "aaa-1", "226: id in kleine letters")
+    eq(l?.items.first?.title, "Noorse Kerst Lodge", "226: titel getrimd")
+    eq(l?.items.last?.title, "Haardvuur", "226: volgorde van de server blijft")
+    eq(l?.items.last?.description, "", "226: geen beschrijving = leeg")
+    eq(l?.ttl, 21600, "226: ttl uit het antwoord")
+    check(l?.items.last?.videoHd == nil, "226: videoHd null = geen")
+    check(Build226.parseList(Data("{\"ok\":false}".utf8)) == nil, "226: ok:false is geen lijst")
+    check(Build226.parseList(Data("kapot".utf8)) == nil, "226: kapotte JSON is geen lijst")
+    eq(Build226.parseList(Data("{\"ok\":true,\"items\":[],\"ttl\":5}".utf8))?.ttl, 300, "226: ttl minimaal 5 minuten")
+    eq(Build226.parseList(Data("{\"ok\":true,\"items\":[]}".utf8))?.ttl, 21600, "226: zonder ttl 6 uur")
+    if let a = l?.items.first, let b = l?.items.last {
+        eq(Build226.pickVideo(a, light: false).absoluteString.contains("v4k"), true, "226: normaal de 4K-mp4")
+        eq(Build226.pickVideo(a, light: true).absoluteString.contains("v1080"), true, "226: licht apparaat de 1080p-variant")
+        eq(Build226.pickVideo(b, light: true).absoluteString.contains("v2.mp4"), true, "226: licht zonder 1080p blijft de gewone mp4")
+        eq(Build226.pickVideo(a, light: Build224.isLightModel("AppleTV6,2")).absoluteString.contains("v1080"), true, "226: Apple TV 4K 1e generatie = videoHd")
+        eq(Build226.pickVideo(a, light: Build224.isLightModel("AppleTV5,3")).absoluteString.contains("v1080"), true, "226: Apple TV HD = videoHd")
+        eq(Build226.pickVideo(a, light: Build224.isLightModel("AppleTV11,1")).absoluteString.contains("v4k"), true, "226: Apple TV 4K 2e generatie = 4K")
+    }
+}
+
+// ids
+eq(Build226.itemID("ABC-1"), "bingrtv:abc-1", "226: id van een item")
+eq(Build226.uuid(fromID: "bingrtv:abc-1"), "abc-1", "226: uuid uit een kanaal-id")
+eq(Build226.uuid(fromID: "bingrtv:abc-1:1"), "abc-1", "226: uuid uit een aflevering-id")
+eq(Build226.uuid(fromID: "xtream123"), nil as String?, "226: geen BingrTV-id")
+check(Build226.isOwnID("bingrtv:x") && !Build226.isOwnID("x-bingrtv:"), "226: isOwnID")
+check(!Build226.idPrefix.contains("|"), "226: id zonder scheidingsteken van sleutels")
+
+// zichtbaarheid
+check(Build226.isVisible(enabled: true, serverCount: 1, restrictedProfile: false, itemCount: 3), "226: aan, één server = zichtbaar")
+check(!Build226.isVisible(enabled: true, serverCount: 0, restrictedProfile: false, itemCount: 3), "226: zonder server niet")
+check(!Build226.isVisible(enabled: false, serverCount: 2, restrictedProfile: false, itemCount: 3), "226: uitgezet niet")
+check(!Build226.isVisible(enabled: true, serverCount: 2, restrictedProfile: true, itemCount: 3), "226: nooit in een kinderprofiel")
+check(!Build226.isVisible(enabled: true, serverCount: 2, restrictedProfile: false, itemCount: 0), "226: lege lijst niet")
+
+// verversen
+do {
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    check(Build226.isStale(fetchedAt: nil, ttl: 21600, now: t0), "226: nog nooit opgehaald = verversen")
+    check(!Build226.isStale(fetchedAt: t0, ttl: 21600, now: t0.addingTimeInterval(3600)), "226: na een uur nog vers")
+    check(Build226.isStale(fetchedAt: t0, ttl: 21600, now: t0.addingTimeInterval(21600 - 599)), "226: 10 minuten voor het verlopen verversen")
+    check(Build226.isStale(fetchedAt: t0, ttl: 21600, now: t0.addingTimeInterval(30000)), "226: verlopen = verversen")
+    check(Build226.isStale(fetchedAt: t0.addingTimeInterval(100), ttl: 21600, now: t0), "226: klok teruggesprongen = verversen")
+    check(!Build226.isStale(fetchedAt: t0, ttl: 300, now: t0.addingTimeInterval(30)), "226: korte ttl niet meteen verlopen")
+    eq(Build226.maxLinkRetries, 1, "226: één nieuwe poging na een verlopen link")
+}
+
+// sessieberichten
+eq(Build226.sanitizeDevice("iPhone15,2"), "iPhone15,2", "226: modelnaam blijft")
+eq(Build226.sanitizeDevice("AppleTV6,2"), "AppleTV6,2", "226: Apple TV-model blijft")
+eq(Build226.sanitizeDevice("Léon's <iPad>; DROP"), "Lons iPad DROP", "226: vreemde tekens eruit")
+eq(Build226.sanitizeDevice(""), "unknown", "226: leeg = unknown")
+eq(Build226.sanitizeDevice(String(repeating: "a", count: 90)).count, 40, "226: device hooguit 40 tekens")
+if let b = Build226.eventBody(session: "s1", item: "i1", surface: "live", platform: "tvos", device: "AppleTV14,1", seconds: 60) {
+    eq(b["action"] as? String, "event", "226: action event")
+    eq(b["seconds"] as? Int, 60, "226: seconds")
+    eq(b["platform"] as? String, "tvos", "226: platform")
+    eq(Set(b.keys), ["action", "session", "item", "surface", "platform", "device", "seconds"], "226: alleen deze velden, niets persoonlijks")
+} else { check(false, "226: eventBody ontbreekt") }
+check(Build226.eventBody(session: "s", item: "i", surface: "tv", platform: "ios", device: "x", seconds: 0) == nil, "226: onbekende surface geweigerd")
+check(Build226.eventBody(session: "s", item: "i", surface: "series", platform: "android", device: "x", seconds: 0) == nil, "226: Apple stuurt geen andere platforms")
+eq(Build226.eventBody(session: "s", item: "i", surface: "series", platform: "macos", device: "Mac14,2", seconds: -5)?["seconds"] as? Int, 0, "226: seconds nooit negatief")
+
+do {
+    var c = Build226.WatchClock()
+    check(c.needsStop, "226: start nog niet verstuurd")
+    c.sent()   // start, 0 s
+    check(!c.needsStop, "226: na de start niets te melden")
+    var sends = 0
+    for _ in 0..<59 { if c.tick(playing: true) { sends += 1 } }
+    eq(sends, 0, "226: binnen 60 s geen bericht")
+    check(c.tick(playing: true), "226: na 60 s kijktijd een bericht")
+    c.sent()
+    for _ in 0..<30 { _ = c.tick(playing: false) }
+    eq(c.seconds, 60, "226: pauze telt niet mee")
+    check(!c.needsStop, "226: niets nieuws sinds het laatste bericht")
+    for _ in 0..<10 { _ = c.tick(playing: true) }
+    check(c.needsStop, "226: bij stoppen nog een bericht met de restkijktijd")
+    eq(c.seconds, 70, "226: kijktijd 70 s")
+    var d = Build226.WatchClock()
+    var n = 0
+    for _ in 0..<185 { if d.tick(playing: true) { n += 1; d.sent() } }
+    eq(n, 3, "226: 185 s = berichten op 60, 120 en 180 s")
+}
+
+// watermerk
+do {
+    let r = Build226.videoRect(in: CGSize(width: 1920, height: 1080))
+    check(abs(Double(r.width) - (1920)) < 1e-6, "226: 16:9 op 16:9: hele breedte")
+    let f = Build226.watermarkFrame(in: CGSize(width: 1920, height: 1080))
+    check(abs(Double(f.width) - (288)) < 1e-6, "226: watermerk 15% van de breedte")
+    check(abs(Double(f.minY) - (57.6)) < 1e-6, "226: 3% van de breedte vanaf boven")
+    check(abs(Double(f.maxX) - (1920 - 57.6)) < 1e-6, "226: 3% van de breedte vanaf rechts")
+    check(abs(f.width / f.height - Build226.logoRatio) < 0.0001, "226: verhouding van het logo blijft")
+    // iPhone liggend (breder dan 16:9): het videovlak is smaller dan het scherm
+    let w = Build226.watermarkFrame(in: CGSize(width: 2400, height: 1080))
+    check(abs(Double(w.width) - (288)) < 1e-6, "226: videovlak 1920 breed in een scherm van 2400")
+    check(abs(Double(w.maxX) - (2400 / 2 + 960 - 57.6)) < 1e-6, "226: rechtsboven in het videovlak, niet in het scherm")
+    // iPhone staand: het videovlak is 16:9 in het midden
+    let p = Build226.watermarkFrame(in: CGSize(width: 390, height: 844))
+    check(abs(Double(p.width) - (390 * 0.15)) < 1e-6, "226: staand 15% van de schermbreedte")
+    check(p.minY > 844 / 2 - 390 * 9 / 16 / 2, "226: staand binnen het videovlak")
+    check(Build226.watermarkFrame(in: .zero) == .zero, "226: zonder ruimte geen watermerk")
+    check(abs(Double(Build226.watermarkOpacity) - (0.58)) < 1e-6, "226: dekking 0,58")
+}
+
+// BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
+check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

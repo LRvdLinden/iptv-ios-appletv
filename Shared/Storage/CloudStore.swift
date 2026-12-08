@@ -1155,6 +1155,7 @@ final class CloudStore: ObservableObject {
     func isFavorite(_ playlist: UUID, _ item: String) -> Bool { contains(favorites, playlist, item) }
 
     func toggleMyList(_ playlist: UUID, _ item: String) {
+        if item.hasPrefix(Build226.idPrefix) { return }   // build 226
         let found = keys(in: myList, playlist, item)
         if !found.isEmpty { myList.subtract(found) } else { myList.insert(key(playlist, item)) }
         write(myList, pk(K.myList))
@@ -1185,6 +1186,7 @@ final class CloudStore: ObservableObject {
     /// `profile`: build 97: het profiel dat aan het kijken was toen het afspelen begon (bijv. wisselen tijdens
     /// beeld-in-beeld); nil of het actieve profiel = zoals altijd.
     func setProgress(_ itemKey: String, _ entry: ProgressEntry, profile: UUID? = nil) {
+        if itemKey.contains(Build226.idPrefix) { return }   // build 226: BingrTV hoort niet in de account
         if let other = otherProfile(profile) {
             var d = profileData(other)
             d.progress[itemKey] = entry

@@ -1064,7 +1064,7 @@ final class PlayerController: ObservableObject {
     /// Na minstens een minuut kijken komt het in de kijkgeschiedenis van dit profiel.
     private var recordedHistory = false
     private func recordHistory() {
-        guard !isPreview, !recordedHistory, watchedSeconds >= 60 else { return }
+        guard !isPreview, !recordedHistory, watchedSeconds >= 60, !Build226.isOwnID(item.id) else { return }
         recordedHistory = true
         let it = item
         // build 128: de eigen server van het item (ook als dat niet de open bron is)
@@ -1076,7 +1076,8 @@ final class PlayerController: ObservableObject {
 
     private func saveProgress() {
         lastSaved = Date()
-        guard !isPreview, item.type != .live, item.channelID == nil, !item.id.contains("-cu-"), duration > 60 else { return }
+        guard !isPreview, item.type != .live, item.channelID == nil, !item.id.contains("-cu-"), duration > 60,
+              !Build226.isOwnID(item.id) else { return }
         let store = CloudStore.shared
         // build 97: voor het profiel dat keek toen het afspelen begon (niet het profiel dat nu toevallig actief is)
         let prof = playbackProfileID ?? store.activeProfileID

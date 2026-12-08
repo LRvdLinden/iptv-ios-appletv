@@ -231,6 +231,7 @@ struct HomeView: View {
         case .series:
             continueRow
             myListRows
+            BingrTVSeriesRow { s in detail = .series(s) }   // build 226: eigen content van Bingr
             forYouRow
             top10SeriesRow
             ForEach(store.activeCollections) { c in collectionRow(c) }

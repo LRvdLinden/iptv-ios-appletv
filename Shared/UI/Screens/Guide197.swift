@@ -9,6 +9,8 @@ struct GuideMenuItem197: Identifiable {
     let id: String
     let title: String
     let icon: String?
+    /// Build 226: toon het BingrTV-logo in plaats van de titel
+    var logo = false
 }
 
 /// Ronde knop in de kopregel (menu en zoeken); op de Apple TV met tv-lift bij focus
@@ -194,12 +196,13 @@ struct GuideMenu197: View {
     }
 
     private func row(_ icon: String?, _ title: String, chevron: Bool = false, check: Bool = false, on: Bool = false,
-                     enabled: Bool = true, action: @escaping () -> Void) -> some View {
+                     enabled: Bool = true, logo: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: tvScaled(12)) {
                 if let icon { Image(systemName: icon).font(.system(size: tvScaled(17), weight: .medium)).frame(width: tvScaled(26)) }
                 else { Color.clear.frame(width: tvScaled(26), height: 1) }
-                Text(title).font(.system(size: tvScaled(17), weight: on ? .bold : .medium)).lineLimit(1)
+                if logo { BingrTVLogo(height: tvScaled(20)) }
+                else { Text(title).font(.system(size: tvScaled(17), weight: on ? .bold : .medium)).lineLimit(1) }
                 Spacer(minLength: 0)
                 if check { Image(systemName: "checkmark").font(.system(size: tvScaled(15), weight: .bold)) }
                 if chevron { Image(systemName: "chevron.right").font(.system(size: tvScaled(14), weight: .bold)).foregroundStyle(Theme.secondary) }
@@ -265,7 +268,7 @@ struct GuideMenu197: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: tvScaled(2)) {
                         ForEach(groups) { g in
-                            row(g.icon, g.title, check: g.id == selected, on: g.id == selected) { pickGroup(g.id); dismiss() }
+                            row(g.icon, g.title, check: g.id == selected, on: g.id == selected, logo: g.logo) { pickGroup(g.id); dismiss() }
                                 .id(g.id)
                         }
                     }

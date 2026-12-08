@@ -34,6 +34,8 @@ enum Playables {
         p.tmdbID = s.tmdbID ?? ContentLanguage.Facts.shared.tmdbID(s.id)   // build 154: de serie, voor ids.tmdb naar Trakt
         p.year = s.year
         applyLanguage(ContentLanguage.of(s), to: &p)
+        // build 226: een aflevering van BingrTV
+        if let u = Build226.uuid(fromID: s.id) { p.bingrTV = Build226.Tag(item: u, surface: "series") }
         return p
     }
 

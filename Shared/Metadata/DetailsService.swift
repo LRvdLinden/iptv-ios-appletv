@@ -65,6 +65,8 @@ final class DetailsService: ObservableObject {
             if let r = s.rating, r > 0 { d.ratings.append(.init(source: L("Playlist"), value: String(format: "%.1f", r))) }
             if let si = await playlists.xtreamSeriesInfo(s) { merge(xtream: si, into: &d) }
         }
+        // build 226: BingrTV is eigen content: geen opzoeken bij IMDb/TMDB/Trakt
+        if Build226.isOwnID(target.id) { cache[target.id] = d; return d }
         // App Store-screenshots: alleen de demo-gegevens, geen IMDb/Trakt/TMDB
         if Screenshots.isActive {
             ScreenshotDemo.enrich(&d, target: target)

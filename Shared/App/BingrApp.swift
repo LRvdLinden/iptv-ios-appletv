@@ -83,6 +83,7 @@ struct BingrApp: App {
                 }
                 .onAppear {
                     reminders.start()
+                    BingrTVStore.shared.refreshInBackground()   // build 226: BingrTV-lijst bij elke start verversen
                     #if os(iOS)
                     ExternalDisplay.shared.start()   // extern scherm: video daar, bediening hier
                     DownloadManager.shared.start()   // downloads hervatten (build 52)

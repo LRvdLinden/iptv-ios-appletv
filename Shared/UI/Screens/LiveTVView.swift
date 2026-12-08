@@ -27,6 +27,9 @@ struct LiveTVView: View {
     @State private var shownKey: ListKey?
     /// Build 128: favorieten en recente zenders van andere servers
     @ObservedObject private var cross = CrossServer.shared
+    /// Build 226: BingrTV (eigen content van Bingr) als categorie, los van de aanbiedercatalogus
+    @ObservedObject private var bingrTV = BingrTVStore.shared
+    @AppStorage(BingrTVStore.enabledKey) private var bingrTVOn = true
     @State private var prompt: CrossServer.Prompt?
     @State private var collecting: CollectionTarget?
     @State private var offsetFor: Channel?
@@ -52,12 +55,16 @@ struct LiveTVView: View {
     static let favKey = "★", recentKey = "◷", allKey = "*", eventsKey = "\u{2301}events", collectionPrefix = "▤"
     /// Build 194: alle zenders waarvan je kunt terugkijken (over alle servers)
     static let catchupKey = "\u{2301}catchup"
+    /// Build 226: de categorie BingrTV
+    static let bingrTVKey = "\u{2301}bingrtv"
+    private var showsBingrTV: Bool { bingrTV.isVisible(enabled: bingrTVOn, store: store) }
     private var lib: Library { playlists.library }
     private var pid: UUID { playlists.source?.id ?? UUID() }
 
     private var groups: [String] {
         // uniek: een groep die toevallig zo heet als een vaste sleutel gaf een dubbele id in de ForEach
         orderedUnique([Self.allKey, Self.favKey, Self.recentKey] + (hasCatchup ? [Self.catchupKey] : []) + (events.isEmpty ? [] : [Self.eventsKey])
+            + (showsBingrTV ? [Self.bingrTVKey] : [])
             + channelCollections.map { Self.collectionPrefix + $0.id } + channelGroups)
     }
 
@@ -83,6 +90,7 @@ struct LiveTVView: View {
         case Self.allKey: return L("All channels")
         case Self.eventsKey: return L("Events")
         case Self.catchupKey: return L("Catch-up")
+        case Self.bingrTVKey: return Build226.categoryName
         default:
             if let c = collection(for: g) { return c.name }
             return g
@@ -294,6 +302,9 @@ struct LiveTVView: View {
         }
         .task(id: listKey) { await rebuildList(listKey) }
         .onChange(of: group) { _, _ in preview.stop() }
+        // build 226: BingrTV verdwijnt (uitgezet, kinderprofiel, geen server): terug naar Alle zenders
+        .onChange(of: showsBingrTV) { _, shows in if !shows && group == Self.bingrTVKey { group = Self.allKey } }
+        .task { await bingrTV.refreshIfStale() }
         // build 165: Live TV verlaten (ander tabblad) = de volgende keer weer de gids. Niet bij onDisappear: dat komt
         // ook bij het afspelen (volledig scherm) en dan hoort de gekozen lijst te blijven.
         .onChange(of: app.selectedTab) { _, t in
@@ -333,7 +344,7 @@ struct LiveTVView: View {
     /// Naam in het menu en de categoriekeuze: vaste lijsten zoals voorheen, categorieën van de server opgeschoond
     private func pickerTitle(_ g: String) -> String {
         switch g {
-        case Self.favKey, Self.recentKey, Self.allKey, Self.eventsKey, Self.catchupKey: return title(g)
+        case Self.favKey, Self.recentKey, Self.allKey, Self.eventsKey, Self.catchupKey, Self.bingrTVKey: return title(g)
         default:
             if collection(for: g) != nil { return title(g) }
             let c = CategoryName.clean(g)
@@ -374,7 +385,7 @@ struct LiveTVView: View {
     }
 
     private var guideMenu: some View {
-        GuideMenu197(groups: groups.map { GuideMenuItem197(id: $0, title: pickerTitle($0), icon: groupIcon($0)) },
+        GuideMenu197(groups: groups.map { GuideMenuItem197(id: $0, title: pickerTitle($0), icon: groupIcon($0), logo: $0 == Self.bingrTVKey) },
                      selected: searching ? nil : group,
                      currentTitle: searching ? L("Category") : pickerTitle(group),
                      currentIcon: searching ? "magnifyingglass" : groupIcon(group),
@@ -399,9 +410,13 @@ struct LiveTVView: View {
                             Button { group = g; filterText = ""; searchOpen = false } label: {
                                 HStack(spacing: 12) {
                                     Capsule().fill(group == g && !searching ? Theme.red : .clear).frame(width: 5, height: 30)
-                                    Text(title(g)).font(.system(size: 26, weight: .medium))
-                                        .foregroundStyle(group == g ? .white : Theme.secondary)
-                                        .lineLimit(1)
+                                    if g == Self.bingrTVKey {
+                                        BingrTVLogo(height: 30).opacity(group == g ? 1 : 0.7)
+                                    } else {
+                                        Text(title(g)).font(.system(size: 26, weight: .medium))
+                                            .foregroundStyle(group == g ? .white : Theme.secondary)
+                                            .lineLimit(1)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -465,7 +480,20 @@ struct LiveTVView: View {
     }
 
     @ViewBuilder private var channelAreaContent: some View {
-        if mode == .grid && visibleChannels.isEmpty {
+        if group == Self.bingrTVKey && !searching && showsBingrTV {
+            // build 226: BingrTV: eigen video's, geen gids; in de lijstweergave staat de kopregel al boven het scherm
+            VStack(alignment: .leading, spacing: 0) {
+                if mode == .grid {
+                    #if os(tvOS)
+                    guideHeaderRow.focusSection()
+                    #else
+                    guideHeaderRow
+                    #endif
+                }
+                BingrTVLiveView { item in app.play(item) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if mode == .grid && visibleChannels.isEmpty {
             // build 165: de gids is nu het startscherm; geen lege gids tijdens het samenstellen, en bij zoeken,
             // Favorieten of een lege groep dezelfde melding als in de lijst
             VStack(alignment: .leading, spacing: 0) {

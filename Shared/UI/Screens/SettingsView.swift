@@ -662,7 +662,13 @@ struct AppSettingsView: View {
             Toggle(L("Show Live TV"), isOn: $showLive)
             Toggle(L("Show Movies"), isOn: $showMovies)
             Toggle(L("Show Series"), isOn: $showSeries)
-        } header: { Text(L("Interface")) }
+            // build 226: BingrTV (eigen video's van Bingr) in Live TV en Series; standaard aan
+            if !(store.activeProfile?.strictAgeFilter ?? false) { BingrTVSettingsToggle() }
+        } header: { Text(L("Interface")) } footer: {
+            if !(store.activeProfile?.strictAgeFilter ?? false) {
+                Text(L("BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server."))
+            }
+        }
     }
 
     #if !os(tvOS)

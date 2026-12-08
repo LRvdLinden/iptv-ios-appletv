@@ -368,6 +368,8 @@ struct PlayableItem: Identifiable, Hashable {
     var replayEnd: Date? = nil
     var replayChannelID: String? = nil
     var replaySourceID: UUID? = nil
+    /// Build 226: BingrTV (eigen video van Bingr): geen server van de gebruiker, wel watermerk en sessieberichten
+    var bingrTV: Build226.Tag? = nil
 }
 
 extension PlayableItem {

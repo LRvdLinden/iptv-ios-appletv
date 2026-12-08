@@ -141,6 +141,11 @@ struct PlayerScreen: View {
             EngineView(controller: player, external: true)
                 .padding(.bottom, videoBottom179)
                 .ignoresSafeArea().allowsHitTesting(false)
+            // build 226: BingrTV: watermerk rechtsboven in het videovlak en anonieme sessieberichten
+            if player.item.bingrTV != nil {
+                BingrTVWatermark(bottomInset: videoBottom179)
+                BingrTVTracker(player: player)
+            }
             #if os(iOS)
             if external.isConnected && PlayerSettings.externalDisplay {
                 VStack(spacing: 12) {
@@ -1164,6 +1169,9 @@ struct PlayerScreen: View {
     // MARK: logica
 
     /// Callbacks die naar dit scherm verwijzen (ook na terugkeer uit beeld-in-beeld opnieuw zetten).
+    /// Build 226: hoe vaak deze sessie al met een verse BingrTV-link is herstart
+    @State private var bingrTVRetries = 0
+
     private func bind(_ it: PlayableItem) {
         player.onEnterPiP = { dismiss() }
         // build 173: slaaptimer
@@ -1254,7 +1262,7 @@ struct PlayerScreen: View {
         catchupOK = player.hasCatchup
         if it.type == .live, let cid = it.channelID { prevChannel.tuned(cid) }
         if askStartOver { askStartOverIfRunning() }
-        if it.type != .live, versionsFor != it.id {
+        if it.type != .live, it.bingrTV == nil, versionsFor != it.id {
             versionsFor = it.id
             languageVersions = []
             Task { await loadLanguageVersions(for: it) }
@@ -1273,7 +1281,10 @@ struct PlayerScreen: View {
             ownServer = nil
             BusyFallback208.hold(nil)
         } else {
-            let resolved = await playlists.resolve(it)
+            // build 226: BingrTV: altijd een verse link uit de lijst (de links verlopen), 1080p op een licht apparaat
+            let resolved: URL?
+            if let tag = it.bingrTV { resolved = await BingrTVStore.shared.playURL(for: tag, fallback: it.url) }
+            else { resolved = await playlists.resolve(it) }
             guard !player.dismissed, player.item.id == it.id, streamLimit == nil else { return }
             guard let url = resolved else { player.fail(L("No stream address available.")); return }
             PlaybackTiming.mark("stream url")
@@ -1333,7 +1344,7 @@ struct PlayerScreen: View {
     /// Build 59: beste ondertitel van OpenSubtitles in deze taal, op de achtergrond (IMDb- of TMDB-id, seizoen/aflevering
     /// en de hash van het bestand als dat kan), en meteen aanzetten met een korte melding.
     private func fetchSubtitles(_ it: PlayableItem, language lang: String) async {
-        guard player.item.id == it.id, !player.hasExternalSubtitle, !player.userPickedSubtitle else { return }
+        guard it.bingrTV == nil, player.item.id == it.id, !player.hasExternalSubtitle, !player.userPickedSubtitle else { return }
         // build 157: OpenSubtitles is Lifetime: bij Gratis stil overslaan (de koppeling blijft bewaard)
         guard EntitlementsService.shared.allows(.opensubtitles) else { return }
         // build 91: niet meer stil overslaan: zonder inlog één keer per spelersessie een melding
@@ -1615,7 +1626,7 @@ struct PlayerScreen: View {
     private func loadIntroDB() async {
         introSegs = nil
         let it = player.item
-        guard it.type == .episode, let season = it.season, let episode = it.episode else { return }
+        guard it.type == .episode, it.bingrTV == nil, let season = it.season, let episode = it.episode else { return }
         let series: Series? = playlists.library.series.first(where: { $0.id == it.seriesID })
         var tmdb: Int? = it.tmdbID ?? ContentLanguage.Facts.shared.tmdbID(it.seriesID ?? it.id) ?? series?.tmdbID
         if tmdb == nil || tmdb == 0, let s = series {
@@ -1713,7 +1724,7 @@ struct PlayerScreen: View {
 
     /// De bron van deze titel als dat de open bron is (anders onbekend: geen providercontrole).
     private func providerSource(_ it: PlayableItem) -> PlaylistSource? {
-        guard let s = playlists.source, it.sourceID == nil || it.sourceID == s.id else { return nil }
+        guard it.bingrTV == nil, let s = playlists.source, it.sourceID == nil || it.sourceID == s.id else { return nil }
         return s
     }
 
@@ -1790,7 +1801,8 @@ struct PlayerScreen: View {
     // MARK: bezette server (build 208)
 
     /// Server van een item: zijn eigen server (`sourceID`), anders de open bron.
-    private func serverOf(_ it: PlayableItem) -> PlaylistSource? { playlists.source(for: it.sourceID) }
+    /// Build 226: een BingrTV-item hoort bij geen enkele server van de gebruiker (geen bezet-controle, geen providerlimiet)
+    private func serverOf(_ it: PlayableItem) -> PlaylistSource? { it.bingrTV != nil ? nil : playlists.source(for: it.sourceID) }
 
     private enum BusyMode { case start(stopCurrent: Bool), recover }
 
@@ -1831,6 +1843,23 @@ struct PlayerScreen: View {
     /// Live: de zender is weggevallen. Bij een Xtream-server eerst controleren of de provider vol zit; dan niet blind
     /// de volgende bron proberen maar de bezet-flow (andere server of melding). Anders de gewone back-upbron.
     private func giveUp208() -> Bool {
+        // build 226: BingrTV: een verlopen link (403): één keer de lijst verversen en met de nieuwe link verder op dezelfde plek
+        if let tag = player.item.bingrTV {
+            guard bingrTVRetries < Build226.maxLinkRetries else { return false }
+            bingrTVRetries += 1
+            let old = player.url
+            Task { @MainActor in
+                _ = await BingrTVStore.shared.refresh(force: true)
+                guard !player.dismissed else { return }
+                if let u = await BingrTVStore.shared.playURL(for: tag, fallback: nil), u != old {
+                    player.item.resumeAt = player.lastGoodPosition
+                    player.start(url: u)
+                } else {
+                    player.presentGiveUpError(url: old)
+                }
+            }
+            return true
+        }
         guard player.isLive, let srv = servingFrom ?? serverOf(player.item), srv.kind == .xtream,
               player.url?.isFileURL != true else { return autoFailover() }
         Task { @MainActor in
