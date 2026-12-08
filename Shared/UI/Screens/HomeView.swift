@@ -1339,7 +1339,7 @@ struct HomeView: View {
                 out.append(ContinueItem(id: Build226.itemID(i.id), title: i.title, subtitle: L("%d min left", Int(left / 60)),
                                         artwork: i.seriesPoster, fraction: e.progress.fraction,
                                         updated: Date(timeIntervalSince1970: e.progress.updated), isMovie: false,
-                                        position: e.progress.position, bingrTV: Build226.Tag(item: i.id, surface: e.progress.surface)))
+                                        bingrTV: Build226.Tag(item: i.id, surface: e.progress.surface), position: e.progress.position))
             }
         }
         // build 151: hetzelfde item op twee servers één tegel, met de meest recente voortgang (de lijst staat op tijd)
