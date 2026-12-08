@@ -4,6 +4,22 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.8 · Build 224
+_8 december 2026_
+
+### Alle apps en de website
+
+**Nieuw**
+
+- Wissel van server direct vanuit het profielmenu: bij twee of meer servers staan al je servers in de lijst, met een vinkje bij de actieve. Zonder eerst naar Instellingen te gaan.
+
+### tvOS
+
+**Verbeterd**
+
+- Live TV is soepeler op de Apple TV HD: het live voorbeeld staat daar standaard uit (het stilstaande beeld blijft staan; aan te zetten bij "Live voorbeeld in de gids"), start na 2,5 seconde stilstaan en de gids laadt kleinere plaatjes.
+- De tv-gids tekent minder vaak opnieuw als er programma-afbeeldingen binnenkomen, waardoor het bladeren vlotter loopt.
+
 ## Versie 1.1.7 · Build 223
 _4 december 2026_
 

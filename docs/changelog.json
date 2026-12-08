@@ -1,5 +1,53 @@
 [
   {
+    "build": 224,
+    "version": "1.1.8",
+    "date": "2026-12-08",
+    "builds": {
+      "ios": 224,
+      "ipados": 224,
+      "tvos": 224,
+      "macos": 224,
+      "android": 224,
+      "androidtv": 224,
+      "web": 224,
+      "windows": 224
+    },
+    "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Wissel van server direct vanuit het profielmenu: bij twee of meer servers staan al je servers in de lijst, met een vinkje bij de actieve. Zonder eerst naar Instellingen te gaan.",
+        "en": "Switch servers right from the profile menu: with two or more servers, all your servers are listed with a checkmark on the active one, no need to go to Settings first."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos"
+        ],
+        "nl": "Live TV is soepeler op de Apple TV HD: het live voorbeeld staat daar standaard uit (het stilstaande beeld blijft staan; aan te zetten bij \"Live voorbeeld in de gids\"), start na 2,5 seconde stilstaan en de gids laadt kleinere plaatjes.",
+        "en": "Live TV runs smoother on Apple TV HD: the live preview is off by default there (the still image stays; you can turn it on under \"Live preview in the guide\"), it starts after 2.5 seconds on one channel, and the guide loads smaller images."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos"
+        ],
+        "nl": "De tv-gids tekent minder vaak opnieuw als er programma-afbeeldingen binnenkomen, waardoor het bladeren vlotter loopt.",
+        "en": "The TV guide redraws less often as program images come in, so browsing feels smoother."
+      }
+    ]
+  },
+  {
     "build": 223,
     "version": "1.1.7",
     "date": "2026-12-04",
