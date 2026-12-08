@@ -1,6 +1,6 @@
 // deno test supabase/functions/bingrtv/bingrtv_test.ts — zonder netwerk of database. De sleutel is een testwaarde.
 import { cleanPath, expiry, LINK_TTL, parseMediaUrl, plainUrl, signature, signedUrl } from "../_shared/bingrtv.ts";
-import { cleanDevice, listView, parseEvent } from "./logic.ts";
+import { cleanDevice, listView, parseEvent, shareView } from "./logic.ts";
 function eq(a: unknown, b: unknown, msg = "") {
   const x = JSON.stringify(a), y = JSON.stringify(b);
   if (x !== y) throw new Error(`${msg} verwacht ${y}, kreeg ${x}`);
@@ -156,4 +156,18 @@ Deno.test("lijst: ondertekende links, verloop 6 uur, geen paden of sleutel in he
   const text = JSON.stringify(out);
   if (text.includes(KEY) || text.includes("video_path") || text.includes("visible")) throw new Error("lekt intern veld of sleutel");
   eq(Object.keys(out.items[0]).sort(), ["cover", "description", "id", "poster", "sort", "title", "video", "videoHd"]);
+});
+
+Deno.test("share: titel, beschrijving en cover als link van 300 s, geen interne velden", async () => {
+  const now = Date.parse("2026-10-16T12:00:00Z");
+  const v = await shareView({ title: "Noorse Kerst", description: null, cover_path: "a/cover.jpg" }, KEY, now);
+  eq(Object.keys(v).sort(), ["cover", "description", "ok", "title"]);
+  eq([v.ok, v.title, v.description], [true, "Noorse Kerst", ""]);
+  const u = new URL(v.cover);
+  eq(u.origin + u.pathname, "https://bingrtv.bingr.online/play.php");
+  eq(u.searchParams.get("f"), "a/cover.jpg");
+  eq(u.searchParams.get("e"), String(1792152000 + 300));
+  eq(u.searchParams.get("s"), await signature(KEY, "a/cover.jpg", 1792152000 + 300));
+  if (JSON.stringify(v).includes(KEY) || JSON.stringify(v).includes("cover_path")) throw new Error("lekt intern veld of sleutel");
+  eq((await shareView({ title: "T", description: "Tekst", cover_path: "c.png" }, KEY, now)).description, "Tekst");
 });
