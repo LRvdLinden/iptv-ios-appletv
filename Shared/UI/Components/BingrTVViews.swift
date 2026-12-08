@@ -122,6 +122,7 @@ struct BingrTVTracker: View {
     let player: PlayerController
     @State private var current: (session: String, tag: Build226.Tag)?
     @State private var clock = Build226.WatchClock()
+    @State private var sinceSave = 0
 
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
@@ -138,12 +139,16 @@ struct BingrTVTracker: View {
                 if let tag {
                     current = (UUID().uuidString.lowercased(), tag)
                     clock = Build226.WatchClock()
+                    sinceSave = 0
                     send()   // start, 0 seconden
                 }
             }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled, current != nil else { continue }
-            if clock.tick(playing: player.isPlaying && !player.isBuffering) { send() }
+            let playing = player.isPlaying && !player.isBuffering
+            if clock.tick(playing: playing) { send() }
+            // lokale voortgang (alleen dit apparaat): elke 10 s kijktijd
+            if playing { sinceSave += 1; if sinceSave >= Build226.progressInterval { sinceSave = 0; saveLocal() } }
         }
     }
 
@@ -153,9 +158,17 @@ struct BingrTVTracker: View {
         clock.sent()
     }
 
+    /// Voortgang lokaal bewaren (nooit naar de account); bijna klaar telt als gezien
+    @MainActor private func saveLocal() {
+        guard let c = current, player.duration > 0 else { return }
+        BingrTVLocal.shared.record(item: c.tag.item, fraction: player.position, position: player.currentTime,
+                                   duration: player.duration, surface: c.tag.surface)
+    }
+
     /// Stoppen: nog een bericht als er kijktijd bij kwam sinds het laatste.
     @MainActor private func finish() {
         guard current != nil else { return }
+        saveLocal()
         if clock.needsStop { send() }
         current = nil
     }
@@ -167,5 +180,69 @@ struct BingrTVSettingsToggle: View {
     var body: some View {
         Toggle(Build226.categoryName, isOn: $enabled)
             .onChange(of: enabled) { _, on in if on { BingrTVStore.shared.refreshInBackground() } }
+    }
+}
+
+/// Een rij BingrTV met het logo en een titel (Verder kijken, Mijn lijst), alleen lokaal gevoed.
+struct BingrTVLocalRow: View {
+    enum Kind { case continueWatching, myList }
+    let kind: Kind
+    let onPlay: (PlayableItem) -> Void
+    let onOpen: (Series) -> Void
+    @ObservedObject private var tv = BingrTVStore.shared
+    @ObservedObject private var local = BingrTVLocal.shared
+    @EnvironmentObject var store: CloudStore
+    @AppStorage(BingrTVStore.enabledKey) private var enabled = true
+    @ObservedObject private var ent = EntitlementsService.shared
+
+    private var valid: Set<String> { Set(tv.items.map(\.id)) }
+
+    /// (item, voortgang) in volgorde; nil-voortgang bij Mijn lijst
+    private var entries: [(Build226.Item, Build226.Progress?)] {
+        switch kind {
+        case .continueWatching:
+            return Build226.continueList(local.state, valid: valid).compactMap { e in
+                tv.item(uuid: e.item).map { ($0, e.progress) }
+            }
+        case .myList:
+            return Build226.myListItems(local.state, valid: valid).compactMap { id in tv.item(uuid: id).map { ($0, nil) } }
+        }
+    }
+
+    var body: some View {
+        let visible = tv.isVisible(enabled: enabled, store: store)
+        let list = entries
+        if Build226.showsLocalRows(visible: visible, allowedContinue: kind == .myList || ent.allows(.continueWatching)), !list.isEmpty {
+            VStack(alignment: .leading, spacing: tvScaled(8)) {
+                HStack(spacing: tvScaled(12)) {
+                    BingrTVLogo(height: tvScaled(26))
+                    Text(kind == .continueWatching ? L("Continue watching") : L("My List"))
+                        .font(Theme.titleFont).foregroundStyle(.white).lineLimit(1)
+                }
+                .padding(.horizontal, Theme.edge)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
+                        ForEach(list, id: \.0.id) { entry in
+                            let (i, p) = entry
+                            Button {
+                                if kind == .continueWatching { onPlay(tv.playable(i, surface: p?.surface ?? "live")) }
+                                else { onOpen(tv.series(i)) }
+                            } label: {
+                                if let p { ContinueCard(title: i.title, poster: i.cover, fraction: p.fraction, caption: Build226.categoryName, newEpisodes: 0) }
+                                else { PosterCard(title: i.title, poster: i.cover) }
+                            }
+                            .cardButton()
+                        }
+                    }
+                    .padding(.horizontal, Theme.edge)
+                    #if os(tvOS)
+                    .padding(.vertical, 30)
+                    #endif
+                }
+                #if os(tvOS)
+                .scrollClipDisabled()
+                #endif
+            }
+        }
     }
 }

@@ -35,7 +35,7 @@ enum Playables {
         p.year = s.year
         applyLanguage(ContentLanguage.of(s), to: &p)
         // build 226: een aflevering van BingrTV
-        if let u = Build226.uuid(fromID: s.id) { p.bingrTV = Build226.Tag(item: u, surface: "series") }
+        if let u = Build226.uuid(fromID: s.id) { p.bingrTV = Build226.Tag(item: u, surface: "series"); BingrTVStore.applyResume(&p) }
         return p
     }
 

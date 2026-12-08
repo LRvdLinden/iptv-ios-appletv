@@ -142,6 +142,92 @@ enum Build226 {
         var needsStop: Bool { !startSent || seconds > lastSent }
     }
 
+
+    // MARK: lokale voortgang en Mijn lijst (alleen op dit apparaat)
+
+    /// BingrTV-voortgang en Mijn lijst staan alleen lokaal (UserDefaults `bingrtv.local.v1`), nooit in de account of sync.
+    static let localKey = "bingrtv.local.v1"
+    /// Voortgang bewaren: elke zoveel seconden kijktijd en bij stoppen
+    static let progressInterval = 10
+    /// Vanaf dit deel telt een item als gezien (en verdwijnt het uit Verder kijken)
+    static let watchedFraction = 0.95
+    /// Onder dit deel is er niets om op te hervatten
+    static let minFraction = 0.02
+    /// Korter dan dit (seconden) wordt niets bewaard
+    static let minDuration = 60.0
+    static let maxContinue = 20
+    static let maxWatched = 200
+
+    struct Progress: Codable, Equatable {
+        var fraction: Double
+        var position: Double      // seconden
+        var surface: String       // "live" of "series": waar het gestart is
+        var updated: Double       // timeIntervalSince1970
+    }
+
+    struct Local: Codable, Equatable {
+        var progress: [String: Progress] = [:]
+        /// Gezien (>= 95%), laatst gezien eerst
+        var watched: [String] = []
+        /// Mijn lijst: laatst toegevoegd eerst
+        var myList: [String] = []
+    }
+
+    /// Voortgang vastleggen. Onder 2% of bij een te korte video verandert er niets; vanaf 95% is het gezien (voortgang weg).
+    static func record(_ s: Local, item: String, fraction: Double, position: Double, duration: Double,
+                       surface: String, now: Date) -> Local {
+        guard duration >= minDuration, fraction.isFinite, position.isFinite, !item.isEmpty else { return s }
+        var o = s
+        if fraction >= watchedFraction {
+            o.progress[item] = nil
+            o.watched.removeAll { $0 == item }
+            o.watched.insert(item, at: 0)
+            if o.watched.count > maxWatched { o.watched = Array(o.watched.prefix(maxWatched)) }
+        } else if fraction > minFraction {
+            o.progress[item] = Progress(fraction: min(fraction, 0.9499), position: max(position, 0), surface: surface,
+                                        updated: now.timeIntervalSince1970)
+            o.watched.removeAll { $0 == item }
+        }
+        return o
+    }
+
+    /// Waar hervatten? nil = vanaf het begin (geen voortgang, of al gezien).
+    static func resume(_ s: Local, item: String) -> Progress? {
+        guard let p = s.progress[item], p.fraction > minFraction, p.fraction < watchedFraction else { return nil }
+        return p
+    }
+
+    /// Verder kijken: onafgemaakte items die nog in de lijst van de server staan, laatst bekeken eerst.
+    static func continueList(_ s: Local, valid: Set<String>, limit: Int = maxContinue) -> [(item: String, progress: Progress)] {
+        let list = s.progress.filter { valid.contains($0.key) && $0.value.fraction > minFraction && $0.value.fraction < watchedFraction }
+            .sorted { $0.value.updated != $1.value.updated ? $0.value.updated > $1.value.updated : $0.key < $1.key }
+        return list.prefix(max(limit, 0)).map { (item: $0.key, progress: $0.value) }
+    }
+
+    /// Toevoegen aan of weghalen uit Mijn lijst (lokaal).
+    static func toggleList(_ s: Local, item: String) -> Local {
+        var o = s
+        if let i = o.myList.firstIndex(of: item) { o.myList.remove(at: i) } else if !item.isEmpty { o.myList.insert(item, at: 0) }
+        return o
+    }
+
+    /// Mijn lijst zoals getoond: alleen items die nog in de lijst van de server staan.
+    static func myListItems(_ s: Local, valid: Set<String>) -> [String] { s.myList.filter { valid.contains($0) } }
+
+    /// Opruimen: alles van items die niet meer in de lijst van de server staan. Een lege lijst ruimt niets op
+    /// (een fout of een tijdelijk lege lijst mag de voortgang van de kijker niet wissen).
+    static func prune(_ s: Local, valid: Set<String>) -> Local {
+        guard !valid.isEmpty else { return s }
+        var o = s
+        o.progress = o.progress.filter { valid.contains($0.key) }
+        o.watched = o.watched.filter { valid.contains($0) }
+        o.myList = o.myList.filter { valid.contains($0) }
+        return o
+    }
+
+    /// Verder kijken en Mijn lijst van BingrTV volgen dezelfde regels als BingrTV zelf (zichtbaarheid).
+    static func showsLocalRows(visible: Bool, allowedContinue: Bool) -> Bool { visible && allowedContinue }
+
     // MARK: watermerk
 
     /// Verhouding breedte/hoogte van het logo (viewBox 9895 x 2169)

@@ -26,6 +26,8 @@ struct DetailView: View {
 
     @State private var d: TitleDetails?
     @State private var episodes: [Episode] = []
+    /// Build 226: BingrTV Mijn lijst (lokaal)
+    @ObservedObject private var bingrLocal = BingrTVLocal.shared
     @State private var season = 1
     /// build 200: seizoenkeuze met status (tv: menu onder de knop, telefoon/iPad/Mac: onderste blad)
     @State private var seasonMenuOpen = false
@@ -1769,6 +1771,8 @@ struct DetailView: View {
     }
 
     private var inMyList: Bool {
+        // build 226: BingrTV: Mijn lijst alleen lokaal op dit apparaat
+        if let u = bingrTVUUID { return bingrLocal.inMyList(u) }
         if !listKeys221.isEmpty { return true }   // build 221: ook onder een andere server-id of via Bingr Track
         guard let pid, let id = listID else { return false }
         return store.inMyList(pid, id)
@@ -1884,7 +1888,14 @@ struct DetailView: View {
         }
     }
 
+    /// Build 226: het uuid als dit een BingrTV-serie is
+    private var bingrTVUUID: String? {
+        if case .series(let s) = target { return Build226.uuid(fromID: s.id) }
+        return nil
+    }
+
     private func toggleMyList() {
+        if let u = bingrTVUUID { bingrLocal.toggleMyList(u); PlusCheckFeedback.toggled(); return }
         guard let pid, let id = listID else { return }
         let on = !inMyList
         if on {

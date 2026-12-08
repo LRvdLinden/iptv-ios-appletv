@@ -5135,6 +5135,57 @@ do {
     check(abs(Double(Build226.watermarkOpacity) - (0.58)) < 1e-6, "226: dekking 0,58")
 }
 
+// BingrTV lokaal: voortgang, gezien, Verder kijken, Mijn lijst en opruimen
+do {
+    let t0 = Date(timeIntervalSince1970: 2_000_000)
+    var st = Build226.Local()
+    eq(Build226.localKey, "bingrtv.local.v1", "226: lokale sleutel")
+    st = Build226.record(st, item: "a", fraction: 0.4, position: 400, duration: 1000, surface: "live", now: t0)
+    eq(Build226.resume(st, item: "a")?.position, 400, "226: hervatten op 400 s")
+    eq(Build226.resume(st, item: "a")?.surface, "live", "226: schermsoort bewaard")
+    check(Build226.resume(st, item: "b") == nil, "226: geen voortgang = vanaf het begin")
+    let same = Build226.record(st, item: "a", fraction: 0.01, position: 10, duration: 1000, surface: "live", now: t0)
+    eq(same, st, "226: onder 2% verandert er niets")
+    let short = Build226.record(st, item: "x", fraction: 0.5, position: 10, duration: 30, surface: "live", now: t0)
+    eq(short, st, "226: te korte video niets bewaren")
+    check(Build226.record(st, item: "a", fraction: .nan, position: 1, duration: 1000, surface: "live", now: t0) == st, "226: NaN genegeerd")
+    st = Build226.record(st, item: "b", fraction: 0.2, position: 200, duration: 1000, surface: "series", now: t0.addingTimeInterval(100))
+    let valid: Set<String> = ["a", "b", "c"]
+    eq(Build226.continueList(st, valid: valid).map { $0.item }, ["b", "a"], "226: Verder kijken: laatst bekeken eerst")
+    eq(Build226.continueList(st, valid: ["a"]).map { $0.item }, ["a"], "226: alleen items die nog in de lijst staan")
+    eq(Build226.continueList(st, valid: valid, limit: 1).count, 1, "226: limiet")
+    // bijna klaar = gezien
+    st = Build226.record(st, item: "a", fraction: 0.95, position: 950, duration: 1000, surface: "live", now: t0.addingTimeInterval(200))
+    check(Build226.resume(st, item: "a") == nil, "226: 95% = gezien, niet hervatten")
+    eq(Build226.continueList(st, valid: valid).map { $0.item }, ["b"], "226: gezien staat niet meer in Verder kijken")
+    eq(st.watched, ["a"], "226: gezien bewaard")
+    st = Build226.record(st, item: "a", fraction: 0.3, position: 300, duration: 1000, surface: "live", now: t0.addingTimeInterval(300))
+    check(st.watched.isEmpty && Build226.resume(st, item: "a") != nil, "226: opnieuw kijken haalt het gezien-label weg")
+    check(Build226.record(st, item: "a", fraction: 0.949, position: 949, duration: 1000, surface: "live", now: t0).progress["a"] != nil,
+          "226: net onder 95% is nog niet gezien")
+    // Mijn lijst
+    var m = Build226.Local()
+    m = Build226.toggleList(m, item: "a")
+    m = Build226.toggleList(m, item: "b")
+    eq(m.myList, ["b", "a"], "226: laatst toegevoegd eerst")
+    eq(Build226.myListItems(m, valid: ["a"]), ["a"], "226: Mijn lijst alleen met items uit de lijst")
+    m = Build226.toggleList(m, item: "b")
+    eq(m.myList, ["a"], "226: nog een keer = weghalen")
+    check(Build226.toggleList(m, item: "").myList == ["a"], "226: leeg id negeren")
+    // opruimen
+    st.myList = ["a", "z"]; st.watched = ["z"]
+    st.progress["z"] = Build226.Progress(fraction: 0.5, position: 1, surface: "live", updated: 1)
+    let pr = Build226.prune(st, valid: ["a", "b"])
+    check(pr.progress["z"] == nil && pr.myList == ["a"] && pr.watched.isEmpty && pr.progress["b"] != nil, "226: opruimen wat niet meer bestaat")
+    eq(Build226.prune(st, valid: []), st, "226: een lege lijst wist niets")
+    // JSON rond
+    let enc = try? JSONEncoder().encode(st)
+    check(enc.flatMap { try? JSONDecoder().decode(Build226.Local.self, from: $0) } == st, "226: lokale staat blijft gelijk na opslaan en laden")
+    check(Build226.showsLocalRows(visible: true, allowedContinue: true) && !Build226.showsLocalRows(visible: false, allowedContinue: true)
+          && !Build226.showsLocalRows(visible: true, allowedContinue: false), "226: rijen alleen als BingrTV zichtbaar is")
+    eq(Build226.progressInterval, 10, "226: voortgang elke 10 s")
+}
+
 // BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 

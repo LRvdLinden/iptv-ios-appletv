@@ -231,6 +231,7 @@ struct HomeView: View {
         case .series:
             continueRow
             myListRows
+            bingrTVLocalRows   // build 226: Verder kijken en Mijn lijst van BingrTV (alleen lokaal)
             BingrTVSeriesRow { s in detail = .series(s) }   // build 226: eigen content van Bingr
             forYouRow
             top10SeriesRow
@@ -510,8 +511,8 @@ struct HomeView: View {
 
     @ViewBuilder private func homeRow(_ key: String) -> some View {
         switch key {
-        case "continue": continueRow
-        case "mylist": myListRows
+        case "continue": continueRow; BingrTVLocalRow(kind: .continueWatching, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
+        case "mylist": myListRows; BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
         case "recent": recentRow
         case "upcoming": discoverRow(.upcoming)
         case "nowplaying": discoverRow(.cinema)   // build 152
@@ -749,6 +750,12 @@ struct HomeView: View {
         Button { collecting = CollectionTarget(item: item, title: c.name) } label: {
             Label(L("Add to collection…"), systemImage: "rectangle.stack.badge.plus")
         }
+    }
+
+    /// Build 226: BingrTV Verder kijken en Mijn lijst (lokaal op dit apparaat)
+    @ViewBuilder private var bingrTVLocalRows: some View {
+        BingrTVLocalRow(kind: .continueWatching, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
+        BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
     }
 
     @ViewBuilder private var myListRows: some View {

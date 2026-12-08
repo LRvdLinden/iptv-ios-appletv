@@ -51,6 +51,7 @@ final class BingrTVStore: ObservableObject {
             self.ttl = listing.ttl
             self.fetchedAt = Date()
             if listing.items != self.items { self.items = listing.items }
+            BingrTVLocal.shared.prune(valid: Set(listing.items.map(\.id)))   // alleen als de lijst echt binnen is
             return true
         }
         inflight = t
@@ -109,6 +110,49 @@ final class BingrTVStore: ObservableObject {
         var p = PlayableItem(id: Build226.itemID(i.id), title: i.title, subtitle: Build226.categoryName,
                              url: Build226.pickVideo(i, light: PlayerSettings.lightDevice), type: .movie, artwork: i.cover)
         p.bingrTV = Build226.Tag(item: i.id, surface: "live")
+        Self.applyResume(&p)
         return p
     }
+
+    /// Hervatten waar je gebleven was (lokale voortgang van dit apparaat)
+    static func applyResume(_ p: inout PlayableItem) {
+        guard let t = p.bingrTV, let r = BingrTVLocal.shared.resume(item: t.item) else { return }
+        p.resumeAt = r.fraction
+        p.resumeSeconds = r.position
+    }
+
+    /// Afspeelbaar item voor Verder kijken: zoals het gestart is (Live TV of Series)
+    func playable(_ i: Build226.Item, surface: String) -> PlayableItem {
+        if surface == "series", let ep = series(i).episodes.first {
+            return Playables.episode(ep, of: series(i), imdb: nil)
+        }
+        return liveItem(i)
+    }
+}
+
+/// BingrTV: voortgang, gezien en Mijn lijst, ALLEEN op dit apparaat (UserDefaults). Nooit via CloudStore, de account of sync.
+@MainActor
+final class BingrTVLocal: ObservableObject {
+    static let shared = BingrTVLocal()
+    @Published private(set) var state: Build226.Local
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: Build226.localKey),
+           let s = try? JSONDecoder().decode(Build226.Local.self, from: d) { state = s } else { state = Build226.Local() }
+    }
+
+    private func set(_ s: Build226.Local) {
+        guard s != state else { return }
+        state = s
+        if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Build226.localKey) }
+    }
+
+    func record(item: String, fraction: Double, position: Double, duration: Double, surface: String) {
+        set(Build226.record(state, item: item, fraction: fraction, position: position, duration: duration,
+                            surface: surface, now: Date()))
+    }
+    func resume(item: String) -> Build226.Progress? { Build226.resume(state, item: item) }
+    func prune(valid: Set<String>) { set(Build226.prune(state, valid: valid)) }
+    func inMyList(_ item: String) -> Bool { state.myList.contains(item) }
+    func toggleMyList(_ item: String) { set(Build226.toggleList(state, item: item)) }
 }
