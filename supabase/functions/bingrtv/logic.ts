@@ -35,15 +35,15 @@ export function parseEvent(b: unknown): EventIn | null {
 }
 
 export type ItemRow = {
-  id: string; title: string; description: string | null; video_path: string; cover_path: string; video_hd_path: string | null; sort: number;
+  id: string; title: string; description: string | null; video_path: string; cover_path: string; video_hd_path: string | null; poster_path?: string | null; sort: number;
 };
-export type ItemOut = { id: string; title: string; description: string; cover: string; video: string; videoHd: string | null; sort: number };
+export type ItemOut = { id: string; title: string; description: string; cover: string; poster: string | null; video: string; videoHd: string | null; sort: number };
 
 /** Rij uit bingrtv_items -> item met ondertekende links (alle drie met hetzelfde verloop). */
 export async function itemView(r: ItemRow, key: string, exp: number): Promise<ItemOut> {
   return {
     id: r.id, title: r.title, description: r.description ?? "",
-    cover: await signedUrl(key, r.cover_path, exp), video: await signedUrl(key, r.video_path, exp),
+    cover: await signedUrl(key, r.cover_path, exp), poster: r.poster_path ? await signedUrl(key, r.poster_path, exp) : null, video: await signedUrl(key, r.video_path, exp),
     videoHd: r.video_hd_path ? await signedUrl(key, r.video_hd_path, exp) : null, sort: r.sort,
   };
 }

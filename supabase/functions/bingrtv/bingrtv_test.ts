@@ -130,7 +130,7 @@ Deno.test("cleanDevice: alleen letters, cijfers, spatie en , . - _", () => {
 Deno.test("lijst: ondertekende links, verloop 6 uur, geen paden of sleutel in het antwoord", async () => {
   const now = Date.parse("2026-10-16T12:00:00Z");
   const rows = [
-    { id: "00000000-0000-4000-8000-0000000000a1", title: "Een", description: null, video_path: "a/een_4k.mp4", cover_path: "a/een.jpg", video_hd_path: "a/een_1080.mp4", sort: 10 },
+    { id: "00000000-0000-4000-8000-0000000000a1", title: "Een", description: null, video_path: "a/een_4k.mp4", cover_path: "a/een.jpg", video_hd_path: "a/een_1080.mp4", poster_path: "a/een_poster.jpg", sort: 10 },
     { id: "00000000-0000-4000-8000-0000000000a2", title: "Twee", description: "Tekst", video_path: "a/twee.mp4", cover_path: "a/twee.webp", video_hd_path: null, sort: 20 },
   ];
   const out = await listView(rows, KEY, now);
@@ -139,6 +139,9 @@ Deno.test("lijst: ondertekende links, verloop 6 uur, geen paden of sleutel in he
   eq(out.items.map((i) => i.id), [rows[0].id, rows[1].id]);
   eq(out.items[0].description, "");
   eq(out.items[1].videoHd, null);
+  eq(out.items[1].poster, null);
+  eq(new URL(out.items[0].poster!).searchParams.get("f"), "a/een_poster.jpg");
+  eq(new URL(out.items[0].poster!).searchParams.get("s"), await signature(KEY, "a/een_poster.jpg", 1792152000 + 21600));
   const exp = 1792152000 + 21600;
   for (const [i, row] of out.items.entries()) {
     for (const [field, path] of [["video", rows[i].video_path], ["cover", rows[i].cover_path]] as const) {
@@ -152,5 +155,5 @@ Deno.test("lijst: ondertekende links, verloop 6 uur, geen paden of sleutel in he
   eq(new URL(out.items[0].videoHd!).searchParams.get("f"), "a/een_1080.mp4");
   const text = JSON.stringify(out);
   if (text.includes(KEY) || text.includes("video_path") || text.includes("visible")) throw new Error("lekt intern veld of sleutel");
-  eq(Object.keys(out.items[0]).sort(), ["cover", "description", "id", "sort", "title", "video", "videoHd"]);
+  eq(Object.keys(out.items[0]).sort(), ["cover", "description", "id", "poster", "sort", "title", "video", "videoHd"]);
 });

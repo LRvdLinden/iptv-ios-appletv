@@ -14,6 +14,11 @@ insert into public.bingrtv_items (id, title, video_path, cover_path) values
   ('00000000-0000-4000-8000-0000000000a2', 'Test twee', 'a/twee.mp4', 'a/twee.jpg');
 select pg_temp.ok((select visible and sort = 100 and video_hd_path is null from public.bingrtv_items where title = 'Test een'), 'standaardwaarden');
 
+-- poster optioneel (kolom bestaat, standaard null) en idempotent toe te voegen
+select pg_temp.ok((select poster_path is null from public.bingrtv_items where title = 'Test een'), 'poster standaard null');
+update public.bingrtv_items set poster_path = 'a/een_poster.jpg' where title = 'Test een';
+select pg_temp.ok((select poster_path = 'a/een_poster.jpg' from public.bingrtv_items where title = 'Test een'), 'poster bewaard');
+
 -- eerste melding: seconds 0
 select pg_temp.ok(public.bingr_bingrtv_event('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-0000000000a1', 'live', 'ios', 'iPhone 15', 0), 'start');
 select pg_temp.ok((select seconds = 0 from public.bingrtv_events), 'seconds 0');

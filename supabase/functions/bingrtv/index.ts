@@ -1,6 +1,6 @@
 // BingrTV (build 226): eigen video's van Bingr op https://bingrtv.bingr.online. Contract: build 226 (CONTRACT.md van de build).
 // Openbaar (geen account; verify_jwt uit, zoals status), POST JSON met header `apikey`:
-//   {action:"list"}  -> {ok:true, items:[{id, title, description, cover, video, videoHd|null, sort}], ttl:21600}
+//   {action:"list"}  -> {ok:true, items:[{id, title, description, cover, poster|null, video, videoHd|null, sort}], ttl:21600}
 //        alleen zichtbare items, sort oplopend, dan created_at aflopend. cover/video/videoHd zijn ondertekende links naar
 //        bingrtv.bingr.online/play.php (6 uur geldig, HMAC-SHA256 met het function-secret BINGRTV_KEY; nooit gelogd).
 //        Zonder sleutel: 503 {ok:false, error:"not_configured"}.
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
   if (key.length < MIN_KEY) return json({ ok: false, error: "not_configured" }, 503);
   if (await limited(req)) return json({ ok: false, error: "rate_limited" }, 429);
   const { data, error } = await db.from("bingrtv_items")
-    .select("id,title,description,video_path,cover_path,video_hd_path,sort")
+    .select("id,title,description,video_path,cover_path,poster_path,video_hd_path,sort")
     .eq("visible", true).order("sort", { ascending: true }).order("created_at", { ascending: false }).limit(500);
   if (error) { console.error("bingrtv list", error.code ?? "fout"); return json({ ok: false, error: "unavailable" }, 503); }
   return json(await listView((data ?? []) as ItemRow[], key));

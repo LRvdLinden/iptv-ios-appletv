@@ -6890,6 +6890,8 @@ create table if not exists public.bingrtv_items (
 );
 alter table public.bingrtv_items enable row level security;
 revoke all on public.bingrtv_items from anon, authenticated;
+-- poster (2:3, optioneel, voor Series; cover blijft 16:9 voor Live TV)
+alter table public.bingrtv_items add column if not exists poster_path text;
 create index if not exists bingrtv_items_list_idx on public.bingrtv_items (sort, created_at desc);
 
 create table if not exists public.bingrtv_events (
