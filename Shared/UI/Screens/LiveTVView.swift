@@ -488,7 +488,7 @@ struct LiveTVView: View {
             #if os(tvOS)
             HStack(alignment: .top, spacing: 40) {
                 channelList
-                if PlayerSettings.previewEnabled { LivePreviewPane().frame(width: 560) }
+                if PlayerSettings.previewPaneVisible { LivePreviewPane().frame(width: 560) }
             }
             #else
             channelList.overlay(alignment: .bottomTrailing) { FloatingChannelPreview(onPlay: { play($0) }) }

@@ -766,8 +766,11 @@ final class StateSync {
         shared["categorySort"] = d.string(forKey: "category.sort") ?? "standard"
         apple["traktOAuthHost"] = TraktOAuth.primary   // build 206: altijd auth.trakt.tv (api.trakt.tv is alleen een terugval)
         apple["zapDelay"] = PlayerSettings.zapDelay
-        apple["channelPreview"] = PlayerSettings.previewEnabled
-        apple["guidePreview"] = PlayerSettings.guidePreviewMode.rawValue
+        // build 224: Apple TV HD zonder eigen keuze stuurt de lichte standaard (Nooit) niet naar andere apparaten
+        if Build224.sendsModeToAccount(light: PlayerSettings.lightDevice, hasOwnChoice: PlayerSettings.hasOwnPreviewChoice) {
+            apple["channelPreview"] = PlayerSettings.previewEnabled
+            apple["guidePreview"] = PlayerSettings.guidePreviewMode.rawValue
+        }
         apple["matchFrameRate"] = PlayerSettings.matchFrameRate
         apple["nasServers"] = NASServer.load().map { s -> [String: Any] in
             ["id": s.id.uuidString, "name": s.name, "host": s.host, "share": s.share, "username": s.username,
@@ -908,9 +911,14 @@ final class StateSync {
         if d.string(forKey: "trakt.oauthHost") != nil { d.removeObject(forKey: "trakt.oauthHost") }
         if let v = (apple["zapDelay"] as? NSNumber)?.doubleValue, PlayerSettings.zapDelays.contains(v),
            v != PlayerSettings.zapDelay { d.set(v, forKey: PlayerSettings.zapDelayKey) }
-        if let v = apple["channelPreview"] as? Bool { setIfChanged(v, PlayerSettings.previewKey) }
+        // build 224: Apple TV HD zonder eigen keuze neemt de standaard "Alleen wifi" van andere apparaten niet over
+        let ownPreviewChoice = PlayerSettings.hasOwnPreviewChoice
+        if !PlayerSettings.lightDevice || ownPreviewChoice, let v = apple["channelPreview"] as? Bool {
+            setIfChanged(v, PlayerSettings.previewKey)
+        }
         // build 164: Altijd / Alleen wifi / Nooit (oudere apps sturen alleen channelPreview)
-        if let raw = apple["guidePreview"] as? String, let m = GuidePreviewMode164(rawValue: raw) {
+        if let raw = apple["guidePreview"] as? String, let m = GuidePreviewMode164(rawValue: raw),
+           Build224.acceptsSyncedMode(light: PlayerSettings.lightDevice, hasOwnChoice: ownPreviewChoice, incoming: m) {
             setIfChanged(m.rawValue, GuidePreviewMode164.key)
         }
         if let v = apple["matchFrameRate"] as? Bool { setIfChanged(v, PlayerSettings.matchKey) }

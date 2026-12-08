@@ -27,10 +27,22 @@ enum PlayerSettings {
     static let previewKey = "live.preview"
     static var previewEnabled: Bool { guidePreviewMode != .never }
 
+    /// Build 224: Apple TV HD (AppleTV5,3) krijgt de lichte modus (zie `Build224`)
+    static let lightDevice: Bool = Build224.isLightModel(AppDevice.identifier)
+    /// Build 224: heeft de gebruiker zelf een keuze gemaakt voor "Live voorbeeld in de gids"?
+    static var hasOwnPreviewChoice: Bool {
+        UserDefaults.standard.string(forKey: GuidePreviewMode164.key).flatMap(GuidePreviewMode164.init(rawValue:)) != nil
+    }
+    /// Build 224: vak naast de zenderlijst tonen (Apple TV)
+    static var previewPaneVisible: Bool {
+        Build224.showsPreviewPane(mode: guidePreviewMode, light: lightDevice, hasOwnChoice: hasOwnPreviewChoice)
+    }
+
     /// Build 164: "Live voorbeeld in de gids": Altijd, Alleen wifi (standaard) of Nooit.
     static var guidePreviewMode: GuidePreviewMode164 {
         GuidePreviewMode164.resolve(stored: UserDefaults.standard.string(forKey: GuidePreviewMode164.key),
-                                    legacyPreview: UserDefaults.standard.object(forKey: previewKey) as? Bool)
+                                    legacyPreview: UserDefaults.standard.object(forKey: previewKey) as? Bool,
+                                    light: lightDevice)
     }
     static func setGuidePreviewMode(_ m: GuidePreviewMode164) {
         UserDefaults.standard.set(m.rawValue, forKey: GuidePreviewMode164.key)
@@ -179,7 +191,14 @@ final class ChannelPreview: ObservableObject {
         releaseTask?.cancel()   // build 177: de focus kwam terug of ging naar een andere kaart
         releaseTask = nil
         ScrollActivity.shared.touch()   // focus gaat door de lijst: ander zwaar werk even laten wachten
-        guard let c, allowed(userInitiated: userInitiated) else { return }
+        guard let c else { return }
+        guard allowed(userInitiated: userInitiated) else {
+            // build 224 (Apple TV HD, standaard Nooit): het vak naast de lijst toont het logo van de gekozen zender
+            if !handoff, Build224.showsStillInPane(light: PlayerSettings.lightDevice, hasOwnChoice: PlayerSettings.hasOwnPreviewChoice) {
+                showBlocked(c)
+            }
+            return
+        }
         let now = Date()
         let scrolling = now.timeIntervalSince(lastSelect) < Self.scrollGap
         lastSelect = now
@@ -189,7 +208,8 @@ final class ChannelPreview: ObservableObject {
         }
         if channel?.id == c.id && !suspended && !blocked { return }   // speelt al
         if self.floating != floating { self.floating = floating }
-        let wait = delay
+        // build 224: op Apple TV HD start het voorbeeld pas na 2,5 s stilstaan
+        let wait = Build224.previewDelay(base: delay, light: PlayerSettings.lightDevice)
         if scrolling && delay > 0 {
             // snel scrollen: niet decoderen terwijl de lijst beweegt; starten zodra de focus even rust
             suspend(showing: c)

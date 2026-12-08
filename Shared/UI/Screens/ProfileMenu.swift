@@ -29,6 +29,8 @@ enum ProfileMenuAction {
     case refreshServers
     /// Build 173: het categorieënoverzicht (op de iPhone staat Sport in de tabbalk op de plek van Categorieën)
     case categories
+    /// Build 224: een andere server van het actieve profiel kiezen (zoals Instellingen > Servers)
+    case server(PlaylistSource)
 }
 
 /// Profielmenu achter de avatar: andere profielen (direct wisselen, met pincode als die er is),
@@ -38,6 +40,7 @@ struct ProfileMenuButton<MenuLabel: View>: View {
     let label: () -> MenuLabel
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: CloudStore
+    @EnvironmentObject var playlists: PlaylistService
     @ObservedObject private var account = AccountService.shared
     /// Build 146: ongelezen supportantwoorden (bolletje op de avatar, aantal bij Support)
     @ObservedObject private var support = SupportCenter.shared
@@ -55,6 +58,11 @@ struct ProfileMenuButton<MenuLabel: View>: View {
     private var signedIn: Bool { Secrets.accountsConfigured && account.isSignedIn }
     /// Build 146: "Servers vernieuwen" (niet bij een kinderprofiel)
     private var canRefresh: Bool { !(store.activeProfile?.kids ?? false) && !store.playlists.isEmpty }
+    /// Build 224: alle servers van het account (voor elk profiel dezelfde lijst, zoals Instellingen > Servers), alleen bij
+    /// 2 of meer en niet in een kinderprofiel
+    private var serverChoices: [PlaylistSource] {
+        Build224.showsServerList(serverCount: store.playlists.count, kids: store.activeProfile?.kids ?? false) ? store.playlists : []
+    }
     private var supportTitle: String { support.unread > 0 ? "\(L("Support")) (\(support.unread))" : L("Support") }
 
     /// Avatar met een rood bolletje bij ongelezen supportantwoorden
@@ -90,7 +98,7 @@ struct ProfileMenuButton<MenuLabel: View>: View {
         Button { showMenu = true } label: { badgedLabel }
             .plainTVButton()
             .sheet(isPresented: $showMenu) {
-                TVProfileMenu(others: others, canManage: store.isMainOrSolo && !store.profiles.isEmpty,
+                TVProfileMenu(others: others, servers: serverChoices, activeServer: playlists.source?.id, canManage: store.isMainOrSolo && !store.profiles.isEmpty,
                               signedIn: signedIn, canRefresh: canRefresh, supportTitle: supportTitle) { action in
                     showMenu = false
                     // eerst het menu laten sluiten, dan pas een volgend scherm (pincode, bevestiging) tonen
@@ -109,6 +117,16 @@ struct ProfileMenuButton<MenuLabel: View>: View {
                     ForEach(others) { p in
                         Button { perform(.profile(p)) } label: {
                             Label { Text(p.name) } icon: { ProfileMenuImage.image(for: p, store: store) }
+                        }
+                    }
+                }
+            }
+            if !serverChoices.isEmpty {
+                // build 224: servers van dit profiel, vinkje bij de actieve; één tik = wisselen
+                Section(L("Servers")) {
+                    ForEach(serverChoices) { src in
+                        Button { perform(.server(src)) } label: {
+                            Label(src.name, systemImage: src.id == playlists.source?.id ? "checkmark" : src.kind.symbol)
                         }
                     }
                 }
@@ -160,6 +178,11 @@ struct ProfileMenuButton<MenuLabel: View>: View {
         case .support: app.showMyBingr(.support)
         case .signOut: KidsGate.shared.require { confirmSignOut = true }
         case .categories: showCategories = true
+        case .server(let src):
+            // zoals Instellingen > Servers: alleen wisselen als het een andere server is; `open` bewaart de keuze
+            // (hoofdprofiel: gesynct als actieve server; subprofiel: lokaal) en laadt de server met de startregels
+            if Build224.shouldSwitch(tapped: src.id, active: playlists.source?.id),
+               !(store.activeProfile?.kids ?? false) { app.open(src) }
         case .refreshServers:
             // zoals de knop Vernieuwen: alle servers één voor één, op de achtergrond met het "Bijwerken"-pilletje
             guard canRefresh else { return }
@@ -207,6 +230,9 @@ enum ProfileMenuImage {
 /// Apple TV: profielmenu als focusbaar scherm (afstandsbediening: omhoog/omlaag, Menu = terug).
 private struct TVProfileMenu: View {
     let others: [ViewerProfile]
+    /// Build 224: servers van het account (leeg = geen lijst) en de actieve
+    let servers: [PlaylistSource]
+    let activeServer: UUID?
     let canManage: Bool
     let signedIn: Bool
     let canRefresh: Bool
@@ -240,6 +266,14 @@ private struct TVProfileMenu: View {
                 .focusSection()
             }
             VStack(spacing: 10) {
+                if !servers.isEmpty {
+                    Text(L("Servers")).font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28)
+                    ForEach(servers) { src in
+                        row(src.name, src.id == activeServer ? "checkmark" : src.kind.symbol, .server(src))
+                    }
+                    Divider().padding(.vertical, 6)
+                }
                 row(L("Categories"), "square.grid.2x2", .categories)   // build 173
                 if canRefresh { row(L("Refresh servers"), "arrow.clockwise", .refreshServers) }
                 row(L("Switch profile"), "person.2", .switchProfile).focused($focus, equals: .first)

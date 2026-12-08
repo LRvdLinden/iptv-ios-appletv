@@ -123,9 +123,10 @@ enum GuidePreviewMode164: String, CaseIterable, Equatable {
     static let `default`: GuidePreviewMode164 = .wifi
 
     /// Bewaarde waarde lezen. Zonder eigen keuze: de oude schakelaar "Zendervoorbeeld" (`live.preview`) uit = Nooit.
-    static func resolve(stored: String?, legacyPreview: Bool?) -> GuidePreviewMode164 {
+    /// Build 224: op Apple TV HD (`light`) is de standaard zonder eigen keuze Nooit; een bewaarde keuze blijft gelden.
+    static func resolve(stored: String?, legacyPreview: Bool?, light: Bool = false) -> GuidePreviewMode164 {
         if let s = stored, let m = GuidePreviewMode164(rawValue: s) { return m }
-        if legacyPreview == false { return .never }
+        if legacyPreview == false || light { return .never }
         return .default
     }
 

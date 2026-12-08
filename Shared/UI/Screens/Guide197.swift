@@ -103,9 +103,16 @@ struct ProgramArt197: View {
     @State private var image: CGImage?
     @State private var failedURL: URL?
     /// Build 198: zonder afbeelding in de EPG een afbeelding via TMDB (zie ProgramArt198)
-    @ObservedObject private var fallback = ProgramArt198.shared
+    /// Build 224: niet meer als `@ObservedObject` (dan tekende elke kaart bij elke nieuwe TMDB-afbeelding opnieuw);
+    /// `tmdbURL` verandert alleen als er voor déze kaart iets bij komt.
+    private let fallback = ProgramArt198.shared
+    @State private var tmdbURL: URL?
+    private let pixel = Build224.guideImagePixel(light: PlayerSettings.lightDevice)
 
-    private var url: URL? { Build197.programImageURL(program?.image) ?? fallback.url(for: program) }
+    private var url: URL? {
+        _ = tmdbURL
+        return Build197.programImageURL(program?.image) ?? fallback.url(for: program)
+    }
 
     var body: some View {
         Group {
@@ -118,9 +125,9 @@ struct ProgramArt197: View {
                     }
                     .clipped()
                     .task(id: u) {
-                        if let hit = ImagePipeline.shared.cached(u, maxPixel: 480) { image = hit; return }
+                        if let hit = ImagePipeline.shared.cached(u, maxPixel: pixel) { image = hit; return }
                         image = nil
-                        let loaded = await ImagePipeline.shared.load(u, maxPixel: 480)
+                        let loaded = await ImagePipeline.shared.load(u, maxPixel: pixel)
                         guard !Task.isCancelled else { return }
                         if let loaded { image = loaded } else { failedURL = u }
                     }
@@ -129,6 +136,10 @@ struct ProgramArt197: View {
             }
         }
         // build 198: elke minuut verspringt het Nu-programma; de afbeelding wordt alleen gezocht zolang de kaart in beeld is
+        .onReceive(fallback.$version) { _ in
+            let u = fallback.url(for: program)
+            if u != tmdbURL { tmdbURL = u }
+        }
         .task(id: program?.id) { fallback.want(program) }
         .onDisappear { fallback.drop(program) }
     }

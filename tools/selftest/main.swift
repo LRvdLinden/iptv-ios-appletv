@@ -4835,5 +4835,58 @@ do {
           "222: zonder recht blijft het scherm (build 201)")
 }
 
+// MARK: build 224: serverlijst in het profielmenu en lichte modus (Apple TV HD)
+
+do {
+    check(!Build224.showsServerList(serverCount: 0, kids: false), "224: geen servers geen lijst")
+    check(!Build224.showsServerList(serverCount: 1, kids: false), "224: één server geen lijst")
+    check(Build224.showsServerList(serverCount: 2, kids: false), "224: twee servers wel een lijst")
+    check(!Build224.showsServerList(serverCount: 3, kids: true), "224: kinderprofiel geen lijst")
+    let a = UUID(), b = UUID()
+    check(Build224.shouldSwitch(tapped: b, active: a), "224: andere server wisselt")
+    check(!Build224.shouldSwitch(tapped: a, active: a), "224: actieve server wisselt niet")
+    check(Build224.shouldSwitch(tapped: a, active: nil), "224: zonder actieve server wisselt het wel")
+
+    check(Build224.isLightModel("AppleTV5,3"), "224: Apple TV HD is licht")
+    check(Build224.isLightModel(" AppleTV5,3\n"), "224: spaties tellen niet")
+    check(!Build224.isLightModel("AppleTV6,2") && !Build224.isLightModel("AppleTV11,1") && !Build224.isLightModel("AppleTV14,1"),
+          "224: Apple TV 4K is niet licht")
+    check(!Build224.isLightModel("iPhone15,2") && !Build224.isLightModel("") && !Build224.isLightModel("Mac14,2"),
+          "224: andere apparaten niet licht")
+    eq(Build224.previewDelay(base: 1.0, light: true), 2.5, "224: voorbeeld op HD na 2,5 s (van 1,0)")
+    eq(Build224.previewDelay(base: 1.2, light: true), 2.5, "224: voorbeeld op HD na 2,5 s (van 1,2)")
+    eq(Build224.previewDelay(base: 4.0, light: true), 4.0, "224: een langere wachttijd blijft")
+    eq(Build224.previewDelay(base: 0, light: true), 0, "224: direct (na een tik) blijft direct")
+    eq(Build224.previewDelay(base: 1.0, light: false), 1.0, "224: andere modellen ongewijzigd")
+    eq(Build224.guideImagePixel(light: false), 480, "224: gidsplaatjes normaal 480")
+    check(Build224.guideImagePixel(light: true) < 480, "224: gidsplaatjes op HD kleiner")
+
+    // standaard: zonder eigen keuze Nooit op HD, anders Alleen wifi; een bewaarde keuze blijft gelden
+    check(GuidePreviewMode164.resolve(stored: nil, legacyPreview: nil, light: true) == .never, "224: HD standaard Nooit")
+    check(GuidePreviewMode164.resolve(stored: nil, legacyPreview: true, light: true) == .never, "224: HD standaard Nooit (oude schakelaar aan)")
+    check(GuidePreviewMode164.resolve(stored: "wifi", legacyPreview: nil, light: true) == .wifi, "224: HD met gekozen Alleen wifi")
+    check(GuidePreviewMode164.resolve(stored: "always", legacyPreview: false, light: true) == .always, "224: HD met gekozen Altijd")
+    check(GuidePreviewMode164.resolve(stored: nil, legacyPreview: nil, light: false) == .wifi, "224: andere modellen standaard Alleen wifi")
+    check(GuidePreviewMode164.resolve(stored: nil, legacyPreview: nil) == .wifi, "224: zonder light-argument ongewijzigd")
+    check(GuidePreviewMode164.resolve(stored: nil, legacyPreview: false, light: false) == .never, "224: oude schakelaar uit blijft Nooit")
+
+    // sync
+    check(!Build224.sendsModeToAccount(light: true, hasOwnChoice: false), "224: HD zonder keuze stuurt niets")
+    check(Build224.sendsModeToAccount(light: true, hasOwnChoice: true), "224: HD met keuze stuurt wel")
+    check(Build224.sendsModeToAccount(light: false, hasOwnChoice: false), "224: andere modellen sturen altijd")
+    check(!Build224.acceptsSyncedMode(light: true, hasOwnChoice: false, incoming: .wifi), "224: HD neemt standaard van anderen niet over")
+    check(Build224.acceptsSyncedMode(light: true, hasOwnChoice: false, incoming: .always), "224: HD neemt een gekozen Altijd over")
+    check(Build224.acceptsSyncedMode(light: true, hasOwnChoice: true, incoming: .wifi), "224: HD met eigen keuze volgt de sync")
+    check(Build224.acceptsSyncedMode(light: false, hasOwnChoice: false, incoming: .wifi), "224: andere modellen volgen de sync")
+
+    // vak naast de lijst
+    check(Build224.showsPreviewPane(mode: .never, light: true, hasOwnChoice: false), "224: HD standaard Nooit houdt het vak")
+    check(!Build224.showsPreviewPane(mode: .never, light: true, hasOwnChoice: true), "224: HD bewust Nooit zonder vak (zoals voorheen)")
+    check(!Build224.showsPreviewPane(mode: .never, light: false, hasOwnChoice: false), "224: andere modellen Nooit zonder vak")
+    check(Build224.showsPreviewPane(mode: .wifi, light: false, hasOwnChoice: true), "224: Alleen wifi toont het vak")
+    check(Build224.showsStillInPane(light: true, hasOwnChoice: false) && !Build224.showsStillInPane(light: true, hasOwnChoice: true)
+          && !Build224.showsStillInPane(light: false, hasOwnChoice: false), "224: logo in het vak alleen op HD zonder keuze")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

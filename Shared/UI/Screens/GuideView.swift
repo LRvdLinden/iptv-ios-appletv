@@ -902,8 +902,6 @@ private struct TVColumn: View {
     let programs: [EPGProgram]
     let now: Date
     var focus: FocusState<String?>.Binding
-    /// Build 198: de kaart tekent opnieuw als er een programma-afbeelding via TMDB bij komt
-    @ObservedObject private var art = ProgramArt198.shared
 
     private var width: CGFloat { TVGuide.columnWidth }
     /// Build 212: vergroting van tekst en logo's (grotere kolom)
@@ -1014,8 +1012,8 @@ private struct TVColumn: View {
     /// "Nu"-chip en de voortgang; daaronder de tijd in rood en de titel. Focus = tv-lift, witte rand en schaduw; na
     /// ±1 s live zonder geluid (het voorbeeld komt dan over de afbeelding); OK = volledig scherm.
     private func nowCard(_ p: EPGProgram?, key: String) -> some View {
-        let hasArt = Build197.programImageURL(p?.image) != nil || art.url(for: p) != nil
-        return Button { guide.fullscreen(channel) } label: {
+        // build 224: alleen de Nu-kaart (niet de hele kolom) tekent opnieuw als er een afbeelding bij komt (ArtGate224)
+        return ArtGate224(program: p) { hasArt in Button { guide.fullscreen(channel) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 GuideLiveImage(channel: channel, plainLogo: true, program: p)
                     .frame(width: width, height: (width * 9 / 16).rounded())
@@ -1051,6 +1049,27 @@ private struct TVColumn: View {
         .buttonStyle(TVLiftStyle(scale: 1.06, dimWhenIdle: false))
         .focused(focus, equals: key)
         .padding(.vertical, 4)
+        }
+    }
+}
+
+/// Build 198/224: geeft aan of een programma een afbeelding heeft (uit de EPG of via TMDB). Volgt `ProgramArt198` niet
+/// als `@ObservedObject` (dat tekende de hele kolom bij elke gevonden afbeelding opnieuw), maar werkt alleen bij als het
+/// antwoord voor dít programma verandert.
+private struct ArtGate224<Content: View>: View {
+    let program: EPGProgram?
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var tmdb = false
+
+    private var current: Bool { ProgramArt198.shared.url(for: program) != nil }
+
+    var body: some View {
+        content(Build197.programImageURL(program?.image) != nil || tmdb || current)
+            .onReceive(ProgramArt198.shared.$version.dropFirst()) { _ in
+                let c = current
+                if c != tmdb { tmdb = c }
+            }
+            .onChange(of: program?.id) { _, _ in tmdb = current }
     }
 }
 #endif
