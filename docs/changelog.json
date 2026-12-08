@@ -1,19 +1,66 @@
 [
   {
-    "build": 224,
+    "build": 225,
     "version": "1.1.8",
     "date": "2026-12-08",
     "builds": {
-      "ios": 224,
-      "ipados": 224,
-      "tvos": 224,
-      "macos": 224,
-      "android": 224,
-      "androidtv": 224,
-      "web": 224,
-      "windows": 224
+      "ios": 225,
+      "ipados": 225,
+      "tvos": 225,
+      "macos": 225,
+      "android": 225,
+      "androidtv": 225,
+      "web": 225,
+      "windows": 225
     },
     "items": [
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Verversen is lichter: heeft je aanbieder niets veranderd, dan worden zenders, films en series niet opnieuw verwerkt en getekend en wordt alleen de tv-gids bijgewerkt.",
+        "en": "Refreshing is lighter: if your provider has not changed anything, channels, movies and series are not processed and redrawn again, and only the TV guide is updated."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "Een veranderde lijst verschijnt pas als je niet in Live TV, de tv-gids of de speler zit, zodat de app niet hapert tijdens het bijwerken.",
+        "en": "A changed list now appears only when you are not in Live TV, the TV guide or the player, so the app does not stutter while updating."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "tvos"
+        ],
+        "nl": "Live TV op Apple TV 4K (1e generatie) gebruikt dezelfde lichte modus als Apple TV HD: het live voorbeeld start pas na 2,5 seconden stilstaan en de gidsplaatjes zijn kleiner.",
+        "en": "Live TV on Apple TV 4K (1st generation) now uses the same light mode as Apple TV HD: the live preview starts after 2.5 seconds of staying put, and guide images are smaller."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "android",
+          "androidtv"
+        ],
+        "nl": "Minder geheugengebruik bij grote servers, vooral op tv-boxen en Fire TV-sticks: op apparaten met weinig geheugen start het live voorbeeld in de gids later en gebruikt de app minder geheugen voor afbeeldingen.",
+        "en": "Lower memory use with large servers, especially on TV boxes and Fire TV sticks: on devices with little memory the live preview in the guide starts later and the app uses less memory for images."
+      },
       {
         "type": "new",
         "platforms": [
