@@ -302,20 +302,45 @@ struct XtreamClient {
     ///
     /// Build 151: `skip` (verborgen categorieën): die items worden niet als zender/film/serie ingelezen, alleen geteld per
     /// categorie en (films en series) als compacte rij voor het zoeken bewaard (`Library.skipped`), zoals Android en web.
+    ///
+    /// Build 225: met `check` krijgt elke download een SHA-256 (in de downloadtaak, buiten de hoofdthread). Zijn alle zes
+    /// gelijk aan die van de vorige geslaagde import (en de handtekening ook), dan stopt dit met `CatalogUnchanged225`
+    /// zonder iets in te lezen. Anders gaat het als vanouds verder; `beforeParse` loopt dan vóór het inlezen.
     func libraryWithStatus(playlistID: UUID, onFetched: (@Sendable () -> Void)? = nil,
-                           skip: SkipFilter? = nil) async throws -> (Library, [FetchStatus.Entry]) {
+                           skip: SkipFilter? = nil, check: CatalogCheck225? = nil,
+                           beforeParse: (@Sendable () async -> Void)? = nil) async throws -> (Library, [FetchStatus.Entry]) {
         guard let lc = api("get_live_categories"), let ls = api("get_live_streams"),
               let vc = api("get_vod_categories"), let vs = api("get_vod_streams"),
               let sc = api("get_series_categories"), let ss = api("get_series") else { throw HTTPError.badURL }
         let jobs: [(String, URL, TimeInterval)] = [("lc", lc, 60), ("ls", ls, 120), ("vc", vc, 60), ("vs", vs, 180),
                                                    ("sc", sc, 60), ("ss", ss, 180)]
-        var got: [String: (data: Data?, error: Error?)] = await withTaskGroup(of: (String, Data?, Error?).self) { g in
-            for (k, u, t) in jobs { g.addTask { let r = await Self.download(u, timeout: t); return (k, r.data, r.error) } }
+        let hashing = check != nil
+        // (niet als tuple bewaren: de ruwe bytes moeten per lijst weg kunnen na het inlezen, zie `take`)
+        var (got, fetchedHashes) = await withTaskGroup(of: (String, Data?, Error?, String?).self) { g -> ([String: (data: Data?, error: Error?)], [String: String]) in
+            for (k, u, t) in jobs {
+                g.addTask {
+                    let r = await Self.download(u, timeout: t)
+                    // build 225: vingerafdruk meteen in de downloadtaak (buiten de hoofdthread); alleen van een geslaagde download
+                    let h: String? = (hashing && r.error == nil) ? r.data.map { Build225Hash.sha256Hex($0) } : nil
+                    return (k, r.data, r.error, h)
+                }
+            }
             var out: [String: (data: Data?, error: Error?)] = [:]
-            for await (k, d, e) in g { out[k] = (d, e) }
-            return out
+            var hs: [String: String] = [:]
+            for await (k, d, e, h) in g { out[k] = (d, e); if let h { hs[k] = h } }
+            return (out, hs)
         }
         onFetched?()
+        if let check {
+            check.record(fetchedHashes)
+            fetchedHashes = [:]
+            try Task.checkCancellation()
+            if check.unchanged(check.hashes) {
+                got = [:]   // de ruwe bytes meteen vrijgeven
+                throw CatalogUnchanged225()
+            }
+            await beforeParse?()
+        }
         func take(_ k: String) -> (data: Data?, error: Error?) { got.removeValue(forKey: k) ?? (nil, nil) }
         func cats(_ k: String) -> [String: String] {
             let r = take(k)

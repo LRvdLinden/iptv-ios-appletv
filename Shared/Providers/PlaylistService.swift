@@ -148,13 +148,14 @@ final class PlaylistService: ObservableObject {
             return
         }
         setRaw(Library())
-        await refresh(s, showSpinner: true)
+        await refresh(s, showSpinner: true, ignoreHash: forceRefresh)   // build 225: handmatig vernieuwen negeert de vingerafdruk
     }
 
     /// Eén server verversen (met gids). true = gelukt. Build 130: voor een niet-actieve server blijven de
     /// laadindicator en de laadtekst van de actieve server onaangeroerd (die horen alleen bij de actieve server).
+    /// Build 225: `ignoreHash` (handmatig vernieuwen, gewijzigde server) slaat de vergelijking met de vorige download over.
     @discardableResult
-    func refresh(_ s: PlaylistSource, showSpinner: Bool) async -> Bool {
+    func refresh(_ s: PlaylistSource, showSpinner: Bool, ignoreHash: Bool = false) async -> Bool {
         guard !Screenshots.isActive else { return false }
         let isActive = source?.id == s.id
         let ownsIndicator = showSpinner || isActive
@@ -175,7 +176,16 @@ final class PlaylistService: ObservableObject {
         var fetchStatus: [FetchStatus.Entry]?
         // build 179: wat er vóór deze verversing op de server stond (titels opruimen die de aanbieder verwijderd heeft);
         // alleen id's en titels bewaren, niet de hele oude lijst (geheugen)
-        let old179 = await Self.snapshot179(isActive ? rawLibrary : nil, s)
+        // build 225 (Xtream): vingerafdruk van de vorige geslaagde import + het skipfilter van dit moment (samen bepaald,
+        // zonder wachtmoment ertussen)
+        let xskip: SkipFilter? = s.kind == .xtream ? skipFilter(for: s) : nil
+        let check = s.kind == .xtream ? makeCheck225(s, isActive: isActive, skip: xskip, forced: ignoreHash) : nil
+        // van een andere server de oude lijst pas lezen als de vergelijking uitwijst dat er echt iets verandert (geheugen)
+        let snap = SnapshotBox225()
+        let lateSnapshot = !isActive && check?.couldSkip == true
+        if !lateSnapshot { snap.value = await Self.snapshot179(isActive ? rawLibrary : nil, s) }
+        var beforeParse: (@Sendable () async -> Void)?
+        if lateSnapshot { beforeParse = { snap.value = await Self.snapshot179(nil, s) } }
         do {
             var lib: Library
             let password = Keychain.get(s.passwordKey) ?? ""
@@ -199,10 +209,17 @@ final class PlaylistService: ObservableObject {
                 try await x.authenticate()
                 say(L("Fetching live TV, movies and series…"))
                 // build 151: verborgen categorieën niet inlezen (alleen tellen + compacte zoekindex)
-                let (xl, st) = try await x.libraryWithStatus(playlistID: s.id, onFetched: { rec.end("fetch") }, skip: skipFilter(for: s))
+                let res: (Library, [FetchStatus.Entry])
+                do {
+                    res = try await x.libraryWithStatus(playlistID: s.id, onFetched: { rec.end("fetch") }, skip: xskip, check: check,
+                                                        beforeParse: beforeParse)
+                } catch is CatalogUnchanged225 {
+                    // build 225: niets veranderd sinds de vorige geslaagde import: niet inlezen, publiceren, wegschrijven of opruimen
+                    return await finishUnchanged225(s, rec)
+                }
                 rec.end("parse")
-                lib = xl
-                fetchStatus = st
+                lib = res.0
+                fetchStatus = res.1
                 let epg = s.epgURL.urlValue ?? x.xmltvURL
                 if let epg { say(L("Loading TV guide…")); lib.epg = await loadEPG(epg, rec, back: Self.catchupBack(lib.channels)) }
             case .stalker:
@@ -272,13 +289,15 @@ final class PlaylistService: ObservableObject {
                 FetchLog.shared.noteVisibility(s.id, vis)
             }
             // build 179: de oude lijst van een andere server staat nog in de cache (vóór het wegschrijven lezen)
-            await writeCache(s, lib)
+            let saved = await writeCache(s, lib)
             rec.end("save")
+            let complete = (fetchStatus ?? []).allSatisfy { $0.delivered != nil && $0.error == nil }
+            // build 225: vingerafdrukken pas bewaren nu de lijst is weggeschreven (anders vervalt de oude vingerafdruk)
+            if let check { storeHashes225(s, check, complete: complete, libraryEmpty: lib.isEmptyLibrary, saved: saved) }
             // build 179: vanzelf verversen (stempel) en opruimen
             AutoRefresh179.noteFull(s.id)
             if !lib.epg.isEmpty { AutoRefresh179.noteEpg(s.id) }
-            if let old179 {
-                let complete = (fetchStatus ?? []).allSatisfy { $0.delivered != nil && $0.error == nil }
+            if let old179 = snap.value {
                 let n = await Cleanup179.run(server: s, old: old179.ids, oldLib: old179.refs, new: lib, complete: complete)
                 if n > 0 { noteCleanup179(n) }
             }
@@ -404,12 +423,12 @@ final class PlaylistService: ObservableObject {
                     await select(p, forceRefresh: true)
                     ok = !rawLibrary.isEmptyLibrary && source?.id == p.id
                 } else {
-                    ok = await CrossServer.withTimeout(300, { await self.refresh(p, showSpinner: false) }) ?? false
+                    ok = await CrossServer.withTimeout(300, { await self.refresh(p, showSpinner: false, ignoreHash: true) }) ?? false
                 }
             } else {
                 // de andere servers: rustig, niet tijdens het afspelen
                 await CrossServer.shared.waitUntilNotPlaying()
-                ok = await CrossServer.withTimeout(120, { await self.refresh(p, showSpinner: false) }) ?? false
+                ok = await CrossServer.withTimeout(120, { await self.refresh(p, showSpinner: false, ignoreHash: true) }) ?? false
             }
             if !ok { failed.append(p.name) }
         }
@@ -464,14 +483,14 @@ final class PlaylistService: ObservableObject {
             return true
         default: break
         }
-        guard let url = guideURL179(s) else { return await refresh(s, showSpinner: false) }
+        guard let url = guideURL179(s) else { return await refresh(s, showSpinner: false, ignoreHash: true) }
         let isActive = source?.id == s.id
         if isActive { isRefreshing = true }
         defer { if isActive { isRefreshing = false } }
         var base: Library
         if isActive { base = rawLibrary } else {
             guard let c = await Task.detached(priority: .utility, operation: { Self.readCache(s) }).value else {
-                return await refresh(s, showSpinner: false)
+                return await refresh(s, showSpinner: false, ignoreHash: true)
             }
             base = c
         }
@@ -1443,6 +1462,59 @@ final class PlaylistService: ObservableObject {
         }.value
     }
 
+    // MARK: build 225: ongewijzigde catalogus overslaan
+
+    nonisolated static func hashURL225(_ s: PlaylistSource) -> URL {
+        AppDirs.caches.appendingPathComponent("library-hash-\(s.id.uuidString).json")
+    }
+
+    /// Is er een bewaarde lijst om op terug te vallen? De open server: in het geheugen; een andere: het bestand bestaat.
+    private func hasStoredLibrary225(_ s: PlaylistSource, isActive: Bool) -> Bool {
+        if isActive { return !rawLibrary.isEmptyLibrary }
+        let size = (try? FileManager.default.attributesOfItem(atPath: Self.cacheURL(s).path))?[.size] as? NSNumber
+        return (size?.intValue ?? 0) > 2
+    }
+
+    /// De vergelijking voor deze verversing: bewaarde vingerafdrukken + de handtekening van dit moment (schema, app-build,
+    /// taal van "Overig", verborgen categorieën). Alleen voor Xtream.
+    private func makeCheck225(_ s: PlaylistSource, isActive: Bool, skip: SkipFilter?, forced: Bool) -> CatalogCheck225 {
+        let ctx = context(for: s)
+        let skipSig = Build225.skipSignature(active: skip != nil, hiddenGroups: Array(ctx.hiddenGroups),
+                                             hiddenKeys: Array(ctx.custom.hidden.filter { $0.hasPrefix("group:") }),
+                                             merged: ctx.custom.merged)
+        let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? ""
+        let sig = Build225.signature(build: build, other: L("Other"), skip: skipSig)
+        return CatalogCheck225(stored: Build225.load(Self.hashURL225(s)), signature: sig,
+                               hasStoredLibrary: hasStoredLibrary225(s, isActive: isActive), forced: forced)
+    }
+
+    /// Na een geslaagde volledige import en `writeCache`: de vingerafdrukken bewaren. Anders de oude laten vervallen
+    /// (de bewaarde lijst is dan nieuwer dan die vingerafdrukken).
+    private func storeHashes225(_ s: PlaylistSource, _ check: CatalogCheck225, complete: Bool, libraryEmpty: Bool, saved: Bool) {
+        let url = Self.hashURL225(s)
+        let h = check.hashes
+        if Build225.shouldStore(hashes: h, complete: complete, libraryEmpty: libraryEmpty, cacheSaved: saved) {
+            Build225.save(Build225.HashRecord(schema: Build225.schema, signature: check.signature, hashes: h,
+                                              at: Date().timeIntervalSince1970), to: url)
+        } else {
+            Build225.remove(url)
+        }
+    }
+
+    /// Niets veranderd in de downloads: de bewaarde lijst blijft, alleen de gids wordt (apart) ververst.
+    private func finishUnchanged225(_ s: PlaylistSource, _ rec: UpdateRecorder) async -> Bool {
+        Build225Log.shared.note("catalogus ongewijzigd: overgeslagen (hash)")
+        do { try Task.checkCancellation() } catch {
+            UpdateLog.shared.save(rec.finish(.cancelled))
+            return false
+        }
+        AutoRefresh179.noteFull(s.id)
+        UpdateLog.shared.save(rec.finish(.ok))
+        // een mislukte gids maakt de verversing niet mislukt (zoals voorheen: dan bleef de gids gewoon leeg)
+        _ = await refreshGuide(s)
+        return true
+    }
+
     // MARK: cache
 
     nonisolated static func cacheURL(_ s: PlaylistSource) -> URL {
@@ -1458,17 +1530,21 @@ final class PlaylistService: ObservableObject {
         return (a?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
     }
     /// Build 148: wachten tot het bewaard is (fase `save` van het bijwerken)
-    private func writeCache(_ s: PlaylistSource, _ lib: Library) async {
+    @discardableResult
+    private func writeCache(_ s: PlaylistSource, _ lib: Library) async -> Bool {
         let url = Self.cacheURL(s)
         // build 144: .utility i.p.v. .background: met .background stelde het systeem het wegschrijven soms zo lang uit
         // dat de app eerder stopte; dan was er bij de volgende start geen bewaarde lijst en werd alles opnieuw opgehaald
-        await Task.detached(priority: .utility) {
+        return await Task.detached(priority: .utility) { () -> Bool in
             // build 149: in stukken naar het bestand (geen volledige kopie van de hele lijst als JSON in het geheugen)
-            try? Self.writeLibrary(lib, to: url)
+            // build 225: geeft terug of het gelukt is (de vingerafdrukken worden pas daarna bewaard)
+            var ok = true
+            do { try Self.writeLibrary(lib, to: url) } catch { ok = false }
             // build 152: wat niet is ingelezen apart (klein), voor het opnieuw ophalen na weer aanzetten
             let side = Self.skippedURL(s)
             if let sk = lib.skipped, let d = try? JSONEncoder().encode(sk.summary) { try? d.write(to: side, options: .atomic) }
             else { try? FileManager.default.removeItem(at: side) }
+            return ok
         }.value
     }
 
@@ -1490,6 +1566,7 @@ final class PlaylistService: ObservableObject {
     func clearCache(_ s: PlaylistSource) {
         try? FileManager.default.removeItem(at: Self.cacheURL(s))
         try? FileManager.default.removeItem(at: Self.skippedURL(s))   // build 152
+        Build225.remove(Self.hashURL225(s))   // build 225: zonder bewaarde lijst geen vingerafdruk
     }
 }
 
@@ -1628,4 +1705,9 @@ enum CatchupLog178 {
         guard let v = (UserDefaults.standard.dictionary(forKey: key) as? [String: [Int]])?[server.uuidString], v.count >= 2 else { return nil }
         return (v[0], v[1], v.count > 2 ? v[2] : 0)
     }
+}
+
+/// Build 225: bewaart de oude lijst (id's en titels) die een verversing pas laat bepalen of opruimen nodig is
+final class SnapshotBox225: @unchecked Sendable {
+    var value: (ids: CatalogIDs179, refs: [String: TitleRef179])?
 }

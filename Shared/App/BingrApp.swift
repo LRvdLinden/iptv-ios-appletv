@@ -525,7 +525,7 @@ final class AppState: ObservableObject {
                 open(src)
             } else if change.updated.contains(cur), let src = store.playlists.first(where: { $0.id == cur }) {
                 // instellingen of inloggegevens gewijzigd: op de achtergrond opnieuw ophalen
-                Task { await playlists.refresh(src, showSpinner: false) }
+                Task { await playlists.refresh(src, showSpinner: false, ignoreHash: true) }   // build 225: gewijzigde server: altijd volledig
             }
             return
         }
