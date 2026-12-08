@@ -38,6 +38,8 @@ final class PushService: NSObject, ObservableObject {
         /// Build 146: antwoord van support (`support_reply`, `bingr://support/ticket?n=`): de Support-tab met dat ticket
         /// (nil = de ticketlijst, `bingr://support`)
         case support(Int?)
+        /// Build 227: BingrTV-serie uit een link (`bingr://bingrtv?id=`, `https://bingr.online/titel/?btv=`): uuid
+        case bingrTV(String)
     }
 
     @Published private(set) var status: SystemStatus = .unknown
@@ -464,6 +466,10 @@ final class PushService: NSObject, ObservableObject {
         if url == lastOpenedURL, now.timeIntervalSince(lastOpenedAt) < 3 { return true }
         lastOpenedURL = url
         lastOpenedAt = now
+        if let id = Build226.parseLink(url) {
+            pendingRoute = .bingrTV(id)
+            return true
+        }
         if let link = TitleLink.parse(url) {
             pendingRoute = .title(link)
             return true

@@ -5223,6 +5223,24 @@ do {
     check(!Build226.pinsFirstChannel(visible: false, inBingrTVCategory: false, searching: false), "227: niet zichtbaar = niet vastgepind")
 }
 
+// build 227: delen en links van BingrTV
+do {
+    let id = "0b9a6c52-3f1e-4a7d-9c21-5d8e7f6a1b34"
+    check(Build226.isValidUUID(id), "227: geldige uuid")
+    check(!Build226.isValidUUID("xyz") && !Build226.isValidUUID(id + "0") && !Build226.isValidUUID(id.replacingOccurrences(of: "0", with: "g")), "227: ongeldige uuid")
+    eq(Build226.shareURL(uuid: id.uppercased())?.absoluteString, "https://bingr.online/titel/?btv=" + id, "227: deellink in kleine letters")
+    eq(Build226.deepLinkURL(uuid: id)?.absoluteString, "bingr://bingrtv?id=" + id, "227: deeplink")
+    check(Build226.shareURL(uuid: "nope") == nil, "227: geen deellink voor een ongeldig id")
+    eq(Build226.parseLink(URL(string: "bingr://bingrtv?id=" + id)!), id, "227: bingr://bingrtv")
+    eq(Build226.parseLink(URL(string: "https://bingr.online/titel/?btv=" + id.uppercased())!), id, "227: universele link")
+    eq(Build226.parseLink(URL(string: "https://www.bingr.online/titel?btv=" + id)!), id, "227: www en zonder slash")
+    check(Build226.parseLink(URL(string: "https://evil.example.com/titel/?btv=" + id)!) == nil, "227: andere host geweigerd")
+    check(Build226.parseLink(URL(string: "https://bingr.online/titel/?btv=niet-een-uuid")!) == nil, "227: ongeldige uuid geweigerd")
+    check(Build226.parseLink(URL(string: "bingr://title?type=tv&id=5&q=x")!) == nil, "227: gewone titel-link is geen BingrTV")
+    check(Build226.parseLink(URL(string: "https://bingr.online/titel/?type=tv&id=5")!) == nil, "227: universele titel-link zonder btv")
+    if let u = Build226.shareURL(uuid: id) { eq(Build226.parseLink(u), id, "227: deellink leest zichzelf terug") }
+}
+
 // BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 

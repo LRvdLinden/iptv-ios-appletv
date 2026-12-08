@@ -164,6 +164,8 @@ final class AppState: ObservableObject {
     @Published var pendingItemID: String?
     /// Build 120: titel uit een link (e-mail van Bingr): `MainTabView` zoekt hem zodra de bibliotheek geladen is
     @Published var pendingTitleLink: TitleLink?
+    /// Build 227: BingrTV-serie uit een link (uuid); `MainTabView` opent de detailpagina of gaat stil naar Home
+    @Published var pendingBingrTV: String?
     /// Build 52 "Start bij laatste zender": na het kiezen van een profiel de laatste zender openen zodra de lijst er is
     @Published var resumeLastChannelPending = false
     /// Gekozen tabblad (blijft staan als de interface opnieuw wordt opgebouwd, bijv. na een andere accentkleur)
@@ -708,6 +710,10 @@ struct RootView: View {
             app.playing = nil
             app.showMultiview = false
             app.pendingTitleLink = link
+        case let .bingrTV(id):
+            app.playing = nil
+            app.showMultiview = false
+            app.pendingBingrTV = id
         case let .support(number):
             // build 146: Support-tab met dat ticket (404 of niet ingelogd: de lijst); een kinderprofiel krijgt eerst de
             // ouderpoort (Mijn Bingr vraagt die zelf)

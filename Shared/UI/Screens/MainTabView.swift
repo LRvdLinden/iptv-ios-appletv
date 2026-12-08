@@ -230,6 +230,7 @@ struct MainTabView: View {
             openTitleLink()
         }
         .onChange(of: app.pendingTitleLink) { _, _ in openTitleLink() }
+        .onChange(of: app.pendingBingrTV) { _, _ in openBingrTV() }
         // build 160: beoordelingsprompt niet met een detail of zoekscherm uit een link open
         .onChange(of: pendingDetail != nil || linkSearch != nil || resolvingLink) { _, b in ReviewPrompt.shared.mainBusy = b }
         // build 143: verdwijnt het gekozen tabblad (bijv. Live TV), dan naar Home
@@ -246,6 +247,7 @@ struct MainTabView: View {
         .onAppear {
             openPending()
             openTitleLink()
+            openBingrTV()
             if app.selectedTab == nil {
                 let allowed = [0, hasLive && showLive ? 1 : -1, showMovies ? 2 : -1, showSeries ? 3 : -1]
                 app.selectedTab = allowed.contains(startTab) ? startTab : 0
@@ -275,6 +277,19 @@ struct MainTabView: View {
 
     /// Build 120: titel uit een link (e-mail van Bingr, deelknop sinds build 132) in de bibliotheek van de actieve bron zoeken: op TMDB-id of
     /// titel (+ jaar). Eén goede match → detailpagina, anders het zoekscherm. Wacht tot de bibliotheek geladen is.
+    /// Build 227: link naar een BingrTV-serie: de detailpagina; onbekend of niet zichtbaar (uitgezet, geen server,
+    /// kinderprofiel): stil naar Home.
+    private func openBingrTV() {
+        guard let id = app.pendingBingrTV else { return }
+        app.pendingBingrTV = nil
+        Task { @MainActor in
+            let tv = BingrTVStore.shared
+            _ = await tv.refresh(force: tv.item(uuid: id) == nil)
+            guard tv.isVisible(), let item = tv.item(uuid: id) else { app.selectedTab = 0; return }
+            pendingDetail = .series(tv.series(item))
+        }
+    }
+
     private func openTitleLink(loaded: Bool = false) {
         guard let link = app.pendingTitleLink, !resolvingLink, !playlists.isLoading,
               let src = playlists.source, src.id == app.preferredSource?.id else { return }

@@ -937,6 +937,7 @@ struct DetailView: View {
         }
     }
     private var shareURL: URL? {
+        if let u = bingrTVUUID { return Build226.shareURL(uuid: u) }   // build 227: BingrTV-serie
         TitleLink.shareURL(kind: isMovie ? .movie : .tv, tmdbID: shareTMDBID, title: shareTitle,
                            year: shareYear.flatMap { Int($0.prefix(4)) })
     }

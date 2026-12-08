@@ -160,6 +160,55 @@ enum Build226 {
         visible && !inBingrTVCategory && !searching
     }
 
+    // MARK: delen en links (build 227)
+
+    /// Een uuid in de vorm 8-4-4-4-12 hexadecimale tekens.
+    static func isValidUUID(_ s: String) -> Bool {
+        let parts = s.split(separator: "-", omittingEmptySubsequences: false)
+        let lens = [8, 4, 4, 4, 12]
+        guard parts.count == 5 else { return false }
+        for (p, n) in zip(parts, lens) {
+            guard p.count == n, p.allSatisfy({ $0.isHexDigit && $0.isASCII }) else { return false }
+        }
+        return true
+    }
+
+    /// Deellink van een BingrTV-serie: `https://bingr.online/titel/?btv=<uuid>`
+    static func shareURL(uuid: String) -> URL? {
+        let u = uuid.lowercased()
+        return isValidUUID(u) ? URL(string: "https://bingr.online/titel/?btv=" + u) : nil
+    }
+
+    /// Deeplink naar de app: `bingr://bingrtv?id=<uuid>`
+    static func deepLinkURL(uuid: String) -> URL? {
+        let u = uuid.lowercased()
+        return isValidUUID(u) ? URL(string: "bingr://bingrtv?id=" + u) : nil
+    }
+
+    /// Het uuid uit `bingr://bingrtv?id=<uuid>` of `https://bingr.online/titel/?btv=<uuid>`; nil = geen BingrTV-link.
+    static func parseLink(_ url: URL) -> String? {
+        guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false), let scheme = c.scheme?.lowercased() else { return nil }
+        func q(_ name: String) -> String? {
+            c.queryItems?.first { $0.name.lowercased() == name }?.value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        let raw: String?
+        switch scheme {
+        case "https", "http":
+            let host = (c.host ?? "").lowercased()
+            let path = c.path.lowercased()
+            guard host == "bingr.online" || host == "www.bingr.online", path == "/titel" || path == "/titel/" else { return nil }
+            raw = q("btv")
+        case "bingr":
+            let target = (c.host?.isEmpty == false ? (c.host ?? "") : c.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))).lowercased()
+            guard target == "bingrtv" else { return nil }
+            raw = q("id") ?? q("btv")
+        default:
+            return nil
+        }
+        guard let r = raw, isValidUUID(r) else { return nil }
+        return r
+    }
+
     // MARK: lokale voortgang en Mijn lijst (alleen op dit apparaat)
 
     /// BingrTV-voortgang en Mijn lijst staan alleen lokaal (UserDefaults `bingrtv.local.v1`), nooit in de account of sync.
