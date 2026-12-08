@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Build 226 (1.1.9): zuivere logica (alleen Foundation; getest in de zelftest) voor BingrTV, de eigen content van Bingr
 /// (mp4 + cover op bingrtv.bingr.online, lijst via de Supabase-functie `bingrtv`).

@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor
 final class BingrTVStore: ObservableObject {
     static let shared = BingrTVStore()
-    static let enabledKey = "bingrtv.enabled"
+    nonisolated static let enabledKey = "bingrtv.enabled"
 
     @Published private(set) var items: [Build226.Item] = []
     private(set) var fetchedAt: Date?
@@ -17,7 +17,7 @@ final class BingrTVStore: ObservableObject {
     private init() {}
 
     /// Schakelaar in de instellingen (standaard aan)
-    static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+    nonisolated static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     /// Alleen tonen met minstens één toegevoegde server, nooit in een kinderprofiel (of streng leeftijdsfilter).
     func isVisible(enabled: Bool = BingrTVStore.enabled, store: CloudStore = .shared) -> Bool {
