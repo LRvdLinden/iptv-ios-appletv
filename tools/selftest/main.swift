@@ -5145,7 +5145,8 @@ do {
     // iPhone staand: het videovlak is 16:9 in het midden
     let p = Build226.watermarkFrame(in: CGSize(width: 390, height: 844))
     check(abs(Double(p.width) - (390 * 0.15)) < 1e-6, "226: staand 15% van de schermbreedte")
-    check(p.minY > 844 / 2 - 390 * 9 / 16 / 2, "226: staand binnen het videovlak")
+    let videoTop: Double = 844.0 / 2.0 - 390.0 * 9.0 / 16.0 / 2.0
+    check(Double(p.minY) > videoTop, "226: staand binnen het videovlak")
     check(Build226.watermarkFrame(in: .zero) == .zero, "226: zonder ruimte geen watermerk")
     check(abs(Double(Build226.watermarkOpacity) - (0.58)) < 1e-6, "226: dekking 0,58")
 }
