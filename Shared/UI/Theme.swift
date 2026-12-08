@@ -24,12 +24,14 @@ enum Theme {
     static let landscapeWidth: CGFloat = 400
     static let rowSpacing: CGFloat = 40
     static let edge: CGFloat = 80
+    static let titleSize: CGFloat = 38
     static let titleFont = Font.system(size: 38, weight: .bold)
     #else
     static let posterWidth: CGFloat = 112
     static let landscapeWidth: CGFloat = 230
     static let rowSpacing: CGFloat = 8
     static let edge: CGFloat = 16
+    static let titleSize: CGFloat = 19
     static let titleFont = Font.system(size: 19, weight: .bold)
     #endif
     static var posterHeight: CGFloat { posterWidth * 1.5 }

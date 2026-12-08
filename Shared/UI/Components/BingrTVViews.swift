@@ -64,7 +64,7 @@ struct BingrTVSeriesRow: View {
     var body: some View {
         if tv.isVisible(enabled: enabled, store: store) {
             VStack(alignment: .leading, spacing: tvScaled(8)) {
-                BingrTVLogo(height: tvScaled(26))
+                BingrTVLogo(height: Theme.titleSize)   // zo hoog als het lettertype van de gewone rijtitels
                     .padding(.horizontal, Theme.edge)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
@@ -215,7 +215,7 @@ struct BingrTVLocalRow: View {
         if Build226.showsLocalRows(visible: visible, allowedContinue: kind == .myList || ent.allows(.continueWatching)), !list.isEmpty {
             VStack(alignment: .leading, spacing: tvScaled(8)) {
                 HStack(spacing: tvScaled(12)) {
-                    BingrTVLogo(height: tvScaled(26))
+                    BingrTVLogo(height: Theme.titleSize)   // zo hoog als het lettertype van de gewone rijtitels
                     Text(kind == .continueWatching ? L("Continue watching") : L("My List"))
                         .font(Theme.titleFont).foregroundStyle(.white).lineLimit(1)
                 }
