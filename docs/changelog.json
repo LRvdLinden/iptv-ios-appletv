@@ -1,20 +1,66 @@
 [
   {
-    "build": 226,
+    "build": 227,
     "version": "1.1.9",
     "date": "2026-12-08",
     "builds": {
-      "ios": 226,
-      "ipados": 226,
-      "tvos": 226,
-      "macos": 226,
-      "android": 226,
-      "androidtv": 226,
-      "web": 226,
-      "windows": 226,
-      "server": 226
+      "ios": 227,
+      "ipados": 227,
+      "tvos": 227,
+      "macos": 227,
+      "android": 227,
+      "androidtv": 227,
+      "web": 227,
+      "windows": 227,
+      "server": 227
     },
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows",
+          "server"
+        ],
+        "nl": "Series van BingrTV kun je delen, net als andere series: de link toont de 16:9-cover als afbeelding en opent de serie in de app of in de webspeler.",
+        "en": "BingrTV series can be shared just like other series: the link shows the 16:9 cover as its image and opens the series in the app or in the web player."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "BingrTV staat altijd op Home, en in elke Live TV-categorie staat BingrTV als eerste zender.",
+        "en": "BingrTV is always on Home, and BingrTV is the first channel in every Live TV category."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "BingrTV staat nu in je gewone Verder kijken-lijst, met de poster, in plaats van in een aparte rij.",
+        "en": "BingrTV now appears in your regular Continue Watching list, with its poster, instead of in a separate row."
+      },
       {
         "type": "new",
         "platforms": [
