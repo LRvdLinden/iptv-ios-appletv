@@ -329,6 +329,8 @@ struct SupportDiagnostics {
     var lang: String?
     var updates: [[String: Any]] = []
     var playback: [String: Any]?
+    /// Build 225: korte, anonieme regels over het bijwerken ("catalogus ongewijzigd: overgeslagen (hash)"), tijdstip + vaste tekst
+    var notes: [String] = []
 
     /// Naam van een mijlpaal volgens `^[a-z][a-z0-9_.-]{0,39}$` ("profiel gekozen" → "profiel_gekozen"); nil = onbruikbaar.
     static func milestoneName(_ s: String) -> String? {
@@ -399,6 +401,7 @@ struct SupportDiagnostics {
         if let storage { out["storage"] = storage }
         if !updates.isEmpty { out["updates"] = Array(updates.prefix(5)) }
         if let playback { out["playback"] = playback }
+        if !notes.isEmpty { out["notes"] = Array(notes.suffix(12).map { String($0.prefix(80)) }) }
         return out
     }
 

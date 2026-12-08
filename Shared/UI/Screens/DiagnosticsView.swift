@@ -146,6 +146,7 @@ enum DiagnosticsBuilder {
         d.lang = Localizer.shared.language
         d.updates = UpdateLog.shared.rows
         d.playback = PlaybackLog.shared.json
+        d.notes = Build225Log.shared.lines   // build 225
     }
 
     /// `start`: deze start (app-tijd, wachten op de gebruiker, langste hang) of de start van het rapport, en altijd de
