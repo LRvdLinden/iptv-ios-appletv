@@ -48,6 +48,14 @@ export async function itemView(r: ItemRow, key: string, exp: number): Promise<It
   };
 }
 
+/** Geldigheid van de coverlink bij {action:"share"} (seconden). */
+export const SHARE_TTL = 300;
+export type ShareRow = { title: string; description: string | null; cover_path: string };
+/** Antwoord op {action:"share"}: titel, beschrijving en de 16:9-cover als ondertekende link van 300 s. */
+export async function shareView(r: ShareRow, key: string, nowMs = Date.now()) {
+  return { ok: true as const, title: r.title, description: r.description ?? "", cover: await signedUrl(key, r.cover_path, expiry(nowMs, SHARE_TTL)) };
+}
+
 /** Antwoord op {action:"list"}; de rijen komen al gesorteerd uit de database (sort oplopend, daarna created_at aflopend). */
 export async function listView(rows: ItemRow[], key: string, nowMs = Date.now()): Promise<{ ok: true; items: ItemOut[]; ttl: number }> {
   const exp = expiry(nowMs, LINK_TTL);
