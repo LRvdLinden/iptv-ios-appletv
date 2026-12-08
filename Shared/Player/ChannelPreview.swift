@@ -27,7 +27,7 @@ enum PlayerSettings {
     static let previewKey = "live.preview"
     static var previewEnabled: Bool { guidePreviewMode != .never }
 
-    /// Build 224: Apple TV HD (AppleTV5,3) krijgt de lichte modus (zie `Build224`)
+    /// Build 224: Apple TV HD (AppleTV5,3) krijgt de lichte modus (zie `Build224`); build 225: ook Apple TV 4K 1e generatie (AppleTV6,2)
     static let lightDevice: Bool = Build224.isLightModel(AppDevice.identifier)
     /// Build 224: heeft de gebruiker zelf een keuze gemaakt voor "Live voorbeeld in de gids"?
     static var hasOwnPreviewChoice: Bool {

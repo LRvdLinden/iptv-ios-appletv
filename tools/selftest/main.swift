@@ -4849,8 +4849,9 @@ do {
 
     check(Build224.isLightModel("AppleTV5,3"), "224: Apple TV HD is licht")
     check(Build224.isLightModel(" AppleTV5,3\n"), "224: spaties tellen niet")
-    check(!Build224.isLightModel("AppleTV6,2") && !Build224.isLightModel("AppleTV11,1") && !Build224.isLightModel("AppleTV14,1"),
-          "224: Apple TV 4K is niet licht")
+    check(Build224.isLightModel("AppleTV6,2"), "225: Apple TV 4K 1e generatie (A1842) is ook licht")
+    check(!Build224.isLightModel("AppleTV11,1") && !Build224.isLightModel("AppleTV14,1"),
+          "224: Apple TV 4K 2e en 3e generatie zijn niet licht")
     check(!Build224.isLightModel("iPhone15,2") && !Build224.isLightModel("") && !Build224.isLightModel("Mac14,2"),
           "224: andere apparaten niet licht")
     eq(Build224.previewDelay(base: 1.0, light: true), 2.5, "224: voorbeeld op HD na 2,5 s (van 1,0)")
