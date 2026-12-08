@@ -40,7 +40,12 @@ enum Build226 {
         var cover: URL
         var video: URL
         var videoHd: URL?
+        /// Optionele 2:3-poster voor Series; zonder poster geldt de 16:9-cover
+        var poster: URL? = nil
         var sort: Int
+
+        /// Series (rij, detail, Mijn lijst) toont de poster, anders de cover; Live TV gebruikt altijd `cover`
+        var seriesPoster: URL { poster ?? cover }
     }
 
     struct Listing: Equatable {
@@ -75,7 +80,7 @@ enum Build226 {
             let desc = (j["description"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let sort = (j["sort"] as? Int) ?? Int((j["sort"] as? Double) ?? 100)
             out.append(Item(id: id, title: title, description: desc, cover: cover, video: video,
-                            videoHd: safeURL(j["videoHd"]), sort: sort))
+                            videoHd: safeURL(j["videoHd"]), poster: safeURL(j["poster"]), sort: sort))
         }
         let ttl = (o["ttl"] as? Double) ?? defaultTTL
         return Listing(items: out, ttl: min(max(ttl, minTTL), 86_400))

@@ -101,7 +101,7 @@ final class BingrTVStore: ObservableObject {
         let url = Build226.pickVideo(i, light: PlayerSettings.lightDevice)
         let ep = Episode(id: id + ":1", seriesID: id, season: 1, number: 1, title: L("Episode %d", 1), streamURL: url,
                          still: i.cover, plot: i.description.isEmpty ? nil : i.description)
-        return Series(id: id, title: i.title, poster: i.cover, group: Build226.categoryName,
+        return Series(id: id, title: i.title, poster: i.seriesPoster, group: Build226.categoryName,
                       plot: i.description.isEmpty ? nil : i.description, episodes: [ep])
     }
 

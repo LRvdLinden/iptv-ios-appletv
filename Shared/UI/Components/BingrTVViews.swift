@@ -70,7 +70,7 @@ struct BingrTVSeriesRow: View {
                     LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
                         ForEach(tv.items, id: \.id) { i in
                             let s = tv.series(i)
-                            Button { onOpen(s) } label: { PosterCard(title: s.title, poster: s.poster) }
+                            Button { onOpen(s) } label: { PosterCard(title: s.title, poster: i.seriesPoster) }
                                 .cardButton()
                         }
                     }
@@ -229,7 +229,7 @@ struct BingrTVLocalRow: View {
                                 else { onOpen(tv.series(i)) }
                             } label: {
                                 if let p { ContinueCard(title: i.title, poster: i.cover, fraction: p.fraction, caption: Build226.categoryName, newEpisodes: 0) }
-                                else { PosterCard(title: i.title, poster: i.cover) }
+                                else { PosterCard(title: i.title, poster: i.seriesPoster) }
                             }
                             .cardButton()
                         }

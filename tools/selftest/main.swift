@@ -5035,6 +5035,21 @@ do {
     eq(l?.items.last?.description, "", "226: geen beschrijving = leeg")
     eq(l?.ttl, 21600, "226: ttl uit het antwoord")
     check(l?.items.last?.videoHd == nil, "226: videoHd null = geen")
+    check(l?.items.first?.poster == nil, "226: zonder poster-veld geen poster")
+    eq(l?.items.first?.seriesPoster, l?.items.first?.cover, "226: Series valt terug op de cover")
+    let pj = """
+    {"ok":true,"items":[
+     {"id":"p1","title":"Met poster","cover":"https://bingrtv.bingr.online/c1.jpg","video":"https://bingrtv.bingr.online/v1.mp4","poster":"https://bingrtv.bingr.online/p1.jpg"},
+     {"id":"p2","title":"Poster null","cover":"https://bingrtv.bingr.online/c2.jpg","video":"https://bingrtv.bingr.online/v2.mp4","poster":null},
+     {"id":"p3","title":"Poster vreemde host","cover":"https://bingrtv.bingr.online/c3.jpg","video":"https://bingrtv.bingr.online/v3.mp4","poster":"https://evil.example.com/p.jpg"}
+    ]}
+    """.data(using: .utf8)!
+    let pl = Build226.parseList(pj)
+    eq(pl?.items.count, 3, "226: een foute poster laat het item niet vallen")
+    eq(pl?.items[0].seriesPoster.absoluteString, "https://bingrtv.bingr.online/p1.jpg", "226: Series gebruikt de poster")
+    eq(pl?.items[0].cover.absoluteString, "https://bingrtv.bingr.online/c1.jpg", "226: Live TV houdt de cover")
+    check(pl?.items[1].poster == nil && pl?.items[1].seriesPoster.absoluteString.hasSuffix("c2.jpg") == true, "226: poster null = cover")
+    check(pl?.items[2].poster == nil && pl?.items[2].seriesPoster.absoluteString.hasSuffix("c3.jpg") == true, "226: poster van een andere host = cover")
     check(Build226.parseList(Data("{\"ok\":false}".utf8)) == nil, "226: ok:false is geen lijst")
     check(Build226.parseList(Data("kapot".utf8)) == nil, "226: kapotte JSON is geen lijst")
     eq(Build226.parseList(Data("{\"ok\":true,\"items\":[],\"ttl\":5}".utf8))?.ttl, 300, "226: ttl minimaal 5 minuten")
