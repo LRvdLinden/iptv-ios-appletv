@@ -191,7 +191,7 @@ final class ChannelPreview: ObservableObject {
         releaseTask?.cancel()   // build 177: de focus kwam terug of ging naar een andere kaart
         releaseTask = nil
         ScrollActivity.shared.touch()   // focus gaat door de lijst: ander zwaar werk even laten wachten
-        guard let c else { return }
+        guard let c, !Build226.isOwnID(c.id) else { return }   // build 227: BingrTV-zender: geen live voorbeeld (het is een mp4)
         guard allowed(userInitiated: userInitiated) else {
             // build 224 (Apple TV HD, standaard Nooit): het vak naast de lijst toont het logo van de gekozen zender
             if !handoff, Build224.showsStillInPane(light: PlayerSettings.lightDevice, hasOwnChoice: PlayerSettings.hasOwnPreviewChoice) {

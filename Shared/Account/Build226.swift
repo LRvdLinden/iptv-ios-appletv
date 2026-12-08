@@ -149,6 +149,17 @@ enum Build226 {
     }
 
 
+    // MARK: Home en Live TV (build 227)
+
+    /// Plek van de rij BingrTV op Home: direct na Verder kijken (index + 1), anders bovenaan.
+    static func homeRowIndex(after continueIndex: Int?) -> Int { continueIndex.map { $0 + 1 } ?? 0 }
+
+    /// Staat de eerste BingrTV-zender vastgepind bovenaan een Live TV-categorie? Alleen als BingrTV zichtbaar is, niet in
+    /// de BingrTV-categorie zelf en niet bij zoeken (daar telt hij niet dubbel).
+    static func pinsFirstChannel(visible: Bool, inBingrTVCategory: Bool, searching: Bool) -> Bool {
+        visible && !inBingrTVCategory && !searching
+    }
+
     // MARK: lokale voortgang en Mijn lijst (alleen op dit apparaat)
 
     /// BingrTV-voortgang en Mijn lijst staan alleen lokaal (UserDefaults `bingrtv.local.v1`), nooit in de account of sync.
@@ -208,6 +219,13 @@ enum Build226 {
         let list = s.progress.filter { valid.contains($0.key) && $0.value.fraction > minFraction && $0.value.fraction < watchedFraction }
             .sorted { $0.value.updated != $1.value.updated ? $0.value.updated > $1.value.updated : $0.key < $1.key }
         return list.prefix(max(limit, 0)).map { (item: $0.key, progress: $0.value) }
+    }
+
+    /// Een item uit Verder kijken halen (voortgang weg; niet als gezien gemarkeerd).
+    static func removeProgress(_ s: Local, item: String) -> Local {
+        var o = s
+        o.progress[item] = nil
+        return o
     }
 
     /// Toevoegen aan of weghalen uit Mijn lijst (lokaal).

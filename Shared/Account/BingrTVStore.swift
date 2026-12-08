@@ -152,6 +152,7 @@ final class BingrTVLocal: ObservableObject {
                             surface: surface, now: Date()))
     }
     func resume(item: String) -> Build226.Progress? { Build226.resume(state, item: item) }
+    func removeProgress(item: String) { set(Build226.removeProgress(state, item: item)) }
     func prune(valid: Set<String>) { set(Build226.prune(state, valid: valid)) }
     func inMyList(_ item: String) -> Bool { state.myList.contains(item) }
     func toggleMyList(_ item: String) { set(Build226.toggleList(state, item: item)) }

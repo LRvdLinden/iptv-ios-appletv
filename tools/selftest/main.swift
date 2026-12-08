@@ -5202,6 +5202,27 @@ do {
     eq(Build226.progressInterval, 10, "226: voortgang elke 10 s")
 }
 
+// build 227: BingrTV in Verder kijken (gemengd), rij op Home, vastgepinde zender
+do {
+    struct MixItem { let id: String; let new: Bool; let at: Double }
+    let t0: Double = 3_000_000
+    var loc = Build226.Local()
+    loc = Build226.record(loc, item: "tv1", fraction: 0.3, position: 300, duration: 1000, surface: "live", now: Date(timeIntervalSince1970: t0 + 50))
+    loc = Build226.record(loc, item: "tv2", fraction: 0.5, position: 500, duration: 1000, surface: "series", now: Date(timeIntervalSince1970: t0 + 10))
+    var mixed: [MixItem] = [MixItem(id: "film", new: false, at: t0 + 30), MixItem(id: "nieuw", new: true, at: t0 + 99)]
+    for e in Build226.continueList(loc, valid: ["tv1", "tv2"]) { mixed.append(MixItem(id: "bingrtv:" + e.item, new: false, at: e.progress.updated)) }
+    let order: [String] = Build196.continueOrder(mixed, isNew: { $0.new }, updated: { Date(timeIntervalSince1970: $0.at) }).map { $0.id }
+    eq(order, ["bingrtv:tv1", "film", "bingrtv:tv2", "nieuw"], "227: BingrTV gemengd op laatst-bekeken, nieuwe aflevering als laatste")
+    let removed = Build226.removeProgress(loc, item: "tv1")
+    check(removed.progress["tv1"] == nil && removed.progress["tv2"] != nil && removed.watched.isEmpty, "227: uit Verder kijken halen")
+    eq(Build226.homeRowIndex(after: 2), 3, "227: rij BingrTV direct na Verder kijken")
+    eq(Build226.homeRowIndex(after: nil), 0, "227: zonder Verder kijken bovenaan")
+    check(Build226.pinsFirstChannel(visible: true, inBingrTVCategory: false, searching: false), "227: zender vastgepind in gewone categorie")
+    check(!Build226.pinsFirstChannel(visible: true, inBingrTVCategory: true, searching: false), "227: niet in de BingrTV-categorie zelf")
+    check(!Build226.pinsFirstChannel(visible: true, inBingrTVCategory: false, searching: true), "227: niet dubbel bij zoeken")
+    check(!Build226.pinsFirstChannel(visible: false, inBingrTVCategory: false, searching: false), "227: niet zichtbaar = niet vastgepind")
+}
+
 // BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 

@@ -1146,6 +1146,7 @@ final class CloudStore: ObservableObject {
     }
 
     func toggleFavorite(_ playlist: UUID, _ item: String) {
+        if item.hasPrefix(Build226.idPrefix) { return }   // build 227: de vastgepinde BingrTV-zender hoort niet in de account
         // uit: alle schrijfwijzen weg (anders komt het via de andere terug); aan: in de eigen schrijfwijze
         let found = keys(in: favorites, playlist, item)
         if !found.isEmpty { favorites.subtract(found) } else { favorites.insert(key(playlist, item)) }

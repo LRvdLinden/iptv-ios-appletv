@@ -158,6 +158,16 @@ struct LiveTVView: View {
     /// De zenders die nu in beeld staan. Evenementen zijn al klaar; de rest (ook Alle zenders) komt uit `shown`.
     /// P0-fix: Alle zenders was `lib.channels` rechtstreeks; staat dezelfde zender (zelfde stream/id) twee keer in
     /// de lijst, dan kreeg de ForEach in de LazyVStack dubbele id's en liep SwiftUI vast (vooral tvOS-focus).
+    /// Build 227: de eerste BingrTV-zender staat vastgepind bovenaan elke categorie (niet in BingrTV zelf, niet bij zoeken);
+    /// alleen voor weergave: zappen, Multiview en zoeken gebruiken `visibleChannels` en tellen hem dus niet dubbel.
+    private var pinnedBingrTV: Channel? {
+        guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching),
+              let i = bingrTV.items.first else { return nil }
+        return Channel(id: Build226.itemID(i.id), name: i.title, logo: i.cover, group: Build226.categoryName,
+                       streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
+    }
+    private var displayChannels: [Channel] { pinnedBingrTV.map { [$0] + visibleChannels } ?? visibleChannels }
+
     private var visibleChannels: [Channel] {
         if !searching && group == Self.eventsKey { return events.map { $0.channel } }
         return shown
@@ -508,7 +518,7 @@ struct LiveTVView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else if mode == .grid {
             // build 164: nieuwe gids met het live voorbeeld in de gids zelf
-            GuideGridView(channels: visibleChannels,
+            GuideGridView(channels: displayChannels,
                           onPlay: { c in play(c) },
                           onProgram: { c, p in program = ProgramTarget(channel: c, p: p) },
                           leading: AnyView(guideHeader))
@@ -525,6 +535,8 @@ struct LiveTVView: View {
     }
 
     private func play(_ c: Channel) {
+        // build 227: de vastgepinde BingrTV-zender speelt de mp4 vanaf het begin (geen zappen, geen server)
+        if let u = Build226.uuid(fromID: c.id), let i = bingrTV.item(uuid: u) { app.play(bingrTV.liveItem(i)); return }
         // build 128: een zender van een andere server: via die server; nog niet gevonden → zoeken, anders de melding
         let list: CrossServer.ListKind = group == Self.recentKey || group == Self.catchupKey ? .recentChannels
             : (collection(for: group).map { CrossServer.ListKind.collection($0.id) } ?? .favorites)
@@ -546,6 +558,7 @@ struct LiveTVView: View {
 
     private var channelList: some View {
         let list = visibleChannels
+        let rows = displayChannels
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: tvScaled(2)) {
                 if searching {
@@ -556,7 +569,7 @@ struct LiveTVView: View {
                 if list.isEmpty { emptyMessage }
                 let eventInfo: [String: EventInfo] = group == Self.eventsKey && !searching
                     ? Dictionary(events.map { ($0.channel.id, $0.info) }, uniquingKeysWith: { a, _ in a }) : [:]
-                ForEach(list) { c in
+                ForEach(rows) { c in
                     Button { play(c) } label: {
                         Group {
                             if let info = eventInfo[c.id] {
@@ -574,12 +587,12 @@ struct LiveTVView: View {
                     .plainTVButton()
                     #if os(iOS)
                     .onHover { inside in if inside { preview.select(c, playlists: playlists) } }
-                    .contextMenu { channelMenu(c, list: list) } preview: { ContextChannelPreview(channel: c, playlists: playlists) }
+                    .contextMenu { if !Build226.isOwnID(c.id) { channelMenu(c, list: list) } } preview: { ContextChannelPreview(channel: c, playlists: playlists) }
                     #elseif os(macOS)
                     .onHover { inside in if inside { preview.select(c, playlists: playlists) } }
-                    .contextMenu { channelMenu(c, list: list) }
+                    .contextMenu { if !Build226.isOwnID(c.id) { channelMenu(c, list: list) } }
                     #else
-                    .contextMenu { channelMenu(c, list: list) }
+                    .contextMenu { if !Build226.isOwnID(c.id) { channelMenu(c, list: list) } }
                     #endif
                 }
             }

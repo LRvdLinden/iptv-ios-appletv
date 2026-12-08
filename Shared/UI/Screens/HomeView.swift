@@ -57,6 +57,10 @@ struct HomeView: View {
     @ObservedObject private var covers = ContinueCovers.shared
     /// build 157: Verder kijken is Lifetime
     @ObservedObject private var ent = EntitlementsService.shared
+    /// Build 227: BingrTV in Verder kijken
+    @ObservedObject private var bingrTVStore = BingrTVStore.shared
+    @ObservedObject private var bingrTVLocal = BingrTVLocal.shared
+    @AppStorage(BingrTVStore.enabledKey) private var bingrTVOn = true
     @State private var prompt: CrossServer.Prompt?
     /// P0-fix: `.task` start bij elke terugkeer naar het tabblad opnieuw. Onthouden wat al klaar is, zodat Home,
     /// Films en Series dan niet opnieuw door de hele bibliotheek lopen (dat bevroor de app).
@@ -272,6 +276,8 @@ struct HomeView: View {
         case discover
         /// Build 151: rij Zenders (logo's)
         case channels
+        /// Build 227: de rij BingrTV, direct na Verder kijken (anders bovenaan)
+        case bingrTV
         var id: Self { self }
     }
 
@@ -318,6 +324,10 @@ struct HomeView: View {
             slots.insert((.browse, true), at: min(at, slots.count))
         }
         var out = slots.filter { $0.shown }.map { $0.slot }
+        // build 227: de rij BingrTV altijd op Home (als BingrTV zichtbaar is): direct na Verder kijken, anders bovenaan
+        if bingrTVStore.isVisible(enabled: bingrTVOn, store: store) {
+            out.insert(.bingrTV, at: Build226.homeRowIndex(after: out.firstIndex(of: .key("continue"))))
+        }
         // build 149: Ontdek categorieën direct na de rij Categorieën, anders als 4e rij
         if !discoverCategories.isEmpty {
             let at = out.firstIndex(of: .browse).map { $0 + 1 } ?? min(3, out.count)
@@ -505,13 +515,14 @@ struct HomeView: View {
         case .browse: browseRow
         case .discover: discoverRow
         case .channels: logoChannelsRow
+        case .bingrTV: BingrTVSeriesRow { s in detail = .series(s) }
         case .key(let key): homeRow(key)
         }
     }
 
     @ViewBuilder private func homeRow(_ key: String) -> some View {
         switch key {
-        case "continue": continueRow; BingrTVLocalRow(kind: .continueWatching, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
+        case "continue": continueRow
         case "mylist": myListRows; BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
         case "recent": recentRow
         case "upcoming": discoverRow(.upcoming)
@@ -754,7 +765,6 @@ struct HomeView: View {
 
     /// Build 226: BingrTV Verder kijken en Mijn lijst (lokaal op dit apparaat)
     @ViewBuilder private var bingrTVLocalRows: some View {
-        BingrTVLocalRow(kind: .continueWatching, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
         BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
     }
 
@@ -1263,6 +1273,8 @@ struct HomeView: View {
     struct ContinueItem: Identifiable {
         let id: String; let title: String; let subtitle: String; let artwork: URL?; let fraction: Double
         let updated: Date; let isMovie: Bool
+        /// Build 227: een onafgemaakt BingrTV-item (lokale voortgang), gemengd met de gewone items
+        var bingrTV: Build226.Tag? = nil
         var position: Double? = nil
         var traktPlaybackID: Int? = nil
         /// Build 128: van een andere server (nil = de open server)
@@ -1317,6 +1329,17 @@ struct HomeView: View {
                 let e = Build195.parse(ek)
                 return !Build195.isDismissed(season: e?.season ?? 0, number: e?.number ?? 0,
                                              dismissed: dismissed[server.uuidString + "|" + sid])
+            }
+        }
+        // build 227: onafgemaakte BingrTV-items (alleen lokaal bewaard) horen in dezelfde lijst, op laatst-bekeken-volgorde
+        if filter != .movies, bingrTVStore.isVisible(enabled: bingrTVOn, store: store) {
+            for e in Build226.continueList(bingrTVLocal.state, valid: Set(bingrTVStore.items.map(\.id))) {
+                guard let i = bingrTVStore.item(uuid: e.item) else { continue }
+                let left = max(0.0, e.progress.position / max(e.progress.fraction, 0.01) - e.progress.position)
+                out.append(ContinueItem(id: Build226.itemID(i.id), title: i.title, subtitle: L("%d min left", Int(left / 60)),
+                                        artwork: i.seriesPoster, fraction: e.progress.fraction,
+                                        updated: Date(timeIntervalSince1970: e.progress.updated), isMovie: false,
+                                        position: e.progress.position, bingrTV: Build226.Tag(item: i.id, surface: e.progress.surface)))
             }
         }
         // build 151: hetzelfde item op twee servers één tegel, met de meest recente voortgang (de lijst staat op tijd)
@@ -1375,6 +1398,8 @@ struct HomeView: View {
     }
 
     private func tapContinue(_ c: ContinueItem) {
+        // build 227: BingrTV: direct hervatten op de lokale plek
+        if let t = c.bingrTV, let i = bingrTVStore.item(uuid: t.item) { app.play(bingrTVStore.playable(i, surface: t.surface)); return }
         // build 195/199: nieuwe aflevering: altijd die aflevering vanaf het begin afspelen, via de server van de serie;
         // lukt dat niet, dan de serie openen of zoeken (nooit stil niets)
         if let sid = c.newSeriesID {
@@ -1410,6 +1435,7 @@ struct HomeView: View {
     }
 
     private func removeFromContinue(_ c: ContinueItem) {
+        if let t = c.bingrTV { withAnimation { bingrTVLocal.removeProgress(item: t.item) }; return }   // build 227
         // build 195: een nieuwe-aflevering-tegel weghalen: onthouden, terug pas bij een nieuwere aflevering
         if let sid = c.newSeriesID, let ek = c.newEpisodeKey {
             withAnimation {
