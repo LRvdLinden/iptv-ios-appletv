@@ -4,10 +4,20 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.9 · Build 225
+## Versie 1.1.9 · Build 226
 _8 december 2026_
 
+### Alle apps, de website en de server
+
+**Nieuw**
+
+- BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.
+
 ### Alle apps en de website
+
+**Nieuw**
+
+- BingrTV onthoudt waar je gebleven was: hervatten, Verder kijken en Mijn lijst, alleen op dit apparaat.
 
 **Verbeterd**
 

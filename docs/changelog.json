@@ -1,19 +1,51 @@
 [
   {
-    "build": 225,
+    "build": 226,
     "version": "1.1.9",
     "date": "2026-12-08",
     "builds": {
-      "ios": 225,
-      "ipados": 225,
-      "tvos": 225,
-      "macos": 225,
-      "android": 225,
-      "androidtv": 225,
-      "web": 225,
-      "windows": 225
+      "ios": 226,
+      "ipados": 226,
+      "tvos": 226,
+      "macos": 226,
+      "android": 226,
+      "androidtv": 226,
+      "web": 226,
+      "windows": 226,
+      "server": 226
     },
     "items": [
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows",
+          "server"
+        ],
+        "nl": "BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.",
+        "en": "BingrTV: Bingr's own videos in a category of their own in Live TV and in Series, with the BingrTV logo in the category bar and a watermark during playback. BingrTV shows up once you have added a server, never in kids profiles, and you can switch it off in settings. New videos appear on their own."
+      },
+      {
+        "type": "new",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web",
+          "windows"
+        ],
+        "nl": "BingrTV onthoudt waar je gebleven was: hervatten, Verder kijken en Mijn lijst, alleen op dit apparaat.",
+        "en": "BingrTV remembers where you left off: resume, Continue Watching and My List, on this device only."
+      },
       {
         "type": "improved",
         "platforms": [
