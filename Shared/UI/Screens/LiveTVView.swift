@@ -163,7 +163,7 @@ struct LiveTVView: View {
     private var pinnedBingrTV: Channel? {
         guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching),
               let i = bingrTV.channels.first else { return nil }
-        return Channel(id: Build226.itemID(i.id), name: i.title, logo: i.cover, group: Build226.categoryName,
+        return Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: nil, group: Build226.categoryName,   // build 229: zendernaam BingrTV, logo op zwart
                        streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
     }
     private var displayChannels: [Channel] { pinnedBingrTV.map { [$0] + visibleChannels } ?? visibleChannels }
@@ -820,7 +820,10 @@ private struct ChannelRow: View {
                 Text("\(n)").font(.system(size: tvScaled(12), weight: .semibold).monospacedDigit())
                     .foregroundStyle(Theme.secondary).frame(width: tvScaled(34), alignment: .trailing)
             }
-            RemoteImage(url: channel.logo, contentMode: .fit, placeholder: String(channel.name.prefix(3)))
+            Group {
+                if Build226.isOwnID(channel.id) { GuideLogo(channel: channel) }   // build 229: BingrTV-logo op zwart
+                else { RemoteImage(url: channel.logo, contentMode: .fit, placeholder: String(channel.name.prefix(3))) }
+            }
                 .frame(width: tvScaled(64), height: tvScaled(40))
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 4))
             VStack(alignment: .leading, spacing: 3) {

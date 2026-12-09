@@ -133,6 +133,12 @@ struct GuideStillView: View {
 
     var body: some View {
         let key = GuideStills.key(channel)
+        // build 229: de BingrTV-zender is gewoon een zwart vlak met het BingrTV-logo
+        if Build226.isOwnID(channel.id) {
+            Color.black.overlay { GeometryReader { g in
+                BingrTVLogo(height: max(g.size.height * 0.2, 8)).frame(width: g.size.width, height: g.size.height)
+            } }.clipped()
+        } else {
         // het beeld vult het vak (de grootte komt van het vak, niet van het beeld)
         // build 197: zonder beeld op de Apple TV-kaart een donkere tegel in de kleur van de zender (niet overal dezelfde tint)
         let base: Color = plainLogo ? Color(hue: Build197.tintHue(channel.name), saturation: 0.45, brightness: 0.26) : Color(hex: 0x141414)
@@ -148,6 +154,7 @@ struct GuideStillView: View {
             }
             .clipped()
         .task(id: "\(key)#\(stills.version)") { image = await stills.image(key) }
+        }
     }
 }
 
@@ -189,8 +196,13 @@ struct GuideLogo: View {
     var body: some View {
         let name = CategoryName.channel(channel.name)
         ZStack {
-            RoundedRectangle(cornerRadius: tvScaled(6)).fill(Color(hex: 0x1F1F1F))
-            if channel.logo != nil {
+            RoundedRectangle(cornerRadius: tvScaled(6)).fill(Build226.isOwnID(channel.id) ? Color.black : Color(hex: 0x1F1F1F))
+            if Build226.isOwnID(channel.id) {
+                // build 229: BingrTV-zender: het BingrTV-logo op zwart
+                GeometryReader { g in
+                    BingrTVLogo(height: max(g.size.height * (large ? 0.2 : 0.35), 6)).frame(width: g.size.width, height: g.size.height)
+                }
+            } else if channel.logo != nil {
                 RemoteImage(url: channel.logo, contentMode: .fit, placeholder: name, maxPixel: large ? 480 : 240)
                     .padding(tvScaled(large ? 10 : 4))
             } else {
