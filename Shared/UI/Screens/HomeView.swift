@@ -276,7 +276,7 @@ struct HomeView: View {
         case discover
         /// Build 151: rij Zenders (logo's)
         case channels
-        /// Build 227: de rij BingrTV, direct na Verder kijken (anders bovenaan)
+        /// Build 227: de rij BingrTV, direct boven Nieuw op Bingr
         case bingrTV
         var id: Self { self }
     }
@@ -324,9 +324,11 @@ struct HomeView: View {
             slots.insert((.browse, true), at: min(at, slots.count))
         }
         var out = slots.filter { $0.shown }.map { $0.slot }
-        // build 227: de rij BingrTV altijd op Home (als BingrTV zichtbaar is): direct na Verder kijken, anders bovenaan
+        // build 227: de rij BingrTV altijd op Home (als BingrTV zichtbaar is): direct boven Nieuw op Bingr
         if bingrTVStore.isVisible(enabled: bingrTVOn, store: store) {
-            out.insert(.bingrTV, at: Build226.homeRowIndex(after: out.firstIndex(of: .key("continue"))))
+            out.insert(.bingrTV, at: Build226.homeRowIndex(streaming: out.firstIndex(of: .key("streaming")),
+                                                           mylist: out.firstIndex(of: .key("mylist")),
+                                                           continueIndex: out.firstIndex(of: .key("continue"))))
         }
         // build 149: Ontdek categorieën direct na de rij Categorieën, anders als 4e rij
         if !discoverCategories.isEmpty {

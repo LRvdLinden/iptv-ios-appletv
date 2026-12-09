@@ -151,8 +151,13 @@ enum Build226 {
 
     // MARK: Home en Live TV (build 227)
 
-    /// Plek van de rij BingrTV op Home: direct na Verder kijken (index + 1), anders bovenaan.
-    static func homeRowIndex(after continueIndex: Int?) -> Int { continueIndex.map { $0 + 1 } ?? 0 }
+    /// Plek van de rij BingrTV op Home: direct boven Nieuw op Bingr; staat die rij er niet, dan na Mijn lijst, anders na
+    /// Verder kijken, anders bovenaan.
+    static func homeRowIndex(streaming: Int?, mylist: Int?, continueIndex: Int?) -> Int {
+        if let s = streaming { return s }
+        if let m = mylist { return m + 1 }
+        return continueIndex.map { $0 + 1 } ?? 0
+    }
 
     /// Staat de eerste BingrTV-zender vastgepind bovenaan een Live TV-categorie? Alleen als BingrTV zichtbaar is, niet in
     /// de BingrTV-categorie zelf en niet bij zoeken (daar telt hij niet dubbel).
