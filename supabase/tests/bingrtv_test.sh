@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unittests van build 226 (BingrTV): het blok "unittest bingrtv" uit supabase/schema.sql in een lege, tijdelijke database met de
+# Unittests van build 228 (BingrTV): het blok "unittest bingrtv" uit supabase/schema.sql in een lege, tijdelijke database met de
 # nabootsing van Supabase (rollen uit lifetime_stub.sql), twee keer (herhaalbaar), daarna bingrtv_test.sql.
 # Nodig: psql en een Postgres (14+); verbinding via de PG*-omgevingsvariabelen.
 set -euo pipefail
@@ -16,4 +16,4 @@ psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f "$blocks"
 psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f "$blocks"
 rm -f "$blocks"
 psql -X -q -v ON_ERROR_STOP=1 -o /dev/null -d "$db" -f supabase/tests/bingrtv_test.sql
-echo "build 226 (BingrTV): alle unittests geslaagd"
+echo "build 228 (BingrTV): alle unittests geslaagd"

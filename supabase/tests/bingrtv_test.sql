@@ -9,6 +9,12 @@ begin
   raise exception 'MISLUKT (geen fout): %', msg;
 end $$;
 
+create function pg_temp.fails_any(q text, msg text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then return; end;
+  raise exception 'MISLUKT (geen fout): %', msg;
+end $$;
+
 insert into public.bingrtv_items (id, title, video_path, cover_path) values
   ('00000000-0000-4000-8000-0000000000a1', 'Test een', 'a/een.mp4', 'a/een.jpg'),
   ('00000000-0000-4000-8000-0000000000a2', 'Test twee', 'a/twee.mp4', 'a/twee.jpg');
@@ -51,4 +57,19 @@ select pg_temp.ok(not has_function_privilege('anon', 'public.bingr_bingrtv_event
 select pg_temp.ok(not has_function_privilege('authenticated', 'public.bingr_admin_bingrtv_totals()', 'execute'), 'authenticated mag geen totalen');
 select pg_temp.ok(has_function_privilege('service_role', 'public.bingr_bingrtv_event(text, uuid, text, text, text, int)', 'execute'), 'service_role mag event');
 select pg_temp.ok(not has_table_privilege('anon', 'public.bingrtv_items', 'select') and not has_table_privilege('authenticated', 'public.bingrtv_events', 'select'), 'geen tabelrechten');
-select pg_temp.ok((select bool_and(relrowsecurity) from pg_class where relname in ('bingrtv_items', 'bingrtv_events')), 'RLS aan');
+select pg_temp.ok((select bool_and(relrowsecurity) from pg_class where relname in ('bingrtv_items', 'bingrtv_events', 'bingrtv_series')), 'RLS aan');
+
+-- ===== build 228: series, afleveringen en plaatsing =====
+select pg_temp.ok((select show_live and show_series and series_id is null and season = 1 and episode = 1 from public.bingrtv_items where title = 'Test een'), 'bestaande rij: beide plekken, geen serie, S1 E1');
+insert into public.bingrtv_series (id, title, cover_path) values ('00000000-0000-4000-8000-0000000000b1', 'Serie een', 's/een.jpg');
+select pg_temp.ok((select visible and sort = 100 and poster_path is null and description is null from public.bingrtv_series), 'serie standaardwaarden');
+update public.bingrtv_items set series_id = '00000000-0000-4000-8000-0000000000b1', season = 2, episode = 5, show_live = false where title = 'Test een';
+select pg_temp.ok((select series_id is not null and season = 2 and episode = 5 and not show_live and show_series from public.bingrtv_items where title = 'Test een'), 'video in serie gezet');
+-- minstens één plek
+select pg_temp.fails_any($q$update public.bingrtv_items set show_live = false, show_series = false where title = 'Test een'$q$, 'geen plek');
+select pg_temp.fails_any($q$update public.bingrtv_items set series_id = '00000000-0000-4000-8000-0000000000ee' where title = 'Test een'$q$, 'onbekende serie');
+-- serie verwijderen: video blijft los over
+delete from public.bingrtv_series where id = '00000000-0000-4000-8000-0000000000b1';
+select pg_temp.ok((select series_id is null from public.bingrtv_items where title = 'Test een'), 'video blijft bestaan, series_id null');
+select pg_temp.ok((select count(*) = 1 from public.bingrtv_items), 'video niet verwijderd');
+select pg_temp.ok((select relrowsecurity from pg_class where relname = 'bingrtv_series') and not has_table_privilege('anon', 'public.bingrtv_series', 'select') and not has_table_privilege('authenticated', 'public.bingrtv_series', 'insert'), 'serie: RLS aan, geen tabelrechten');

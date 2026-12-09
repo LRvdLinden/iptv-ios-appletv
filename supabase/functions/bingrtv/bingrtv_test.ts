@@ -1,6 +1,6 @@
 // deno test supabase/functions/bingrtv/bingrtv_test.ts — zonder netwerk of database. De sleutel is een testwaarde.
 import { cleanPath, expiry, LINK_TTL, parseMediaUrl, plainUrl, signature, signedUrl } from "../_shared/bingrtv.ts";
-import { cleanDevice, listView, parseEvent, shareView } from "./logic.ts";
+import { cleanDevice, type ItemRow2, listView, listViewV2, parseEvent, type SeriesRow, shareTarget, shareView } from "./logic.ts";
 function eq(a: unknown, b: unknown, msg = "") {
   const x = JSON.stringify(a), y = JSON.stringify(b);
   if (x !== y) throw new Error(`${msg} verwacht ${y}, kreeg ${x}`);
@@ -170,4 +170,86 @@ Deno.test("share: titel, beschrijving en cover als link van 300 s, geen interne 
   eq(u.searchParams.get("s"), await signature(KEY, "a/cover.jpg", 1792152000 + 300));
   if (JSON.stringify(v).includes(KEY) || JSON.stringify(v).includes("cover_path")) throw new Error("lekt intern veld of sleutel");
   eq((await shareView({ title: "T", description: "Tekst", cover_path: "c.png" }, KEY, now)).description, "Tekst");
+});
+
+// ---- build 228: series met afleveringen ----
+const S1 = "00000000-0000-4000-8000-0000000000b1", S2 = "00000000-0000-4000-8000-0000000000b2", S3 = "00000000-0000-4000-8000-0000000000b3";
+const row = (id: string, o: Partial<ItemRow2> = {}): ItemRow2 => ({
+  id: "00000000-0000-4000-8000-0000000000" + id, title: "T" + id, description: null, video_path: `v/${id}.mp4`, cover_path: `v/${id}.jpg`, video_hd_path: null,
+  poster_path: null, sort: 100, created_at: "2026-12-01T10:00:00Z", series_id: null, season: 1, episode: 1, show_live: true, show_series: true, ...o,
+});
+const ser = (id: string, o: Partial<SeriesRow> = {}): SeriesRow => ({
+  id, title: "S" + id.slice(-2), description: null, cover_path: `s/${id.slice(-2)}.jpg`, poster_path: null, sort: 100, created_at: "2026-12-01T10:00:00Z", ...o,
+});
+const NOW = Date.parse("2026-10-16T12:00:00Z");
+
+Deno.test("v2-lijst: vorm, ondertekende serielinks, losse video = inSeries zonder seriesId", async () => {
+  const out = await listViewV2([row("01", { series_id: S1, season: 2, episode: 3, sort: 10 }), row("02")], [ser(S1, { poster_path: "s/b1_poster.jpg", description: "Tekst" })], KEY, NOW);
+  eq(out.ok, true); eq(out.ttl, 21600);
+  eq(Object.keys(out.items[0]).sort(), ["cover", "description", "episode", "id", "inSeries", "live", "poster", "season", "seriesId", "sort", "title", "video", "videoHd"]);
+  eq([out.items[0].seriesId, out.items[0].season, out.items[0].episode, out.items[0].live, out.items[0].inSeries], [S1, 2, 3, true, true]);
+  eq([out.items[1].seriesId, out.items[1].live, out.items[1].inSeries], [null, true, true]);
+  eq(Object.keys(out.series[0]).sort(), ["cover", "description", "id", "poster", "sort", "title"]);
+  eq(out.series.length, 1);
+  eq(out.series[0].description, "Tekst");
+  const exp = 1792152000 + 21600;
+  const c = new URL(out.series[0].cover);
+  eq(c.searchParams.get("f"), "s/b1.jpg"); eq(c.searchParams.get("e"), String(exp)); eq(c.searchParams.get("s"), await signature(KEY, "s/b1.jpg", exp));
+  eq(new URL(out.series[0].poster!).searchParams.get("f"), "s/b1_poster.jpg");
+  const text = JSON.stringify(out);
+  if (text.includes(KEY) || text.includes("_path") || text.includes("show_")) throw new Error("lekt intern veld of sleutel");
+});
+
+Deno.test("v2-lijst: verborgen serie -> inSeries false, video blijft in Live TV; serie ontbreekt", async () => {
+  // de verborgen serie staat niet in `series` (de functie vraagt alleen zichtbare series op)
+  const out = await listViewV2([row("01", { series_id: S1 }), row("02", { series_id: S1, show_live: false })], [], KEY, NOW);
+  eq(out.items.map((i) => [i.id.slice(-2), i.live, i.inSeries, i.seriesId]), [["01", true, false, null]]); // 02: niet live en niet in serie -> weggelaten
+  eq(out.series, []);
+});
+
+Deno.test("v2-lijst: serie zonder zichtbare aflevering in Series wordt weggelaten", async () => {
+  const out = await listViewV2([
+    row("01", { series_id: S1, show_series: false }),            // alleen Live TV
+    row("02", { series_id: S2 }),
+  ], [ser(S1), ser(S2), ser(S3)], KEY, NOW);
+  eq(out.series.map((s) => s.id), [S2]);
+  eq(out.items.map((i) => [i.id.slice(-2), i.live, i.inSeries, i.seriesId]), [["01", true, false, S1], ["02", true, true, S2]]);
+});
+
+Deno.test("v2-lijst: plaatsing Live TV / Series / beide, alleen niet-geplaatste video's vallen weg", async () => {
+  const out = await listViewV2([
+    row("01", { show_live: true, show_series: false }),
+    row("02", { show_live: false, show_series: true }),
+    row("03", { show_live: true, show_series: true }),
+    row("04", { show_live: false, show_series: false }),
+  ], [], KEY, NOW);
+  eq(out.items.map((i) => [i.id.slice(-2), i.live, i.inSeries]), [["01", true, false], ["02", false, true], ["03", true, true]]);
+});
+
+Deno.test("v2-lijst: sortering sort oplopend, dan created_at aflopend (items en series)", async () => {
+  const out = await listViewV2([
+    row("01", { sort: 20 }), row("02", { sort: 10, created_at: "2026-11-01T00:00:00Z" }), row("03", { sort: 10, created_at: "2026-12-05T00:00:00Z" }),
+    row("04", { sort: 10, created_at: "2026-12-05T00:00:00Z", series_id: S1 }), row("05", { sort: 5, series_id: S2 }),
+  ], [ser(S1, { sort: 30 }), ser(S2, { sort: 30, created_at: "2026-12-07T00:00:00Z" })], KEY, NOW);
+  eq(out.items.map((i) => i.id.slice(-2)), ["05", "03", "04", "02", "01"]);
+  eq(out.series.map((s) => s.id), [S2, S1]);
+});
+
+Deno.test("v2-lijst: leeg", async () => {
+  eq(await listViewV2([], [], KEY, NOW), { ok: true, ttl: 21600, items: [], series: [] });
+});
+
+Deno.test("oude lijst (zonder v): ongewijzigd, platte items zonder serievelden", async () => {
+  const out = await listView([row("01", { series_id: S1 })], KEY, NOW);
+  eq(Object.keys(out).sort(), ["items", "ok", "ttl"]);
+  eq(Object.keys(out.items[0]).sort(), ["cover", "description", "id", "poster", "sort", "title", "video", "videoHd"]);
+});
+
+Deno.test("share: serie -> serie; aflevering in zichtbare serie -> serie; losse video of verborgen serie -> video; niets -> null", () => {
+  const a = { title: "Serie", description: null, cover_path: "s.jpg" }, b = { title: "Video", description: "x", cover_path: "v.jpg" };
+  eq(shareTarget(a, null, null), a);
+  eq(shareTarget(null, b, a), a);
+  eq(shareTarget(null, b, null), b);
+  eq(shareTarget(null, null, null), null);
+  eq(shareTarget(null, null, a), null);
 });

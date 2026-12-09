@@ -61,3 +61,52 @@ export async function listView(rows: ItemRow[], key: string, nowMs = Date.now())
   const exp = expiry(nowMs, LINK_TTL);
   return { ok: true, items: await Promise.all(rows.map((r) => itemView(r, key, exp))), ttl: LINK_TTL };
 }
+
+// ---- Build 228: series met afleveringen, plaatsing Live TV / Series ({action:"list", v:2}) ----
+export type ItemRow2 = ItemRow & {
+  created_at: string; series_id: string | null; season: number; episode: number; show_live: boolean; show_series: boolean;
+};
+export type SeriesRow = { id: string; title: string; description: string | null; cover_path: string; poster_path: string | null; sort: number; created_at: string };
+export type ItemOut2 = ItemOut & { live: boolean; inSeries: boolean; seriesId: string | null; season: number; episode: number };
+export type SeriesOut = { id: string; title: string; description: string; cover: string; poster: string | null; sort: number };
+
+/** sort oplopend, daarna created_at aflopend (nieuwste eerst); gelijk blijft in invoervolgorde. */
+function bySortThenNewest<T extends { sort: number; created_at: string }>(a: T, b: T): number {
+  return a.sort - b.sort || Date.parse(b.created_at) - Date.parse(a.created_at);
+}
+
+/**
+ * Antwoord op {action:"list", v:2}. `items` en `series` zijn de ZICHTBARE rijen (visible=true); de serie van een video die niet
+ * in `series` voorkomt is dus verborgen (of weg): die video krijgt inSeries:false maar blijft in Live TV als hij `live` is.
+ * items = video's met live OR inSeries; series = zichtbare series met minstens één aflevering met inSeries.
+ */
+export async function listViewV2(items: ItemRow2[], series: SeriesRow[], key: string, nowMs = Date.now()) {
+  const exp = expiry(nowMs, LINK_TTL);
+  const visibleSeries = new Set(series.map((s) => s.id));
+  const rows = items.map((r) => ({
+    r, live: r.show_live === true,
+    inSeries: r.show_series === true && (r.series_id == null || visibleSeries.has(r.series_id)),
+    seriesId: r.series_id && visibleSeries.has(r.series_id) ? r.series_id : null,
+  })).filter((x) => x.live || x.inSeries).sort((a, b) => bySortThenNewest(a.r, b.r));
+  const used = new Set(rows.filter((x) => x.inSeries && x.seriesId).map((x) => x.seriesId as string));
+  const outItems: ItemOut2[] = await Promise.all(rows.map(async (x) => ({
+    ...(await itemView(x.r, key, exp)), live: x.live, inSeries: x.inSeries, seriesId: x.seriesId,
+    season: x.r.season, episode: x.r.episode,
+  })));
+  const outSeries: SeriesOut[] = await Promise.all(series.filter((s) => used.has(s.id)).sort(bySortThenNewest).map(async (s) => ({
+    id: s.id, title: s.title, description: s.description ?? "", cover: await signedUrl(key, s.cover_path, exp),
+    poster: s.poster_path ? await signedUrl(key, s.poster_path, exp) : null, sort: s.sort,
+  })));
+  return { ok: true as const, ttl: LINK_TTL, items: outItems, series: outSeries };
+}
+
+/**
+ * Welke gegevens horen bij {action:"share", id}: de serie (id = serie-uuid, of een video in een zichtbare serie) of de video zelf
+ * (losse video, of video van een verborgen serie). `series` en `item` zijn alleen gevuld als ze zichtbaar zijn; anders null.
+ * `itemSeries` = de zichtbare serie van het item (of null). Geen van beide = null (-> 404 unknown_item).
+ */
+export function shareTarget(series: ShareRow | null, item: ShareRow | null, itemSeries: ShareRow | null): ShareRow | null {
+  if (series) return series;
+  if (!item) return null;
+  return itemSeries ?? item;
+}

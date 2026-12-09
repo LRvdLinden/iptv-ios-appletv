@@ -9,11 +9,14 @@
 //        Onbekend item: 404 {ok:false, error:"unknown_item"}.
 //   {action:"share", id} -> {ok:true, title, description, cover: ondertekende link (300 s, 16:9-cover)}; alleen zichtbare items,
 //        anders 404 {ok:false, error:"unknown_item"}; ongeldig id 400 bad_request.
+//   Build 228: {action:"list", v:2} -> {ok, ttl, items:[{…als hierboven, live, inSeries, seriesId|null, season, episode}],
+//        series:[{id, title, description, cover, poster|null, sort}]}; zonder `v` blijft het antwoord hierboven (platte lijst).
+//        share: id = serie-uuid of video-uuid (video in een zichtbare serie -> gegevens van die serie).
 //   400 bad_request · 405 method · 429 rate_limited · 503 unavailable
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { clientIp } from "../_shared/ip.ts";
 import { MIN_KEY } from "../_shared/bingrtv.ts";
-import { isUuid, listView, type ItemRow, parseEvent, PER_MINUTE, shareView, type ShareRow } from "./logic.ts";
+import { isUuid, type ItemRow, type ItemRow2, listView, listViewV2, parseEvent, PER_MINUTE, type SeriesRow, shareTarget, shareView, type ShareRow } from "./logic.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { autoRefreshToken: false, persistSession: false } });
@@ -60,13 +63,42 @@ Deno.serve(async (req) => {
     const skey = env("BINGRTV_KEY").trim();
     if (skey.length < MIN_KEY) return json({ ok: false, error: "not_configured" }, 503);
     if (await limited(req)) return json({ ok: false, error: "rate_limited" }, 429);
-    const { data, error } = await db.from("bingrtv_items").select("title,description,cover_path").eq("id", (body!.id as string).toLowerCase()).eq("visible", true).maybeSingle();
-    if (error) { console.error("bingrtv share", error.code ?? "fout"); return json({ ok: false, error: "unavailable" }, 503); }
-    return data ? json(await shareView(data as ShareRow, skey)) : json({ ok: false, error: "unknown_item" }, 404);
+    const id = (body!.id as string).toLowerCase();
+    const fail = (e: { code?: string }) => { console.error("bingrtv share", e.code ?? "fout"); return json({ ok: false, error: "unavailable" }, 503); };
+    const cols = "title,description,cover_path";
+    const ser = await db.from("bingrtv_series").select(cols).eq("id", id).eq("visible", true).maybeSingle();
+    if (ser.error) return fail(ser.error);
+    let item: ShareRow | null = null, itemSeries: ShareRow | null = null;
+    if (!ser.data) {
+      const it = await db.from("bingrtv_items").select(cols + ",series_id").eq("id", id).eq("visible", true).maybeSingle();
+      if (it.error) return fail(it.error);
+      if (it.data) {
+        item = it.data as ShareRow;
+        const sid = (it.data as { series_id?: string | null }).series_id;
+        if (sid) {
+          const s2 = await db.from("bingrtv_series").select(cols).eq("id", sid).eq("visible", true).maybeSingle();
+          if (s2.error) return fail(s2.error);
+          itemSeries = (s2.data as ShareRow | null) ?? null;
+        }
+      }
+    }
+    const target = shareTarget((ser.data as ShareRow | null) ?? null, item, itemSeries);
+    return target ? json(await shareView({ title: target.title, description: target.description, cover_path: target.cover_path }, skey)) : json({ ok: false, error: "unknown_item" }, 404);
   }
   const key = env("BINGRTV_KEY").trim();
   if (key.length < MIN_KEY) return json({ ok: false, error: "not_configured" }, 503);
   if (await limited(req)) return json({ ok: false, error: "rate_limited" }, 429);
+  if (body!.v === 2) {
+    const [it, se] = await Promise.all([
+      db.from("bingrtv_items")
+        .select("id,title,description,video_path,cover_path,poster_path,video_hd_path,sort,created_at,series_id,season,episode,show_live,show_series")
+        .eq("visible", true).order("sort", { ascending: true }).order("created_at", { ascending: false }).limit(1000),
+      db.from("bingrtv_series").select("id,title,description,cover_path,poster_path,sort,created_at")
+        .eq("visible", true).order("sort", { ascending: true }).order("created_at", { ascending: false }).limit(200),
+    ]);
+    if (it.error || se.error) { console.error("bingrtv list v2", (it.error ?? se.error)?.code ?? "fout"); return json({ ok: false, error: "unavailable" }, 503); }
+    return json(await listViewV2((it.data ?? []) as ItemRow2[], (se.data ?? []) as SeriesRow[], key));
+  }
   const { data, error } = await db.from("bingrtv_items")
     .select("id,title,description,video_path,cover_path,poster_path,video_hd_path,sort")
     .eq("visible", true).order("sort", { ascending: true }).order("created_at", { ascending: false }).limit(500);

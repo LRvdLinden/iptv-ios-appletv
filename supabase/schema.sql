@@ -6894,6 +6894,35 @@ revoke all on public.bingrtv_items from anon, authenticated;
 alter table public.bingrtv_items add column if not exists poster_path text;
 create index if not exists bingrtv_items_list_idx on public.bingrtv_items (sort, created_at desc);
 
+-- Build 228: series met afleveringen. Een serie heeft een 16:9-cover en een optionele 2:3-poster; een video hoort bij hooguit één
+-- serie (aflevering = seizoen + aflevering) en kiest waar hij komt: Live TV, Series of beide. Een serie verwijderen laat de video's
+-- als losse video's staan (series_id null). Bestaande rijen: beide plekken aan, geen serie (gedrag als build 227).
+create table if not exists public.bingrtv_series (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null,
+  description text,
+  cover_path  text not null,
+  poster_path text,
+  visible     boolean not null default true,
+  sort        int not null default 100,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+alter table public.bingrtv_series enable row level security;
+revoke all on public.bingrtv_series from anon, authenticated;
+alter table public.bingrtv_items add column if not exists series_id uuid references public.bingrtv_series(id) on delete set null;
+alter table public.bingrtv_items add column if not exists season int not null default 1;
+alter table public.bingrtv_items add column if not exists episode int not null default 1;
+alter table public.bingrtv_items add column if not exists show_live boolean not null default true;
+alter table public.bingrtv_items add column if not exists show_series boolean not null default true;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'bingrtv_items_placement_chk' and conrelid = 'public.bingrtv_items'::regclass) then
+    alter table public.bingrtv_items add constraint bingrtv_items_placement_chk check (show_live or show_series);
+  end if;
+end $$;
+create index if not exists bingrtv_items_series_idx on public.bingrtv_items (series_id, season, episode);
+create index if not exists bingrtv_series_list_idx on public.bingrtv_series (sort, created_at desc);
+
 create table if not exists public.bingrtv_events (
   session    text primary key,
   item_id    uuid references public.bingrtv_items(id) on delete cascade,
