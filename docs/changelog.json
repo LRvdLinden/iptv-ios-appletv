@@ -1,18 +1,18 @@
 [
   {
-    "build": 227,
+    "build": 228,
     "version": "1.1.9",
-    "date": "2026-12-08",
+    "date": "2026-12-09",
     "builds": {
-      "ios": 227,
-      "ipados": 227,
-      "tvos": 227,
-      "macos": 227,
-      "android": 227,
-      "androidtv": 227,
-      "web": 227,
+      "ios": 228,
+      "ipados": 228,
+      "tvos": 228,
+      "macos": 228,
+      "android": 228,
+      "androidtv": 228,
+      "web": 228,
       "windows": 227,
-      "server": 227
+      "server": 228
     },
     "items": [
       {
@@ -28,8 +28,8 @@
           "windows",
           "server"
         ],
-        "nl": "BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.",
-        "en": "BingrTV: Bingr's own videos in a category of their own in Live TV and in Series, with the BingrTV logo in the category bar and a watermark during playback. BingrTV shows up once you have added a server, never in kids profiles, and you can switch it off in settings. New videos appear on their own."
+        "nl": "BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. In Live TV is elke video een extra tv-programma; in Series staan ze als series met seizoenen en afleveringen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.",
+        "en": "BingrTV: Bingr's own videos in a category of their own in Live TV and in Series, with the BingrTV logo in the category bar and a watermark during playback. In Live TV every video is an extra TV programme; in Series they appear as series with seasons and episodes. BingrTV shows up once you have added a server, never in kids profiles, and you can switch it off in settings. New videos appear on their own."
       },
       {
         "type": "new",
