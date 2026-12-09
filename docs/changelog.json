@@ -1,16 +1,16 @@
 [
   {
-    "build": 228,
+    "build": 229,
     "version": "1.1.9",
     "date": "2026-12-09",
     "builds": {
-      "ios": 228,
-      "ipados": 228,
-      "tvos": 228,
-      "macos": 228,
-      "android": 228,
-      "androidtv": 228,
-      "web": 228,
+      "ios": 229,
+      "ipados": 229,
+      "tvos": 229,
+      "macos": 229,
+      "android": 229,
+      "androidtv": 229,
+      "web": 229,
       "windows": 227,
       "server": 228
     },
