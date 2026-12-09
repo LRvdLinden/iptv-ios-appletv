@@ -57,7 +57,7 @@ struct LiveTVView: View {
     static let catchupKey = "\u{2301}catchup"
     /// Build 226: de categorie BingrTV
     static let bingrTVKey = "\u{2301}bingrtv"
-    private var showsBingrTV: Bool { bingrTV.isVisible(enabled: bingrTVOn, store: store) }
+    private var showsBingrTV: Bool { bingrTV.isVisible(spot: .live, enabled: bingrTVOn, store: store) }   // build 228: minstens één zender
     private var lib: Library { playlists.library }
     private var pid: UUID { playlists.source?.id ?? UUID() }
 
@@ -162,7 +162,7 @@ struct LiveTVView: View {
     /// alleen voor weergave: zappen, Multiview en zoeken gebruiken `visibleChannels` en tellen hem dus niet dubbel.
     private var pinnedBingrTV: Channel? {
         guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching),
-              let i = bingrTV.items.first else { return nil }
+              let i = bingrTV.channels.first else { return nil }
         return Channel(id: Build226.itemID(i.id), name: i.title, logo: i.cover, group: Build226.categoryName,
                        streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
     }

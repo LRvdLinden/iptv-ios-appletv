@@ -325,7 +325,7 @@ struct HomeView: View {
         }
         var out = slots.filter { $0.shown }.map { $0.slot }
         // build 227: de rij BingrTV altijd op Home (als BingrTV zichtbaar is): direct boven Nieuw op Bingr
-        if bingrTVStore.isVisible(enabled: bingrTVOn, store: store) {
+        if bingrTVStore.isVisible(spot: .series, enabled: bingrTVOn, store: store) {
             out.insert(.bingrTV, at: Build226.homeRowIndex(streaming: out.firstIndex(of: .key("streaming")),
                                                            mylist: out.firstIndex(of: .key("mylist")),
                                                            continueIndex: out.firstIndex(of: .key("continue"))))
@@ -1334,14 +1334,15 @@ struct HomeView: View {
             }
         }
         // build 227: onafgemaakte BingrTV-items (alleen lokaal bewaard) horen in dezelfde lijst, op laatst-bekeken-volgorde
-        if filter != .movies, bingrTVStore.isVisible(enabled: bingrTVOn, store: store) {
-            for e in Build226.continueList(bingrTVLocal.state, valid: Set(bingrTVStore.items.map(\.id))) {
-                guard let i = bingrTVStore.item(uuid: e.item) else { continue }
-                let left = max(0.0, e.progress.position / max(e.progress.fraction, 0.01) - e.progress.position)
-                out.append(ContinueItem(id: Build226.itemID(i.id), title: i.title, subtitle: L("%d min left", Int(left / 60)),
-                                        artwork: i.seriesPoster, fraction: e.progress.fraction,
+        // build 228: één tegel per serie (serieposter, serietitel, "S1 E2 · x min over"), hervat de laatst bekeken aflevering
+        if filter != .movies, bingrTVStore.isVisible(spot: .any, enabled: bingrTVOn, store: store) {
+            for e in Build228.continueEntries(bingrTVLocal.state, items: bingrTVStore.items, shows: bingrTVStore.shows) {
+                let left = Build228.minutesLeft(e.progress)
+                let sub = e.showsEpisode ? L("S%d E%d · %d min left", e.item.season, e.item.episode, left) : L("%d min left", left)
+                out.append(ContinueItem(id: e.key, title: e.title, subtitle: sub,
+                                        artwork: e.artwork, fraction: e.progress.fraction,
                                         updated: Date(timeIntervalSince1970: e.progress.updated), isMovie: false,
-                                        bingrTV: Build226.Tag(item: i.id, surface: e.progress.surface), position: e.progress.position))
+                                        bingrTV: Build226.Tag(item: e.item.id, surface: e.surface), position: e.progress.position))
             }
         }
         // build 151: hetzelfde item op twee servers één tegel, met de meest recente voortgang (de lijst staat op tijd)
@@ -1437,7 +1438,14 @@ struct HomeView: View {
     }
 
     private func removeFromContinue(_ c: ContinueItem) {
-        if let t = c.bingrTV { withAnimation { bingrTVLocal.removeProgress(item: t.item) }; return }   // build 227
+        if let t = c.bingrTV {   // build 227/228: bij een serie de voortgang van alle afleveringen
+            withAnimation {
+                if let e = Build228.continueEntries(bingrTVLocal.state, items: bingrTVStore.items, shows: bingrTVStore.shows).first(where: { $0.key == c.id }) {
+                    bingrTVStore.removeContinue(e)
+                } else { bingrTVLocal.removeProgress(item: t.item) }
+            }
+            return
+        }
         // build 195: een nieuwe-aflevering-tegel weghalen: onthouden, terug pas bij een nieuwere aflevering
         if let sid = c.newSeriesID, let ek = c.newEpisodeKey {
             withAnimation {

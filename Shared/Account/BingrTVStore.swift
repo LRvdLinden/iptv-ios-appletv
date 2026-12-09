@@ -10,6 +10,9 @@ final class BingrTVStore: ObservableObject {
     nonisolated static let enabledKey = "bingrtv.enabled"
 
     @Published private(set) var items: [Build226.Item] = []
+    /// Build 228: de kaarten voor Series en Home (series en losse video's) en de zenders voor Live TV
+    @Published private(set) var shows: [Build228.Show] = []
+    var channels: [Build226.Item] { Build228.channels(items) }
     private(set) var fetchedAt: Date?
     private var ttl: TimeInterval = Build226.defaultTTL
     private var inflight: Task<Bool, Never>?
@@ -20,12 +23,28 @@ final class BingrTVStore: ObservableObject {
     nonisolated static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     /// Alleen tonen met minstens één toegevoegde server, nooit in een kinderprofiel (of streng leeftijdsfilter).
-    func isVisible(enabled: Bool = BingrTVStore.enabled, store: CloudStore = .shared) -> Bool {
-        Build226.isVisible(enabled: enabled, serverCount: store.playlists.count,
-                           restrictedProfile: store.activeProfile?.strictAgeFilter ?? false, itemCount: items.count)
+    /// Build 228: per plek: Live TV heeft minstens één zender nodig, Series en Home minstens één serie.
+    func isVisible(spot: Build228.Spot = .series, enabled: Bool = BingrTVStore.enabled, store: CloudStore = .shared) -> Bool {
+        Build228.isVisible(spot: spot, enabled: enabled, serverCount: store.playlists.count,
+                           restrictedProfile: store.activeProfile?.strictAgeFilter ?? false,
+                           channelCount: channels.count, showCount: shows.count)
     }
 
     func item(uuid: String) -> Build226.Item? { items.first { $0.id == uuid.lowercased() } }
+
+    /// De kaart (serie of losse video) met dit id
+    func show(id: String) -> Build228.Show? { shows.first { $0.id == id.lowercased() } }
+
+    /// De kaart bij een uuid uit een link: serie-uuid, video-uuid van een losse video of van een aflevering
+    func show(forLinkUUID uuid: String) -> Build228.Show? {
+        Build228.showID(forUUID: uuid, items: items, shows: shows).flatMap { show(id: $0) }
+    }
+
+    /// De kaart waar deze video een aflevering van is
+    func show(containing video: String) -> Build228.Show? {
+        let v = video.lowercased()
+        return shows.first { $0.episodes.contains { $0.id == v } }
+    }
 
     /// Bij het starten van de app: lijst ophalen zonder te wachten.
     func refreshInBackground() {
@@ -46,12 +65,14 @@ final class BingrTVStore: ObservableObject {
         if !force, !Build226.isStale(fetchedAt: fetchedAt, ttl: ttl, now: Date()) { return false }
         let t = Task { @MainActor [weak self] () -> Bool in
             defer { self?.inflight = nil }
-            guard let data = await Self.post(["action": "list"], timeout: 10),
+            guard let data = await Self.post(["action": "list", "v": 2], timeout: 10),
                   let listing = Build226.parseList(data), let self else { return false }
             self.ttl = listing.ttl
             self.fetchedAt = Date()
+            let newShows = Build228.shows(items: listing.items, series: listing.series)
             if listing.items != self.items { self.items = listing.items }
-            BingrTVLocal.shared.prune(valid: Set(listing.items.map(\.id)))   // alleen als de lijst echt binnen is
+            if newShows != self.shows { self.shows = newShows }
+            BingrTVLocal.shared.prune(valid: Build228.validKeys(items: listing.items, shows: newShows))   // alleen als de lijst echt binnen is
             return true
         }
         inflight = t
@@ -95,14 +116,20 @@ final class BingrTVStore: ObservableObject {
 
     // MARK: modellen voor de schermen
 
-    /// Een item als serie: poster = cover, één seizoen met één aflevering ("Aflevering 1") die de mp4 is.
-    func series(_ i: Build226.Item) -> Series {
-        let id = Build226.itemID(i.id)
-        let url = Build226.pickVideo(i, light: PlayerSettings.lightDevice)
-        let ep = Episode(id: id + ":1", seriesID: id, season: 1, number: 1, title: L("Episode %d", 1), streamURL: url,
-                         still: i.cover, plot: i.description.isEmpty ? nil : i.description)
-        return Series(id: id, title: i.title, poster: i.seriesPoster, group: Build226.categoryName,
-                      plot: i.description.isEmpty ? nil : i.description, episodes: [ep])
+    /// "Seizoen 1 · Aflevering 2" in de taal van de app
+    static func episodeLabel(season: Int, episode: Int) -> String { L("Season %d · Episode %d", season, episode) }
+
+    /// Een kaart als serie: eigen titel, beschrijving en poster; seizoenen en afleveringen met eigen titel, beschrijving,
+    /// cover (16:9) en stream. Een losse video is een serie met één aflevering.
+    func series(_ show: Build228.Show) -> Series {
+        let id = Build226.itemID(show.id)
+        let eps = show.episodes.map { v in
+            Episode(id: Build228.episodeID(show: show.id, video: v.id), seriesID: id, season: v.season, number: v.episode,
+                    title: v.title, streamURL: Build226.pickVideo(v, light: PlayerSettings.lightDevice), still: v.cover,
+                    plot: v.description.isEmpty ? nil : v.description)
+        }
+        return Series(id: id, title: show.title, poster: show.seriesPoster, group: Build226.categoryName,
+                      plot: show.description.isEmpty ? nil : show.description, episodes: eps)
     }
 
     /// Een item als afspeelbaar "kanaal" in Live TV: speelt de mp4 vanaf het begin (geen gids, geen zappen).
@@ -121,12 +148,26 @@ final class BingrTVStore: ObservableObject {
         p.resumeSeconds = r.position
     }
 
-    /// Afspeelbaar item voor Verder kijken: zoals het gestart is (Live TV of Series)
+    /// Afspeelbaar item voor Verder kijken: zoals het gestart is (Live TV of Series; een aflevering via zijn serie)
     func playable(_ i: Build226.Item, surface: String) -> PlayableItem {
-        if surface == "series", let ep = series(i).episodes.first {
-            return Playables.episode(ep, of: series(i), imdb: nil)
+        if surface == "series", let sh = show(containing: i.id) {
+            let s = series(sh)
+            let eid = Build228.episodeID(show: sh.id, video: i.id)
+            if let ep = s.episodes.first(where: { $0.id == eid }) { return Playables.episode(ep, of: s, imdb: nil) }
         }
         return liveItem(i)
+    }
+
+    /// De aflevering na deze (voor "Volgende aflevering" in de speler); nil = laatste of geen BingrTV-aflevering
+    func nextEpisode(after it: PlayableItem) -> PlayableItem? {
+        guard let tag = it.bingrTV, let sid = it.seriesID, let uuid = Build226.uuid(fromID: sid), let sh = show(id: uuid),
+              let n = Build228.nextEpisode(after: tag.item, in: sh) else { return nil }
+        return playable(n, surface: "series")
+    }
+
+    /// Een tegel uit Verder kijken halen: bij een serie de voortgang van alle afleveringen
+    func removeContinue(_ e: Build228.ContinueEntry) {
+        for id in Build228.progressIDsToRemove(e) { BingrTVLocal.shared.removeProgress(item: id) }
     }
 }
 

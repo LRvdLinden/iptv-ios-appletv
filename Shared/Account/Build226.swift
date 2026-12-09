@@ -44,6 +44,13 @@ enum Build226 {
         /// Optionele 2:3-poster voor Series; zonder poster geldt de 16:9-cover
         var poster: URL? = nil
         var sort: Int
+        /// Build 228: de video is een zender in Live TV
+        var live: Bool = true
+        /// Build 228: de video staat in Series (als aflevering van `seriesID`, of als losse serie zonder `seriesID`)
+        var inSeries: Bool = true
+        var seriesID: String? = nil
+        var season: Int = 1
+        var episode: Int = 1
 
         /// Series (rij, detail, Mijn lijst) toont de poster, anders de cover; Live TV gebruikt altijd `cover`
         var seriesPoster: URL { poster ?? cover }
@@ -53,6 +60,8 @@ enum Build226 {
         var items: [Item]
         /// Geldigheid van de links in seconden
         var ttl: TimeInterval
+        /// Build 228: de series uit een v2-antwoord; nil = oud antwoord zonder `series` (elke video is dan een losse serie)
+        var series: [Build228.SeriesInfo]? = nil
     }
 
     static let defaultTTL: TimeInterval = 21_600
@@ -80,11 +89,41 @@ enum Build226 {
                   let cover = safeURL(j["cover"]), let video = safeURL(j["video"]) else { continue }
             let desc = (j["description"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let sort = (j["sort"] as? Int) ?? Int((j["sort"] as? Double) ?? 100)
+            let live = (j["live"] as? Bool) ?? true
+            let inSeries = (j["inSeries"] as? Bool) ?? true
+            guard live || inSeries else { continue }
+            var sid = (j["seriesId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if sid?.isEmpty == true { sid = nil }
+            let season = min(max(intValue(j["season"]) ?? 1, 1), 99)
+            let episode = min(max(intValue(j["episode"]) ?? 1, 1), 9999)
             out.append(Item(id: id, title: title, description: desc, cover: cover, video: video,
-                            videoHd: safeURL(j["videoHd"]), poster: safeURL(j["poster"]), sort: sort))
+                            videoHd: safeURL(j["videoHd"]), poster: safeURL(j["poster"]), sort: sort,
+                            live: live, inSeries: inSeries, seriesID: sid, season: season, episode: episode))
+        }
+        var series: [Build228.SeriesInfo]? = nil
+        if let rawSeries = o["series"] as? [[String: Any]] {
+            var seenS = Set<String>()
+            var list: [Build228.SeriesInfo] = []
+            for j in rawSeries {
+                guard let id = (j["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !id.isEmpty,
+                      seenS.insert(id).inserted,
+                      let title = (j["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+                      let cover = safeURL(j["cover"]) else { continue }
+                let desc = (j["description"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                list.append(Build228.SeriesInfo(id: id, title: title, description: desc, cover: cover,
+                                                poster: safeURL(j["poster"]), sort: intValue(j["sort"]) ?? 100))
+            }
+            series = list
         }
         let ttl = (o["ttl"] as? Double) ?? defaultTTL
-        return Listing(items: out, ttl: min(max(ttl, minTTL), 86_400))
+        return Listing(items: out, ttl: min(max(ttl, minTTL), 86_400), series: series)
+    }
+
+    /// Een getal uit JSON (Int of Double)
+    static func intValue(_ v: Any?) -> Int? {
+        if let i = v as? Int { return i }
+        if let d = v as? Double, d.isFinite { return Int(d) }
+        return nil
     }
 
     /// Welke mp4: op een licht apparaat (Apple TV HD, Apple TV 4K 1e generatie, lichte modus) de 1080p-variant als die er is.

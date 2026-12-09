@@ -1028,7 +1028,7 @@ struct DetailView: View {
     private var resumeFraction: Double? {
         switch target {
         case .movie(let m): return Playables.resume(m.id, imdb: imdb)
-        case .series: return nextEpisode.flatMap { store.progress[$0.id]?.fraction }
+        case .series: return nextEpisode.flatMap { epFraction($0) }
         }
     }
 
@@ -1316,7 +1316,13 @@ struct DetailView: View {
     /// Gezien = 1, half gekeken = de voortgang, anders 0.
     private func episodeFraction(_ e: Episode) -> Double {
         if Playables.isWatched(e, imdb: imdb, series: seriesTarget) { return 1 }
-        return min(max(store.progress[e.id]?.fraction ?? 0, 0), 1)
+        return min(max(epFraction(e) ?? 0, 0), 1)
+    }
+
+    /// Build 228: voortgang van een aflevering; BingrTV-afleveringen alleen lokaal (per video), de rest uit de account.
+    private func epFraction(_ e: Episode) -> Double? {
+        if let v = Build228.videoUUID(fromEpisodeID: e.id) { return bingrLocal.resume(item: v)?.fraction }
+        return store.progress[e.id]?.fraction
     }
 
     /// Deel van deze afleveringen dat je gezien hebt (nil als er geen afleveringen bekend zijn).
@@ -1363,7 +1369,7 @@ struct DetailView: View {
     private func episodeCard(_ e: Episode, _ s: Series) -> some View {
         let i = info(e)
         let watched = Playables.isWatched(e, imdb: imdb, series: seriesTarget)
-        let progress = store.progress[e.id]?.fraction
+        let progress = epFraction(e)
         let w = tvScaled(290)
         return Button { ageChecked { app.play(Playables.episode(e, of: s, imdb: imdb)) } } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -1382,7 +1388,7 @@ struct DetailView: View {
                 .frame(width: w, height: w * 9 / 16)
                 .clipShape(RoundedRectangle(cornerRadius: tvScaled(12)))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(String(format: "S%02dE%02d", e.season, e.number)).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                    Text(Build228.videoUUID(fromEpisodeID: e.id) != nil ? BingrTVStore.episodeLabel(season: e.season, episode: e.number) : String(format: "S%02dE%02d", e.season, e.number)).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
                     Text(i?.title.flatMap { $0.isEmpty ? nil : $0 } ?? Playables.cleanEpisodeTitle(e))
                         .font(.system(size: tvScaled(16), weight: .semibold)).lineLimit(1)
                     if let o = i?.overview ?? e.plot, !o.isEmpty {
@@ -1804,7 +1810,12 @@ struct DetailView: View {
 
     private var nextEpisode: Episode? {
         // de laatst bekeken aflevering met voortgang (niet zomaar de eerste in de lijst)
-        let started = episodes.compactMap { e in store.progress[e.id].flatMap { $0.fraction > 0.02 && $0.fraction < 0.95 ? (e, $0.updated) : nil } }
+        let started = episodes.compactMap { e -> (Episode, Date)? in
+            if let v = Build228.videoUUID(fromEpisodeID: e.id) {
+                return bingrLocal.resume(item: v).map { (e, Date(timeIntervalSince1970: $0.updated)) }
+            }
+            return store.progress[e.id].flatMap { $0.fraction > 0.02 && $0.fraction < 0.95 ? (e, $0.updated) : nil }
+        }
         if let resumed = started.max(by: { $0.1 < $1.1 })?.0 { return resumed }
         return episodes.first { !Playables.isWatched($0, imdb: imdb, series: seriesTarget) } ?? episodes.first
     }
@@ -2015,7 +2026,7 @@ struct DetailView: View {
         episodes = await epsTask?.value ?? []
         // al begonnen met kijken: het seizoen van de volgende aflevering; anders het nieuwste seizoen
         let started = episodes.contains { e in
-            (store.progress[e.id]?.fraction ?? 0) > 0.02 || Playables.isWatched(e, imdb: imdb, series: seriesTarget)
+            (epFraction(e) ?? 0) > 0.02 || Playables.isWatched(e, imdb: imdb, series: seriesTarget)
         }
         if started, let n = nextEpisode { season = n.season } else if let newest = seasons.last { season = newest }
         loading = false

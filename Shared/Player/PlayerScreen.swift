@@ -1094,6 +1094,12 @@ struct PlayerScreen: View {
         panel = .episodes
         let it = player.item
         guard episodeSeries?.id != it.seriesID || episodeList.isEmpty else { return }
+        // build 228: BingrTV: de volgende aflevering van dezelfde serie (ook over seizoenen heen)
+        if it.bingrTV != nil {
+            let n = BingrTVStore.shared.nextEpisode(after: it)
+            if player.item.id == it.id { nextUp = n }
+            return
+        }
         let lib = playlists.library
         guard let s = lib.series.first(where: { $0.id == it.seriesID })
                 ?? lib.series.first(where: { $0.episodes.contains { $0.id == it.id } }) else { return }

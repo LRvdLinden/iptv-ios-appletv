@@ -35,7 +35,9 @@ enum Playables {
         p.year = s.year
         applyLanguage(ContentLanguage.of(s), to: &p)
         // build 226: een aflevering van BingrTV
-        if let u = Build226.uuid(fromID: s.id) { p.bingrTV = Build226.Tag(item: u, surface: "series"); BingrTVStore.applyResume(&p) }
+        if let u = Build228.videoUUID(fromEpisodeID: e.id) ?? Build226.uuid(fromID: s.id) {
+            p.bingrTV = Build226.Tag(item: u, surface: "series"); BingrTVStore.applyResume(&p)   // build 228: de video van de aflevering
+        }
         return p
     }
 
@@ -57,6 +59,7 @@ enum Playables {
     }
 
     static func isWatched(_ e: Episode, imdb: String?, series: Series? = nil) -> Bool {
+        if let v = Build228.videoUUID(fromEpisodeID: e.id) { return BingrTVLocal.shared.state.watched.contains(v) }   // build 228
         TraktSync.shared.isWatched(show: imdb, season: e.season, episode: e.number)
             || Watched154.isWatched(e, series: series, imdb: imdb)
     }
@@ -77,6 +80,7 @@ enum Playables {
     }
 
     static func cleanEpisodeTitle(_ e: Episode) -> String {
+        if Build226.isOwnID(e.id) { return e.title }   // build 228: BingrTV: de eigen titel van de aflevering
         let parts = e.title.components(separatedBy: " - ")
         if parts.count >= 3, let last = parts.last, TitleCleaner.parse(last).season == nil {
             return CategoryName.display(last.trimmingCharacters(in: .whitespaces))   // build 153

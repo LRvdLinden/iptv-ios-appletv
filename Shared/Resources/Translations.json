@@ -1475,7 +1475,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "وصل Bingr إلى الخادم لكنه لم يتمكن من تأكيد حسابك الآن. غالبًا ما يكون ذلك مؤقتًا. حاول مرة أخرى بعد قليل. خوادمك وقوائمك وملفاتك الشخصية وإعداداتك محفوظة.",
   "Can't check your account": "تعذّر التحقق من حسابك",
   "Code: %@": "الرمز: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "يعرض BingrTV مقاطع الفيديو الخاصة بـ Bingr في البث المباشر والمسلسلات. يظهر فقط بعد إضافة خادم."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "يعرض BingrTV مقاطع الفيديو الخاصة بـ Bingr في البث المباشر والمسلسلات. يظهر فقط بعد إضافة خادم.",
+  "Season %d · Episode %d": "الموسم %d · الحلقة %d",
+  "S%d E%d · %d min left": "م%d ح%d · متبقٍ %d د"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2953,7 +2955,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr hat den Server erreicht, konnte dein Konto aber gerade nicht bestätigen. Das ist meist vorübergehend. Versuche es gleich noch einmal. Deine Server, Listen, Profile und Einstellungen bleiben gespeichert.",
   "Can't check your account": "Konto kann nicht geprüft werden",
   "Code: %@": "Code: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV zeigt Bingrs eigene Videos in Live TV und Serien. Es erscheint nur, wenn du einen Server hinzugefügt hast."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV zeigt Bingrs eigene Videos in Live TV und Serien. Es erscheint nur, wenn du einen Server hinzugefügt hast.",
+  "Season %d · Episode %d": "Staffel %d · Folge %d",
+  "S%d E%d · %d min left": "S%d F%d · Noch %d Min."
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4431,7 +4435,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr llegó al servidor, pero ahora no pudo confirmar tu cuenta. Normalmente es algo temporal. Inténtalo de nuevo en un momento. Tus servidores, listas, perfiles y ajustes están guardados.",
   "Can't check your account": "No se puede comprobar tu cuenta",
   "Code: %@": "Código: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV muestra los vídeos propios de Bingr en TV en directo y Series. Solo aparece si has añadido un servidor."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV muestra los vídeos propios de Bingr en TV en directo y Series. Solo aparece si has añadido un servidor.",
+  "Season %d · Episode %d": "Temporada %d · Episodio %d",
+  "S%d E%d · %d min left": "T%d E%d · Quedan %d min"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5909,7 +5915,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr a joint le serveur, mais n'a pas pu confirmer votre compte pour le moment. C'est généralement temporaire. Réessayez dans un instant. Vos serveurs, listes, profils et réglages sont conservés.",
   "Can't check your account": "Impossible de vérifier votre compte",
   "Code: %@": "Code : %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV affiche les vidéos propres de Bingr dans TV en direct et Séries. Il n'apparaît que si vous avez ajouté un serveur."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV affiche les vidéos propres de Bingr dans TV en direct et Séries. Il n'apparaît que si vous avez ajouté un serveur.",
+  "Season %d · Episode %d": "Saison %d · Épisode %d",
+  "S%d E%d · %d min left": "S%d É%d · Encore %d min"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7387,7 +7395,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr ha raggiunto il server, ma al momento non è riuscito a confermare il tuo account. Di solito è temporaneo. Riprova tra un momento. I tuoi server, le liste, i profili e le impostazioni sono salvati.",
   "Can't check your account": "Impossibile verificare il tuo account",
   "Code: %@": "Codice: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV mostra i video originali di Bingr in TV in diretta e Serie. Appare solo se hai aggiunto un server."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV mostra i video originali di Bingr in TV in diretta e Serie. Appare solo se hai aggiunto un server.",
+  "Season %d · Episode %d": "Stagione %d · Episodio %d",
+  "S%d E%d · %d min left": "S%d E%d · Mancano %d min"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8865,7 +8875,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr bereikte de server, maar kon je account nu niet bevestigen. Dit is meestal tijdelijk. Probeer het zo meteen opnieuw. Je servers, lijsten, profielen en instellingen blijven bewaard.",
   "Can't check your account": "Account kan niet gecontroleerd worden",
   "Code: %@": "Code: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV toont de eigen video's van Bingr in Live TV en Series. Het verschijnt alleen als je een server hebt toegevoegd."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV toont de eigen video's van Bingr in Live TV en Series. Het verschijnt alleen als je een server hebt toegevoegd.",
+  "Season %d · Episode %d": "Seizoen %d · Aflevering %d",
+  "S%d E%d · %d min left": "S%d A%d · Nog %d min"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10343,7 +10355,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr połączył się z serwerem, ale w tej chwili nie mógł potwierdzić Twojego konta. Zwykle jest to chwilowe. Spróbuj ponownie za moment. Twoje serwery, listy, profile i ustawienia są zapisane.",
   "Can't check your account": "Nie można sprawdzić Twojego konta",
   "Code: %@": "Kod: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV pokazuje własne filmy Bingr w Telewizji na żywo i Serialach. Pojawia się tylko po dodaniu serwera."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV pokazuje własne filmy Bingr w Telewizji na żywo i Serialach. Pojawia się tylko po dodaniu serwera.",
+  "Season %d · Episode %d": "Sezon %d · Odcinek %d",
+  "S%d E%d · %d min left": "S%d O%d · Zostało %d min"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11821,7 +11835,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "O Bingr chegou ao servidor, mas não conseguiu confirmar a tua conta neste momento. Isto costuma ser temporário. Tenta novamente daqui a pouco. Os teus servidores, listas, perfis e definições ficam guardados.",
   "Can't check your account": "Não foi possível verificar a tua conta",
   "Code: %@": "Código: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "A BingrTV mostra os vídeos próprios da Bingr em TV ao vivo e Séries. Só aparece se tiver adicionado um servidor."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "A BingrTV mostra os vídeos próprios da Bingr em TV ao vivo e Séries. Só aparece se tiver adicionado um servidor.",
+  "Season %d · Episode %d": "Temporada %d · Episódio %d",
+  "S%d E%d · %d min left": "T%d E%d · Faltam %d min"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13299,7 +13315,9 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr sunucuya ulaştı ancak hesabını şu anda doğrulayamadı. Bu genellikle geçicidir. Birazdan tekrar dene. Sunucuların, listelerin, profillerin ve ayarların kayıtlı kalır.",
   "Can't check your account": "Hesabın kontrol edilemiyor",
   "Code: %@": "Kod: %@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV, Bingr'in kendi videolarını Canlı TV ve Dizilerde gösterir. Yalnızca bir sunucu eklediğinizde görünür."
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV, Bingr'in kendi videolarını Canlı TV ve Dizilerde gösterir. Yalnızca bir sunucu eklediğinizde görünür.",
+  "Season %d · Episode %d": "%d. Sezon · %d. Bölüm",
+  "S%d E%d · %d min left": "S%d B%d · %d dk kaldı"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14777,6 +14795,8 @@
   "Bingr reached the server, but it couldn't confirm your account right now. This is usually temporary. Try again in a moment. Your servers, lists, profiles and settings are saved.": "Bingr 已连接到服务器，但目前无法确认你的账户。这通常是暂时的，请稍后再试。你的服务器、列表、个人资料和设置都已保存。",
   "Can't check your account": "无法验证你的账户",
   "Code: %@": "代码：%@",
-  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV 在直播电视和剧集中展示 Bingr 自己的视频。只有添加服务器后才会显示。"
+  "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV 在直播电视和剧集中展示 Bingr 自己的视频。只有添加服务器后才会显示。",
+  "Season %d · Episode %d": "第 %d 季 · 第 %d 集",
+  "S%d E%d · %d min left": "第%d季第%d集 · 剩余 %d 分钟"
  }
 }

@@ -30,7 +30,7 @@ struct BingrTVLiveView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, alignment: .leading, spacing: tvScaled(18)) {
-                ForEach(tv.items, id: \.id) { i in
+                ForEach(tv.channels, id: \.id) { i in
                     Button { onPlay(tv.liveItem(i)) } label: {
                         VStack(alignment: .leading, spacing: tvScaled(6)) {
                             RemoteImage(url: i.cover, placeholder: i.title)
@@ -62,15 +62,14 @@ struct BingrTVSeriesRow: View {
     let onOpen: (Series) -> Void
 
     var body: some View {
-        if tv.isVisible(enabled: enabled, store: store) {
+        if tv.isVisible(spot: .series, enabled: enabled, store: store) {
             VStack(alignment: .leading, spacing: tvScaled(8)) {
                 BingrTVLogo(height: Theme.titleSize)   // zo hoog als het lettertype van de gewone rijtitels
                     .padding(.horizontal, Theme.edge)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
-                        ForEach(tv.items, id: \.id) { i in
-                            let s = tv.series(i)
-                            Button { onOpen(s) } label: { PosterCard(title: s.title, poster: i.seriesPoster) }
+                        ForEach(tv.shows, id: \.id) { sh in
+                            Button { onOpen(tv.series(sh)) } label: { PosterCard(title: sh.title, poster: sh.seriesPoster) }
                                 .cardButton()
                         }
                     }
@@ -195,24 +194,16 @@ struct BingrTVLocalRow: View {
     @AppStorage(BingrTVStore.enabledKey) private var enabled = true
     @ObservedObject private var ent = EntitlementsService.shared
 
-    private var valid: Set<String> { Set(tv.items.map(\.id)) }
-
-    /// (item, voortgang) in volgorde; nil-voortgang bij Mijn lijst
-    private var entries: [(Build226.Item, Build226.Progress?)] {
-        switch kind {
-        case .continueWatching:
-            return Build226.continueList(local.state, valid: valid).compactMap { e in
-                tv.item(uuid: e.item).map { ($0, e.progress) }
-            }
-        case .myList:
-            return Build226.myListItems(local.state, valid: valid).compactMap { id in tv.item(uuid: id).map { ($0, nil) } }
-        }
+    /// Verder kijken: één tegel per serie; Mijn lijst: de kaarten (series en losse video's)
+    private var continueEntries: [Build228.ContinueEntry] {
+        Build228.continueEntries(local.state, items: tv.items, shows: tv.shows)
     }
+    private var myListShows: [Build228.Show] { Build228.myListShows(local.state, shows: tv.shows) }
+    private var isEmpty: Bool { kind == .continueWatching ? continueEntries.isEmpty : myListShows.isEmpty }
 
     var body: some View {
-        let visible = tv.isVisible(enabled: enabled, store: store)
-        let list = entries
-        if Build226.showsLocalRows(visible: visible, allowedContinue: kind == .myList || ent.allows(.continueWatching)), !list.isEmpty {
+        let visible = tv.isVisible(spot: .any, enabled: enabled, store: store)
+        if Build226.showsLocalRows(visible: visible, allowedContinue: kind == .myList || ent.allows(.continueWatching)), !isEmpty {
             VStack(alignment: .leading, spacing: tvScaled(8)) {
                 HStack(spacing: tvScaled(12)) {
                     BingrTVLogo(height: Theme.titleSize)   // zo hoog als het lettertype van de gewone rijtitels
@@ -222,16 +213,19 @@ struct BingrTVLocalRow: View {
                 .padding(.horizontal, Theme.edge)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
-                        ForEach(list, id: \.0.id) { entry in
-                            let (i, p) = entry
-                            Button {
-                                if kind == .continueWatching { onPlay(tv.playable(i, surface: p?.surface ?? "live")) }
-                                else { onOpen(tv.series(i)) }
-                            } label: {
-                                if let p { ContinueCard(title: i.title, poster: i.cover, fraction: p.fraction, caption: Build226.categoryName, newEpisodes: 0) }
-                                else { PosterCard(title: i.title, poster: i.seriesPoster) }
+                        if kind == .continueWatching {
+                            ForEach(continueEntries, id: \.key) { e in
+                                Button { onPlay(tv.playable(e.item, surface: e.surface)) } label: {
+                                    ContinueCard(title: e.title, poster: e.artwork, fraction: e.progress.fraction,
+                                                 caption: BingrTVLocalRow.caption(e), newEpisodes: 0)
+                                }
+                                .cardButton()
                             }
-                            .cardButton()
+                        } else {
+                            ForEach(myListShows, id: \.id) { sh in
+                                Button { onOpen(tv.series(sh)) } label: { PosterCard(title: sh.title, poster: sh.seriesPoster) }
+                                    .cardButton()
+                            }
                         }
                     }
                     .padding(.horizontal, Theme.edge)
@@ -244,5 +238,11 @@ struct BingrTVLocalRow: View {
                 #endif
             }
         }
+    }
+
+    /// "S1 E2 · 12 min over" bij een serie, anders "BingrTV"
+    static func caption(_ e: Build228.ContinueEntry) -> String {
+        guard e.showsEpisode else { return Build226.categoryName }
+        return L("S%d E%d · %d min left", e.item.season, e.item.episode, Build228.minutesLeft(e.progress))
     }
 }

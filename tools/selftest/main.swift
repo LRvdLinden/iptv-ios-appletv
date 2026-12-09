@@ -5243,6 +5243,100 @@ do {
     if let u = Build226.shareURL(uuid: id) { eq(Build226.parseLink(u), id, "227: deellink leest zichzelf terug") }
 }
 
+// build 228: BingrTV-series met afleveringen, plaatsing Live TV / Series
+do {
+    let S1 = "11111111-1111-1111-1111-111111111111"
+    let V1 = "aaaaaaaa-0000-0000-0000-000000000001"
+    let V2 = "aaaaaaaa-0000-0000-0000-000000000002"
+    let V3 = "aaaaaaaa-0000-0000-0000-000000000003"
+    let V4 = "aaaaaaaa-0000-0000-0000-000000000004"
+    let H = "https://bingrtv.bingr.online/play.php?f="
+    let json = """
+    {"ok":true,"ttl":21600,
+     "items":[
+      {"id":"\(V2)","title":"Aflevering twee","description":"b","cover":"\(H)c2.jpg","video":"\(H)v2.mp4","sort":10,"live":false,"inSeries":true,"seriesId":"\(S1)","season":1,"episode":2},
+      {"id":"\(V1)","title":"Aflevering een","description":"a","cover":"\(H)c1.jpg","video":"\(H)v1.mp4","sort":10,"live":true,"inSeries":true,"seriesId":"\(S1)","season":1,"episode":1},
+      {"id":"\(V3)","title":"Alleen zender","description":"","cover":"\(H)c3.jpg","video":"\(H)v3.mp4","sort":20,"live":true,"inSeries":false,"seriesId":null,"season":1,"episode":1},
+      {"id":"\(V4)","title":"Losse video","description":"","cover":"\(H)c4.jpg","video":"\(H)v4.mp4","sort":30,"live":true,"inSeries":true,"seriesId":null,"season":1,"episode":1},
+      {"id":"aaaaaaaa-0000-0000-0000-000000000005","title":"Nergens","cover":"\(H)c5.jpg","video":"\(H)v5.mp4","live":false,"inSeries":false}
+     ],
+     "series":[{"id":"\(S1)","title":"Kerstserie","description":"Over kerst","cover":"\(H)sc.jpg","poster":"\(H)sp.jpg","sort":5}]}
+    """.data(using: .utf8)!
+    let l = Build226.parseList(json)
+    eq(l?.items.count, 4, "228: video zonder plek (niet live, niet in series) valt weg")
+    eq(l?.series?.count, 1, "228: een serie uit het v2-antwoord")
+    eq(l?.items.first?.season, 1, "228: seizoen gelezen")
+    eq(l?.items.first?.episode, 2, "228: aflevering gelezen")
+    eq(l?.items.first?.seriesID, S1, "228: serie-uuid gelezen")
+    let items = l?.items ?? []
+    let shows = Build228.shows(items: items, series: l?.series)
+    eq(shows.count, 2, "228: een serie en een losse video in Series")
+    eq(shows.first?.id, S1, "228: serie eerst (sort 5)")
+    eq(shows.first?.episodes.map { $0.id }, [V1, V2], "228: afleveringen op seizoen en aflevering")
+    eq(shows.first?.seriesPoster.absoluteString, H + "sp.jpg", "228: poster van de serie")
+    eq(shows.last?.id, V4, "228: losse video blijft een serie met één aflevering")
+    eq(shows.last?.loose, true, "228: losse video herkend")
+    eq(Build228.channels(items).map { $0.id }, [V1, V3, V4], "228: zenders = video's met live")
+    // oud antwoord zonder series
+    let old = Build226.parseList(Data("{\"ok\":true,\"items\":[{\"id\":\"x1\",\"title\":\"Oud\",\"cover\":\"\(H)c\",\"video\":\"\(H)v\"}]}".utf8))
+    check(old?.series == nil, "228: oud antwoord heeft geen series")
+    let oldShows = Build228.shows(items: old?.items ?? [], series: old?.series)
+    eq(oldShows.count, 1, "228: oud antwoord: elke video is een losse serie")
+    eq(Build228.channels(old?.items ?? []).count, 1, "228: oud antwoord: en een zender")
+    // serie niet in het antwoord: aflevering valt weg uit Series
+    eq(Build228.shows(items: items, series: []).count, 1, "228: video van een onbekende serie niet in Series")
+    // zichtbaarheid per plek
+    check(Build228.isVisible(spot: .live, enabled: true, serverCount: 1, restrictedProfile: false, channelCount: 1, showCount: 0), "228: Live TV met een zender")
+    check(!Build228.isVisible(spot: .live, enabled: true, serverCount: 1, restrictedProfile: false, channelCount: 0, showCount: 3), "228: Live TV zonder zender verborgen")
+    check(Build228.isVisible(spot: .series, enabled: true, serverCount: 1, restrictedProfile: false, channelCount: 0, showCount: 1), "228: Series met een serie")
+    check(!Build228.isVisible(spot: .series, enabled: true, serverCount: 1, restrictedProfile: false, channelCount: 4, showCount: 0), "228: Series zonder serie verborgen")
+    check(!Build228.isVisible(spot: .series, enabled: true, serverCount: 0, restrictedProfile: false, channelCount: 4, showCount: 4), "228: zonder server niets")
+    check(!Build228.isVisible(spot: .any, enabled: true, serverCount: 1, restrictedProfile: true, channelCount: 4, showCount: 4), "228: kinderprofiel niets")
+    // id's en links
+    let eid = Build228.episodeID(show: S1.uppercased(), video: V2)
+    eq(eid, "bingrtv:" + S1 + ":" + V2, "228: id van een aflevering")
+    eq(Build228.videoUUID(fromEpisodeID: eid), V2, "228: video-uuid uit het afleveringsid")
+    eq(Build226.uuid(fromID: eid), S1, "228: serie-uuid uit het afleveringsid")
+    check(Build228.videoUUID(fromEpisodeID: "bingrtv:" + V1 + ":1") == nil, "228: oud afleveringsid heeft geen video-uuid")
+    check(Build228.videoUUID(fromEpisodeID: "bingrtv:" + V1) == nil, "228: serie-id is geen afleveringsid")
+    eq(Build228.showID(forUUID: S1, items: items, shows: shows), S1, "228: link met serie-uuid")
+    eq(Build228.showID(forUUID: V2.uppercased(), items: items, shows: shows), S1, "228: link met video-uuid opent de serie")
+    eq(Build228.showID(forUUID: V4, items: items, shows: shows), V4, "228: link met uuid van een losse video")
+    check(Build228.showID(forUUID: V3, items: items, shows: shows) == nil, "228: alleen-zender is geen serie")
+    check(Build228.showID(forUUID: "nietbekend", items: items, shows: shows) == nil, "228: onbekend uuid")
+    // volgende aflevering
+    if let sh = shows.first {
+        eq(Build228.nextEpisode(after: V1, in: sh)?.id, V2, "228: volgende aflevering")
+        check(Build228.nextEpisode(after: V2, in: sh) == nil, "228: laatste aflevering heeft geen volgende")
+    }
+    // Verder kijken: één tegel per serie, met de laatst bekeken aflevering
+    let t0 = Date(timeIntervalSince1970: 3_000_000)
+    var loc = Build226.Local()
+    loc = Build226.record(loc, item: V1, fraction: 0.5, position: 500, duration: 1000, surface: "series", now: t0)
+    loc = Build226.record(loc, item: V2, fraction: 0.25, position: 250, duration: 1000, surface: "series", now: t0.addingTimeInterval(50))
+    loc = Build226.record(loc, item: V3, fraction: 0.1, position: 100, duration: 1000, surface: "live", now: t0.addingTimeInterval(10))
+    let ce = Build228.continueEntries(loc, items: items, shows: shows)
+    eq(ce.count, 2, "228: Verder kijken: serie en zender, elk één tegel")
+    eq(ce.first?.item.id, V2, "228: laatst bekeken aflevering hervat")
+    eq(ce.first?.title, "Kerstserie", "228: titel van de serie")
+    eq(ce.first?.artwork.absoluteString, H + "sp.jpg", "228: serieposter")
+    eq(ce.first?.showsEpisode, true, "228: S1 E2 bij een echte serie")
+    eq(ce.last?.title, "Alleen zender", "228: zender houdt eigen titel")
+    eq(ce.last?.surface, "live", "228: zender hervat in Live TV")
+    eq(Build228.minutesLeft(Build226.Progress(fraction: 0.25, position: 250, surface: "series", updated: 0)), 12, "228: minuten over")
+    eq(Build228.progressIDsToRemove(ce[0]).sorted(), [V1, V2], "228: serie uit Verder kijken haalt alle afleveringen weg")
+    // Mijn lijst per serie (ook de lijst van 227 met een video-uuid)
+    var ml = Build226.toggleList(Build226.Local(), item: V4)
+    ml = Build226.toggleList(ml, item: S1)
+    eq(Build228.myListShows(ml, shows: shows).map { $0.id }, [S1, V4], "228: Mijn lijst per serie")
+    ml = Build226.toggleList(ml, item: "weg")
+    eq(Build228.myListShows(ml, shows: shows).count, 2, "228: onbekend uuid uit Mijn lijst valt weg")
+    check(Build228.validKeys(items: items, shows: shows).contains(S1), "228: serie-uuid blijft bewaard bij opruimen")
+    check(Build228.validKeys(items: items, shows: shows).contains(V2), "228: video-uuid blijft bewaard bij opruimen")
+    // delen
+    eq(Build226.parseLink(URL(string: "https://bingr.online/titel/?btv=" + S1)!), S1, "228: deellink met serie-uuid")
+}
+
 // BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 

@@ -284,9 +284,10 @@ struct MainTabView: View {
         app.pendingBingrTV = nil
         Task { @MainActor in
             let tv = BingrTVStore.shared
-            _ = await tv.refresh(force: tv.item(uuid: id) == nil)
-            guard tv.isVisible(), let item = tv.item(uuid: id) else { app.selectedTab = 0; return }
-            pendingDetail = .series(tv.series(item))
+            _ = await tv.refresh(force: tv.show(forLinkUUID: id) == nil)
+            // build 228: een serie-uuid of een video-uuid (een aflevering opent zijn serie)
+            guard tv.isVisible(spot: .series), let show = tv.show(forLinkUUID: id) else { app.selectedTab = 0; return }
+            pendingDetail = .series(tv.series(show))
         }
     }
 
