@@ -1007,6 +1007,11 @@ private struct TVColumn: View {
         .focused(focus, equals: key)
     }
 
+    /// Build 229: de titel van de video bij de BingrTV-zender
+    private var bingrTVTitle: String? {
+        Build226.uuid(fromID: channel.id).flatMap { BingrTVStore.shared.item(uuid: $0)?.title }
+    }
+
     /// De Nu-kaart (build 197): een afbeelding van het programma (16:9, afgeronde hoeken; zonder afbeelding het stilstaande
     /// beeld of het zenderlogo op een tegel in de kleur van de zender) met het zenderlogo klein in de hoek, een kleine
     /// "Nu"-chip en de voortgang; daaronder de tijd in rood en de titel. Focus = tv-lift, witte rand en schaduw; na
@@ -1035,7 +1040,7 @@ private struct TVColumn: View {
                         Text("\(TimeText.short(p.start)) – \(TimeText.short(p.end))")
                             .font(.system(size: 19 * k, weight: .heavy).monospacedDigit()).foregroundStyle(Theme.red)
                     }
-                    Text(p.map { CategoryName.display($0.title) } ?? CategoryName.channel(channel.name))
+                    Text(p.map { CategoryName.display($0.title) } ?? bingrTVTitle ?? CategoryName.channel(channel.name))   // build 229: BingrTV: de titel van de video
                         .font(.system(size: 22 * k, weight: .bold)).lineLimit(1).foregroundStyle(.white)
                 }
                 .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 8)

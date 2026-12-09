@@ -133,11 +133,11 @@ struct GuideStillView: View {
 
     var body: some View {
         let key = GuideStills.key(channel)
-        // build 229: de BingrTV-zender is gewoon een zwart vlak met het BingrTV-logo
+        // build 229: de BingrTV-kaart toont de cover van de video, passend in het vak (alleen de zenderbalk heeft het logo op zwart)
         if Build226.isOwnID(channel.id) {
-            Color.black.overlay { GeometryReader { g in
-                BingrTVLogo(height: max(g.size.height * 0.2, 8)).frame(width: g.size.width, height: g.size.height)
-            } }.clipped()
+            Color.black.overlay {
+                RemoteImage(url: channel.logo, contentMode: .fill, placeholder: "", maxPixel: 960)
+            }.clipped()
         } else {
         // het beeld vult het vak (de grootte komt van het vak, niet van het beeld)
         // build 197: zonder beeld op de Apple TV-kaart een donkere tegel in de kleur van de zender (niet overal dezelfde tint)

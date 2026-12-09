@@ -163,7 +163,7 @@ struct LiveTVView: View {
     private var pinnedBingrTV: Channel? {
         guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching),
               let i = bingrTV.channels.first else { return nil }
-        return Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: nil, group: Build226.categoryName,   // build 229: zendernaam BingrTV, logo op zwart
+        return Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: i.cover, group: Build226.categoryName,   // build 229: zendernaam BingrTV (balk: logo op zwart; grote kaart: de cover)
                        streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
     }
     private var displayChannels: [Channel] { pinnedBingrTV.map { [$0] + visibleChannels } ?? visibleChannels }
