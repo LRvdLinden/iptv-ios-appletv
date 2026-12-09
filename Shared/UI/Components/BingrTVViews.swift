@@ -146,7 +146,7 @@ struct BingrTVTracker: View {
             guard !Task.isCancelled, current != nil else { continue }
             let playing = player.isPlaying && !player.isBuffering
             if clock.tick(playing: playing) { send() }
-            // lokale voortgang (alleen dit apparaat): elke 10 s kijktijd
+            // voortgang in het profiel: elke 10 s kijktijd
             if playing { sinceSave += 1; if sinceSave >= Build226.progressInterval { sinceSave = 0; saveLocal() } }
         }
     }
@@ -157,10 +157,10 @@ struct BingrTVTracker: View {
         clock.sent()
     }
 
-    /// Voortgang lokaal bewaren (nooit naar de account); bijna klaar telt als gezien
+    /// Voortgang in het profiel bewaren (build 229: synchroniseert mee); bijna klaar telt als gezien
     @MainActor private func saveLocal() {
         guard let c = current, player.duration > 0 else { return }
-        BingrTVLocal.shared.record(item: c.tag.item, fraction: player.position, position: player.currentTime,
+        BingrTVProfile.shared.record(item: c.tag.item, fraction: player.position, position: player.currentTime,
                                    duration: player.duration, surface: c.tag.surface)
     }
 
@@ -179,70 +179,5 @@ struct BingrTVSettingsToggle: View {
     var body: some View {
         Toggle(Build226.categoryName, isOn: $enabled)
             .onChange(of: enabled) { _, on in if on { BingrTVStore.shared.refreshInBackground() } }
-    }
-}
-
-/// Een rij BingrTV met het logo en een titel (Verder kijken, Mijn lijst), alleen lokaal gevoed.
-struct BingrTVLocalRow: View {
-    enum Kind { case continueWatching, myList }
-    let kind: Kind
-    let onPlay: (PlayableItem) -> Void
-    let onOpen: (Series) -> Void
-    @ObservedObject private var tv = BingrTVStore.shared
-    @ObservedObject private var local = BingrTVLocal.shared
-    @EnvironmentObject var store: CloudStore
-    @AppStorage(BingrTVStore.enabledKey) private var enabled = true
-    @ObservedObject private var ent = EntitlementsService.shared
-
-    /// Verder kijken: één tegel per serie; Mijn lijst: de kaarten (series en losse video's)
-    private var continueEntries: [Build228.ContinueEntry] {
-        Build228.continueEntries(local.state, items: tv.items, shows: tv.shows)
-    }
-    private var myListShows: [Build228.Show] { Build228.myListShows(local.state, shows: tv.shows) }
-    private var isEmpty: Bool { kind == .continueWatching ? continueEntries.isEmpty : myListShows.isEmpty }
-
-    var body: some View {
-        let visible = tv.isVisible(spot: .any, enabled: enabled, store: store)
-        if Build226.showsLocalRows(visible: visible, allowedContinue: kind == .myList || ent.allows(.continueWatching)), !isEmpty {
-            VStack(alignment: .leading, spacing: tvScaled(8)) {
-                HStack(spacing: tvScaled(12)) {
-                    BingrTVLogo(height: Theme.titleSize)   // zo hoog als het lettertype van de gewone rijtitels
-                    Text(kind == .continueWatching ? L("Continue watching") : L("My List"))
-                        .font(Theme.titleFont).foregroundStyle(.white).lineLimit(1)
-                }
-                .padding(.horizontal, Theme.edge)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: Theme.rowSpacing) {
-                        if kind == .continueWatching {
-                            ForEach(continueEntries, id: \.key) { e in
-                                Button { onPlay(tv.playable(e.item, surface: e.surface)) } label: {
-                                    ContinueCard(title: e.title, poster: e.artwork, fraction: e.progress.fraction,
-                                                 caption: BingrTVLocalRow.caption(e), newEpisodes: 0)
-                                }
-                                .cardButton()
-                            }
-                        } else {
-                            ForEach(myListShows, id: \.id) { sh in
-                                Button { onOpen(tv.series(sh)) } label: { PosterCard(title: sh.title, poster: sh.seriesPoster) }
-                                    .cardButton()
-                            }
-                        }
-                    }
-                    .padding(.horizontal, Theme.edge)
-                    #if os(tvOS)
-                    .padding(.vertical, 30)
-                    #endif
-                }
-                #if os(tvOS)
-                .scrollClipDisabled()
-                #endif
-            }
-        }
-    }
-
-    /// "S1 E2 · 12 min over" bij een serie, anders "BingrTV"
-    static func caption(_ e: Build228.ContinueEntry) -> String {
-        guard e.showsEpisode else { return Build226.categoryName }
-        return L("S%d E%d · %d min left", e.item.season, e.item.episode, Build228.minutesLeft(e.progress))
     }
 }

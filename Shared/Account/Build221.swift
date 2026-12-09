@@ -48,7 +48,7 @@ enum ListSync221 {
     /// anders de open/hoofdserver, anders de vaste UUID.
     static func serverForNewKeys(existing keys: Set<String>, open: String?) -> String {
         var fromAny: String?
-        for k in keys.sorted() {
+        for k in keys.sorted() where !Build229.isBingrTVKey(k) {   // build 229
             guard let bar = k.firstIndex(of: "|") else { continue }
             let sid = String(k[..<bar])
             if let it = item(of: k), tmdbEntry(ofItem: it) != nil { return sid }

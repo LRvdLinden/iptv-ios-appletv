@@ -33,6 +33,7 @@ enum MyListID {
         guard let bar = key.firstIndex(of: "|") else { return nil }
         let sid = key[..<bar], item = key[key.index(after: bar)...]
         guard !sid.isEmpty, !item.isEmpty else { return nil }
+        if Build229.isServerID(String(sid)) { return nil }   // build 229: BingrTV is geen server
         let isActive = activeSID.map { sid.caseInsensitiveCompare($0) == .orderedSame } ?? false
         // een TMDB-titel hoort bij geen enkele server (ook als hij onder een andere server-id is bewaard)
         if item.hasPrefix(externalPrefix) { return .external }

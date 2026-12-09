@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Combine
 
 /// BingrTV (build 226): de lijst met eigen video's van Bingr uit de Supabase-functie `bingrtv` (`list`), alleen in het
 /// geheugen (geen opslag: de links verlopen na `ttl`), en de anonieme afspeelberichten (`event`).
@@ -72,7 +73,7 @@ final class BingrTVStore: ObservableObject {
             let newShows = Build228.shows(items: listing.items, series: listing.series)
             if listing.items != self.items { self.items = listing.items }
             if newShows != self.shows { self.shows = newShows }
-            BingrTVLocal.shared.prune(valid: Build228.validKeys(items: listing.items, shows: newShows))   // alleen als de lijst echt binnen is
+            BingrTVProfile.shared.migrateIfNeeded(items: listing.items, shows: newShows)   // build 229: eenmalig, alleen met een echte lijst
             return true
         }
         inflight = t
@@ -143,7 +144,7 @@ final class BingrTVStore: ObservableObject {
 
     /// Hervatten waar je gebleven was (lokale voortgang van dit apparaat)
     static func applyResume(_ p: inout PlayableItem) {
-        guard let t = p.bingrTV, let r = BingrTVLocal.shared.resume(item: t.item) else { return }
+        guard let t = p.bingrTV, let r = BingrTVProfile.shared.resume(item: t.item) else { return }
         p.resumeAt = r.fraction
         p.resumeSeconds = r.position
     }
@@ -167,34 +168,75 @@ final class BingrTVStore: ObservableObject {
 
     /// Een tegel uit Verder kijken halen: bij een serie de voortgang van alle afleveringen
     func removeContinue(_ e: Build228.ContinueEntry) {
-        for id in Build228.progressIDsToRemove(e) { BingrTVLocal.shared.removeProgress(item: id) }
+        for id in Build228.progressIDsToRemove(e) { BingrTVProfile.shared.removeProgress(item: id) }
     }
 }
 
-/// BingrTV: voortgang, gezien en Mijn lijst, ALLEEN op dit apparaat (UserDefaults). Nooit via CloudStore, de account of sync.
+/// BingrTV (build 229): voortgang, gezien en Mijn lijst staan in het gewone profiel van het account (`CloudStore`, syncs mee;
+/// zie `Build229`). Dit object is alleen een venster erop in de vorm van de oude lokale opslag, en ververst de schermen die
+/// het volgen als het profiel verandert. Er wordt niets meer lokaal bewaard (behalve de vlag van de overzetting).
 @MainActor
-final class BingrTVLocal: ObservableObject {
-    static let shared = BingrTVLocal()
+final class BingrTVProfile: ObservableObject {
+    static let shared = BingrTVProfile()
     @Published private(set) var state: Build226.Local
+    private var bag = Set<AnyCancellable>()
 
     private init() {
-        if let d = UserDefaults.standard.data(forKey: Build226.localKey),
-           let s = try? JSONDecoder().decode(Build226.Local.self, from: d) { state = s } else { state = Build226.Local() }
+        let store = CloudStore.shared
+        state = store.bingrTVLocalState()
+        // `@Published` meldt vóór de wijziging: één ronde later opnieuw lezen
+        Publishers.Merge3(store.$progress.map { _ in () }, store.$localWatched.map { _ in () }, store.$activeProfileID.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reload() }
+            .store(in: &bag)
     }
 
-    private func set(_ s: Build226.Local) {
-        guard s != state else { return }
-        state = s
-        if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Build226.localKey) }
+    private func reload() {
+        let s = CloudStore.shared.bingrTVLocalState()
+        if s != state { state = s }
     }
 
     func record(item: String, fraction: Double, position: Double, duration: Double, surface: String) {
-        set(Build226.record(state, item: item, fraction: fraction, position: position, duration: duration,
-                            surface: surface, now: Date()))
+        let action = Build229.record(fraction: fraction, position: position, duration: duration)
+        guard action != .ignore else { return }
+        let tv = BingrTVStore.shared
+        guard let meta = Build229.progressMeta(video: item, surface: surface, items: tv.items, shows: tv.shows) else { return }
+        let art = tv.show(containing: item)?.seriesPoster ?? tv.item(uuid: item)?.cover
+        CloudStore.shared.recordBingrTV(video: item, title: meta.title, extra: meta.extra, artwork: art, action: action)
     }
     func resume(item: String) -> Build226.Progress? { Build226.resume(state, item: item) }
-    func removeProgress(item: String) { set(Build226.removeProgress(state, item: item)) }
-    func prune(valid: Set<String>) { set(Build226.prune(state, valid: valid)) }
-    func inMyList(_ item: String) -> Bool { state.myList.contains(item) }
-    func toggleMyList(_ item: String) { set(Build226.toggleList(state, item: item)) }
+    func isWatched(_ video: String) -> Bool { state.watched.contains(video.lowercased()) }
+    func setWatched(_ video: String, _ watched: Bool) { CloudStore.shared.setBingrTVWatched(video: video.lowercased(), watched) }
+    func removeProgress(item: String) { CloudStore.shared.clearProgress(Build229.progressKey(video: item)) }
+    func inMyList(_ show: String) -> Bool { CloudStore.shared.inBingrTVMyList(show: show) }
+    func toggleMyList(_ show: String) { CloudStore.shared.toggleBingrTVMyList(show: show) }
+
+    /// Eenmalig (vlag `bingrtv.migrated229`): de lokale opslag van build 226-228 naar het actieve profiel overzetten en leegmaken.
+    /// Alleen met een echte lijst van de server (titels en seizoenen komen daaruit); daarna blijft er niets lokaal.
+    func migrateIfNeeded(items: [Build226.Item], shows: [Build228.Show]) {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: Build229.migratedKey) else { return }
+        let store = CloudStore.shared
+        if let data = d.data(forKey: Build226.localKey), let local = try? JSONDecoder().decode(Build226.Local.self, from: data) {
+            var progressAt: [String: Double] = [:]
+            for (k, e) in store.progress where Build229.isBingrTVKey(k) { progressAt[k] = e.updated.timeIntervalSince1970 }
+            let plan = Build229.migration(local: local, items: items, shows: shows, existingProgress: progressAt,
+                                          existingWatched: store.localWatched, existingMyList: store.myList)
+            if !plan.myList.isEmpty { store.addMyListKeys(plan.myList) }
+            if !plan.watched.isEmpty { store.setLocalWatched(keys: plan.watched, true) }
+            for m in plan.progress {
+                guard let meta = Build229.progressMeta(video: m.video, surface: m.progress.surface, items: items, shows: shows) else { continue }
+                var extra = meta.extra
+                extra.surface = m.progress.surface
+                let art = shows.first { s in s.episodes.contains { $0.id == m.video } }?.seriesPoster ?? items.first { $0.id == m.video }?.cover
+                store.setProgress(Build229.progressKey(video: m.video),
+                                  ProgressEntry(fraction: m.progress.fraction, position: m.progress.position,
+                                                updated: Date(timeIntervalSince1970: m.progress.updated), title: meta.title,
+                                                artwork: art, playlistID: nil, profileID: store.activeProfileID, btv: extra))
+            }
+        }
+        for k in Build229.legacyKeys { d.removeObject(forKey: k) }
+        d.set(true, forKey: Build229.migratedKey)
+        reload()
+    }
 }

@@ -5337,6 +5337,102 @@ do {
     eq(Build226.parseLink(URL(string: "https://bingr.online/titel/?btv=" + S1)!), S1, "228: deellink met serie-uuid")
 }
 
+// build 229: BingrTV in het gewone profiel (Mijn lijst, voortgang, gezien)
+do {
+    let S1 = "11111111-1111-1111-1111-111111111111"
+    let V1 = "aaaaaaaa-0000-0000-0000-000000000001"
+    let V2 = "aaaaaaaa-0000-0000-0000-000000000002"
+    let V4 = "aaaaaaaa-0000-0000-0000-000000000004"
+    let H = "https://bingrtv.bingr.online/play.php?f="
+    let json = """
+    {"ok":true,"ttl":21600,
+     "items":[
+      {"id":"\(V2)","title":"Aflevering twee","description":"b","cover":"\(H)c2.jpg","video":"\(H)v2.mp4","sort":10,"live":false,"inSeries":true,"seriesId":"\(S1)","season":1,"episode":2},
+      {"id":"\(V1)","title":"Aflevering een","description":"a","cover":"\(H)c1.jpg","video":"\(H)v1.mp4","sort":10,"live":true,"inSeries":true,"seriesId":"\(S1)","season":1,"episode":1},
+      {"id":"\(V4)","title":"Losse video","description":"","cover":"\(H)c4.jpg","video":"\(H)v4.mp4","sort":30,"live":true,"inSeries":true,"seriesId":null,"season":1,"episode":1}
+     ],
+     "series":[{"id":"\(S1)","title":"Kerstserie","description":"x","cover":"\(H)sc.jpg","poster":"\(H)sp.jpg","sort":5}]}
+    """.data(using: .utf8)!
+    let l = Build226.parseList(json)
+    let items = l?.items ?? []
+    let shows = Build228.shows(items: items, series: l?.series)
+    // sleutels
+    eq(Build229.myListKey(show: S1.uppercased()), "bingrtv|bingrtv:" + S1, "229: sleutel Mijn lijst, kleine letters")
+    eq(Build229.watchedKey(video: V1), "bingrtv|bingrtv:" + V1, "229: sleutel gezien")
+    eq(Build229.progressKey(video: V1), "bingrtv:" + V1, "229: sleutel voortgang")
+    eq(Build229.uuid(fromListKey: "BingrTV|bingrtv:" + S1), S1, "229: server-id hoofdletterongevoelig")
+    check(Build229.uuid(fromListKey: "x|bingrtv:" + S1) == nil, "229: andere server is geen BingrTV")
+    check(Build229.uuid(fromListKey: "bingrtv|bingrtv:geen-uuid") == nil, "229: ongeldig uuid geweigerd")
+    eq(Build229.uuid(fromProgressKey: "bingrtv:" + V2), V2, "229: video-uuid uit voortgangssleutel")
+    check(Build229.isBingrTVKey("bingrtv|bingrtv:" + S1) && Build229.isBingrTVKey("bingrtv:" + V1), "229: BingrTV-sleutels herkend")
+    check(!Build229.isBingrTVKey("00000000-0000-0000-0000-000000000001|123"), "229: gewone sleutel is geen BingrTV")
+    check(Build229.isServerID("BINGRTV") && !Build229.isServerID("abc"), "229: bingrtv is geen echte server")
+    check(MyListID.origin(of: "bingrtv|bingrtv:" + S1, activeSID: "X") == nil, "229: BingrTV nooit als server behandeld")
+    // Mijn lijst: nieuwste eerst, onbekend blijft verborgen
+    let keys = [Build229.myListKey(show: V4), Build229.myListKey(show: S1), "bingrtv|bingrtv:aaaaaaaa-0000-0000-0000-0000000000ff"]
+    let at: [String: Double] = [keys[0]: 200, keys[1]: 100, keys[2]: 300]
+    let ml = Build229.orderedMyList(keys: keys, at: { at[$0] ?? 0 }, items: items, shows: shows)
+    eq(ml.map { $0.show.id }, [V4, S1], "229: Mijn lijst op tijd, onbekende serie niet getoond")
+    let viaEpisode = Build229.orderedMyList(keys: [Build229.myListKey(show: V2)], at: { _ in 5 }, items: items, shows: shows)
+    eq(viaEpisode.map { $0.show.id }, [S1], "229: sleutel met aflevering-uuid wijst naar de serie")
+    check(Build229.inMyList(Set(keys), show: S1) && !Build229.inMyList(Set(keys), show: V1), "229: inMyList")
+    // voortgang en gezien uit het profiel
+    let rows = [Build229.ProgressRow(video: V2, fraction: 0.25, position: 250, updated: 50, surface: nil),
+                Build229.ProgressRow(video: V1, fraction: 0.97, position: 970, updated: 60, surface: "series"),
+                Build229.ProgressRow(video: V4, fraction: 0.5, position: 500, updated: 10, surface: "live")]
+    let st = Build229.localState(progress: rows, watched: [Build229.watchedKey(video: V1), "bingrtv|tmdb-1", "x|y"])
+    eq(st.progress.keys.sorted(), [V2, V4], "229: afgekeken voortgang telt niet mee")
+    eq(st.progress[V2]?.surface, "series", "229: zonder bekend scherm: Series")
+    eq(st.progress[V4]?.surface, "live", "229: scherm uit het extra veld")
+    eq(st.watched, [V1], "229: gezien uit het profiel")
+    let ce = Build228.continueEntries(st, items: items, shows: shows)
+    eq(ce.first?.title, "Kerstserie", "229: Verder kijken uit het profiel")
+    // meten
+    eq(Build229.record(fraction: 0.5, position: 500, duration: 1000), .progress(fraction: 0.5, position: 500), "229: voortgang")
+    eq(Build229.record(fraction: 0.96, position: 960, duration: 1000), .watched, "229: gezien vanaf 95%")
+    eq(Build229.record(fraction: 0.01, position: 10, duration: 1000), .ignore, "229: onder 2% niets")
+    eq(Build229.record(fraction: 0.5, position: 20, duration: 40), .ignore, "229: te korte video")
+    // extra velden
+    let meta = Build229.progressMeta(video: V2, surface: "series", items: items, shows: shows)
+    eq(meta?.title, "Kerstserie S1 E2", "229: titel serie S1 E2")
+    eq(meta?.extra.show, S1, "229: show = serie-uuid")
+    let loose = Build229.progressMeta(video: V4, surface: "series", items: items, shows: shows)
+    eq(loose?.title, "Losse video", "229: losse video: eigen titel")
+    eq(loose?.extra.show, V4, "229: losse video: show = video-uuid")
+    let live = Build229.progressMeta(video: V1, surface: "live", items: items, shows: shows)
+    eq(live?.extra.surface, "live", "229: Live TV onthouden")
+    check(Build229.progressMeta(video: "onbekend", surface: "series", items: items, shows: shows) == nil, "229: onbekende video")
+    if let m = meta {
+        let j = Build229.extraJSON(m.extra)
+        eq(j["playlistID"] as? String, "bingrtv", "229: playlistID bingrtv")
+        eq(Build229.extra(fromJSON: j), m.extra, "229: extra velden lezen zichzelf terug")
+    }
+    check(Build229.extra(fromJSON: ["playlistID": "00000000-0000-0000-0000-000000000001"]) == nil, "229: gewone voortgang zonder extra")
+    eq(Build229.extra(fromJSON: ["playlistID": "bingrtv", "show": S1])?.season, 1, "229: seizoen standaard 1")
+    // eenmalige overzetting
+    var local = Build226.Local()
+    local = Build226.toggleList(local, item: S1)
+    local = Build226.toggleList(local, item: V4)
+    local = Build226.toggleList(local, item: "weg")
+    local.watched = [V1]
+    local.progress[V2] = Build226.Progress(fraction: 0.4, position: 400, surface: "series", updated: 100)
+    local.progress[V4] = Build226.Progress(fraction: 0.4, position: 400, surface: "live", updated: 100)
+    local.progress["weg"] = Build226.Progress(fraction: 0.4, position: 400, surface: "live", updated: 100)
+    let mg = Build229.migration(local: local, items: items, shows: shows, existingProgress: [Build229.progressKey(video: V4): 200],
+                                existingWatched: [], existingMyList: [Build229.myListKey(show: V4)])
+    eq(mg.myList, [Build229.myListKey(show: S1)], "229: migratie: bestaande en onbekende lijst-sleutels overgeslagen")
+    eq(mg.watched, [Build229.watchedKey(video: V1)], "229: migratie: gezien")
+    eq(mg.progress.map { $0.video }, [V2], "229: migratie: nieuwste voortgang wint, onbekende video valt weg")
+    check(!mg.isEmpty, "229: migratie niet leeg")
+    check(Build229.migration(local: Build226.Local(), items: items, shows: shows, existingProgress: [:], existingWatched: [], existingMyList: []).isEmpty, "229: lege opslag = niets over te zetten")
+    let mg2 = Build229.migration(local: local, items: items, shows: shows, existingProgress: [:],
+                                 existingWatched: [Build229.watchedKey(video: V2)], existingMyList: [])
+    check(!mg2.progress.contains { $0.video == V2 }, "229: voortgang van een al gezien item niet overgenomen")
+    // remap laat BingrTV staan
+    let remapped = CatalogRemap.set(Set(keys), CatalogMeta())
+    eq(remapped.0, Set(keys), "229: remap raakt BingrTV-sleutels niet")
+}
+
 // BingrTV staat los van de aanbiedercatalogus: eigen id's komen nooit in de vingerafdruk-sleutels
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 

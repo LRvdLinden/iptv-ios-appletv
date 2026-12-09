@@ -60,7 +60,7 @@ final class TraktListBridge221 {
         let trakt = TraktSync.shared, store = CloudStore.shared
         let wl = trakt.watchlistEntries
         let t = Set(wl.map { ListEntry221(tmdb: $0.tmdb, isShow: $0.isShow) })
-        let mine = store.myList
+        let mine = store.myList.filter { !Build229.isBingrTVKey($0) }   // build 229: BingrTV hoort niet bij Trakt
 
         // TMDB-id van sleutels zonder tmdb-id: catalogmeta, daarna de bibliotheek van de open server
         let meta = CrossServer.shared.meta

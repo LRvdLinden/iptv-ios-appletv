@@ -269,7 +269,8 @@ struct EpisodesPanel173: View {
     }
 
     private func card(_ e: Episode) -> some View {
-        let f = min(max(store.progress[e.id]?.fraction ?? 0, 0), 1)
+        let stored = Build228.videoUUID(fromEpisodeID: e.id).flatMap { BingrTVProfile.shared.resume(item: $0)?.fraction } ?? store.progress[e.id]?.fraction   // build 229: BingrTV uit het profiel
+        let f = min(max(stored ?? 0, 0), 1)
         let on = e.id == currentID
         return VStack(alignment: .leading, spacing: tvScaled(5)) {
             RemoteImage(url: e.still ?? series.poster, placeholder: "")

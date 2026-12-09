@@ -26,8 +26,8 @@ struct DetailView: View {
 
     @State private var d: TitleDetails?
     @State private var episodes: [Episode] = []
-    /// Build 226: BingrTV Mijn lijst (lokaal)
-    @ObservedObject private var bingrLocal = BingrTVLocal.shared
+    /// Build 226/229: BingrTV voortgang en gezien uit het profiel
+    @ObservedObject private var bingrLocal = BingrTVProfile.shared
     @State private var season = 1
     /// build 200: seizoenkeuze met status (tv: menu onder de knop, telefoon/iPad/Mac: onderste blad)
     @State private var seasonMenuOpen = false
@@ -1232,6 +1232,11 @@ struct DetailView: View {
             let all = list.allSatisfy { Playables.isWatched($0, imdb: imdb, series: seriesTarget) }
             Button {
                 // build 154: ook de inhoudssleutels (gezien op alle servers) en daarna "serie gezien"
+                // build 229: BingrTV: gezien in het profiel (geen inhoudssleutels, geen Trakt)
+                if bingrTVUUID != nil {
+                    for e in list { if let v = Build228.videoUUID(fromEpisodeID: e.id) { bingrLocal.setWatched(v, !all) } }
+                    return
+                }
                 for e in list { Watched154.setEpisode(e, series: seriesTarget, imdb: imdb, !all, updateSeries: false) }
                 if let s = seriesTarget {
                     Watched154.updateSeriesFlag(s, imdb: imdb, episodes: episodes)
@@ -1319,7 +1324,7 @@ struct DetailView: View {
         return min(max(epFraction(e) ?? 0, 0), 1)
     }
 
-    /// Build 228: voortgang van een aflevering; BingrTV-afleveringen alleen lokaal (per video), de rest uit de account.
+    /// Build 228/229: voortgang van een aflevering; BingrTV-afleveringen per video uit het profiel.
     private func epFraction(_ e: Episode) -> Double? {
         if let v = Build228.videoUUID(fromEpisodeID: e.id) { return bingrLocal.resume(item: v)?.fraction }
         return store.progress[e.id]?.fraction
@@ -1422,6 +1427,7 @@ struct DetailView: View {
         #endif
         .contextMenu {
             Button {
+                if let v = Build228.videoUUID(fromEpisodeID: e.id) { bingrLocal.setWatched(v, !watched); return }   // build 229: BingrTV
                 Watched154.setEpisode(e, series: s, imdb: imdb, !watched)   // build 154: ook de inhoudssleutels
                 Task { await trakt.setWatched(Playables.episode(e, of: s, imdb: imdb), !watched) }
             } label: { Label(watched ? L("Mark as unwatched") : L("Mark as watched"), systemImage: watched ? "eye.slash" : "checkmark.circle") }
@@ -1778,8 +1784,8 @@ struct DetailView: View {
     }
 
     private var inMyList: Bool {
-        // build 226: BingrTV: Mijn lijst alleen lokaal op dit apparaat
-        if let u = bingrTVUUID { return bingrLocal.inMyList(u) }
+        // build 229: BingrTV: in de gewone Mijn lijst van het profiel (`bingrtv|bingrtv:<uuid>`)
+        if let u = bingrTVUUID { return store.inBingrTVMyList(show: u) }
         if !listKeys221.isEmpty { return true }   // build 221: ook onder een andere server-id of via Bingr Track
         guard let pid, let id = listID else { return false }
         return store.inMyList(pid, id)
@@ -1907,7 +1913,7 @@ struct DetailView: View {
     }
 
     private func toggleMyList() {
-        if let u = bingrTVUUID { bingrLocal.toggleMyList(u); PlusCheckFeedback.toggled(); return }
+        if let u = bingrTVUUID { store.toggleBingrTVMyList(show: u); PlusCheckFeedback.toggled(); return }
         guard let pid, let id = listID else { return }
         let on = !inMyList
         if on {

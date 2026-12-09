@@ -848,7 +848,7 @@ final class CrossServer: ObservableObject {
             // voortgang: sleutel (item-id) en server; positie en tijd blijven
             var progress = d.progress
             for (k, e) in d.progress {
-                guard let pid = e.playlistID, let to = meta.resolve(pid.uuidString + "|" + k),
+                guard !Build229.isBingrTVKey(k), let pid = e.playlistID, let to = meta.resolve(pid.uuidString + "|" + k),
                       let (ts, ti) = CatalogKey.split(to), let tu = UUID(uuidString: ts) else { continue }
                 var e2 = e
                 e2.playlistID = tu

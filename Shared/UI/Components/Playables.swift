@@ -59,7 +59,7 @@ enum Playables {
     }
 
     static func isWatched(_ e: Episode, imdb: String?, series: Series? = nil) -> Bool {
-        if let v = Build228.videoUUID(fromEpisodeID: e.id) { return BingrTVLocal.shared.state.watched.contains(v) }   // build 228
+        if let v = Build228.videoUUID(fromEpisodeID: e.id) { return BingrTVProfile.shared.isWatched(v) }   // build 229: uit het profiel
         return TraktSync.shared.isWatched(show: imdb, season: e.season, episode: e.number)
             || Watched154.isWatched(e, series: series, imdb: imdb)
     }
@@ -71,6 +71,9 @@ enum Playables {
     /// bij andere profielen is die leeg) samen met wat dit profiel in Bingr afvinkte of uitkeek, zonder dubbeltellingen.
     static func watchedEpisodeCount(_ s: Series, imdb: String?) -> Int {
         let store = CloudStore.shared
+        if Build226.isOwnID(s.id) {   // build 229: BingrTV: gezien uit het profiel (niet via Trakt of inhoudssleutels)
+            return s.episodes.filter { e in Build228.videoUUID(fromEpisodeID: e.id).map { BingrTVProfile.shared.isWatched($0) } ?? false }.count
+        }
         var keys = TraktSync.shared.watchedEpisodeKeys(show: imdb)
         keys.formUnion(store.localWatchedEpisodes(series: s.id))
         keys.formUnion(Watched154.watchedEpisodeKeys(s, imdb: imdb))   // build 154: ook van andere servers

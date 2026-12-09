@@ -1849,6 +1849,7 @@ final class StateSync {
         j["duration"] = e.fraction > 0 ? (e.position / e.fraction).rounded() : 0
         j["artwork"] = Self.orNull(e.artwork?.absoluteString)
         j["playlistID"] = Self.orNull(e.playlistID?.uuidString)
+        if let x = e.btv { for (k, v) in Build229.extraJSON(x) { j[k] = v } }   // build 229: BingrTV (`playlistID: "bingrtv"`, show, season, episode)
         return j
     }
 
@@ -1862,7 +1863,7 @@ final class StateSync {
                               title: j["title"] as? String ?? "",
                               artwork: (j["artwork"] as? String).flatMap(URL.init(string:)),
                               playlistID: string(j["playlistID"]).flatMap(UUID.init(uuidString:)),
-                              profileID: profile)
+                              profileID: profile, btv: Build229.extra(fromJSON: j))
         return ProgressItem(at: at, entry: e, raw: j)
     }
 

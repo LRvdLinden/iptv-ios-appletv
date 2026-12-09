@@ -11,6 +11,8 @@ struct ProgressEntry: Codable, Hashable {
     var playlistID: UUID?
     /// Van welk kijkprofiel (nil = van vóór de profielen → hoort bij het hoofdaccount)
     var profileID: UUID? = nil
+    /// Build 229: extra velden van BingrTV-voortgang (`playlistID: "bingrtv"`, serie, seizoen, aflevering); nil bij gewone items
+    var btv: Build229.ProgressExtra? = nil
 }
 
 /// Alles wat tussen iPhone/iPad en Apple TV gedeeld wordt, via iCloud Key-Value Store.
@@ -1156,13 +1158,63 @@ final class CloudStore: ObservableObject {
     func isFavorite(_ playlist: UUID, _ item: String) -> Bool { contains(favorites, playlist, item) }
 
     func toggleMyList(_ playlist: UUID, _ item: String) {
-        if item.hasPrefix(Build226.idPrefix) { return }   // build 226
+        if item.hasPrefix(Build226.idPrefix) {   // build 229: BingrTV staat in de gewone Mijn lijst onder `bingrtv|bingrtv:<uuid>`
+            if let u = Build226.uuid(fromID: item) { toggleBingrTVMyList(show: u) }
+            return
+        }
         let found = keys(in: myList, playlist, item)
         if !found.isEmpty { myList.subtract(found) } else { myList.insert(key(playlist, item)) }
         write(myList, pk(K.myList))
         edited(.profile)
     }
-    func inMyList(_ playlist: UUID, _ item: String) -> Bool { contains(myList, playlist, item) }
+    func inMyList(_ playlist: UUID, _ item: String) -> Bool {
+        if item.hasPrefix(Build226.idPrefix) { return Build226.uuid(fromID: item).map { inBingrTVMyList(show: $0) } ?? false }   // build 229
+        return contains(myList, playlist, item)
+    }
+
+    // MARK: build 229: BingrTV in het gewone profiel (Mijn lijst, voortgang, gezien)
+
+    func inBingrTVMyList(show: String) -> Bool { Build229.inMyList(myList, show: show) }
+
+    func toggleBingrTVMyList(show: String) {
+        let k = Build229.myListKey(show: show)
+        if myList.contains(k) { myList.remove(k) } else { myList.insert(k) }
+        write(myList, pk(K.myList))
+        edited(.profile)
+    }
+
+    /// Voortgang en gezien van BingrTV van het actieve profiel, in de vorm van de oude lokale opslag
+    func bingrTVLocalState() -> Build226.Local {
+        var rows: [Build229.ProgressRow] = []
+        for (k, e) in progress where belongsToActive(e.profileID) {
+            guard let v = Build229.uuid(fromProgressKey: k) else { continue }
+            rows.append(Build229.ProgressRow(video: v, fraction: e.fraction, position: e.position,
+                                             updated: e.updated.timeIntervalSince1970, surface: e.btv?.surface))
+        }
+        return Build229.localState(progress: rows, watched: Array(localWatched.filter { Build229.isBingrTVKey($0) }))
+    }
+
+    /// Voortgang van een BingrTV-video bewaren (of als gezien vastleggen); schrijft naar het profiel en synchroniseert mee
+    func recordBingrTV(video: String, title: String, extra: Build229.ProgressExtra, artwork: URL?, action: Build229.Record) {
+        let key = Build229.progressKey(video: video)
+        switch action {
+        case .ignore:
+            return
+        case .watched:
+            clearProgress(key)
+            setLocalWatched(Build229.watchedKey(video: video), true)
+        case let .progress(fraction, position):
+            if localWatched.contains(Build229.watchedKey(video: video)) { setLocalWatched(Build229.watchedKey(video: video), false) }
+            setProgress(key, ProgressEntry(fraction: fraction, position: position, updated: Date(), title: title,
+                                           artwork: artwork, playlistID: nil, profileID: activeProfileID, btv: extra))
+        }
+    }
+
+    /// "Gezien" voor een BingrTV-aflevering aan of uit (aan: voortgang weg)
+    func setBingrTVWatched(video: String, _ watched: Bool) {
+        if watched, progress[Build229.progressKey(video: video)] != nil { clearProgress(Build229.progressKey(video: video)) }
+        setLocalWatched(Build229.watchedKey(video: video), watched)
+    }
     /// Build 221: sleutels uit Mijn lijst halen / erbij zetten (de sync met Trakt en de knop over server-id's heen)
     func removeMyListKeys(_ keys: Set<String>) {
         guard !keys.isEmpty, !myList.isDisjoint(with: keys) else { return }
@@ -1187,7 +1239,6 @@ final class CloudStore: ObservableObject {
     /// `profile`: build 97: het profiel dat aan het kijken was toen het afspelen begon (bijv. wisselen tijdens
     /// beeld-in-beeld); nil of het actieve profiel = zoals altijd.
     func setProgress(_ itemKey: String, _ entry: ProgressEntry, profile: UUID? = nil) {
-        if itemKey.contains(Build226.idPrefix) { return }   // build 226: BingrTV hoort niet in de account
         if let other = otherProfile(profile) {
             var d = profileData(other)
             d.progress[itemKey] = entry

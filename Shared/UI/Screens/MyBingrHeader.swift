@@ -15,6 +15,9 @@ struct MyBingrHeader: View {
     /// build 157: Verder kijken is Lifetime
     @ObservedObject private var ent = EntitlementsService.shared
     @State private var prompt: CrossServer.Prompt?
+    /// Build 229: BingrTV-series in Mijn lijst
+    @ObservedObject private var bingrTV = BingrTVStore.shared
+    @AppStorage(BingrTVStore.enabledKey) private var bingrTVOn = true
     /// Build 147: de gedeelde index (op de achtergrond gebouwd) i.p.v. per schermverversing door de hele bibliotheek
     @State private var index = HomeIndex()
     @State private var indexVersion = -1
@@ -36,7 +39,7 @@ struct MyBingrHeader: View {
         let seriesByTitle = index.seriesByTitle
         var seen = Set<String>()
         return store.progress
-            .filter { store.belongsToActive($0.value.profileID) }
+            .filter { store.belongsToActive($0.value.profileID) && !Build226.isOwnID($0.key) }   // build 229: BingrTV hier niet
             .sorted { $0.value.updated > $1.value.updated }
             .compactMap { key, e -> ContinueEntry? in
                 var t: DetailTarget?
@@ -75,29 +78,39 @@ struct MyBingrHeader: View {
 
     private var myListItems: [DetailTarget] {
         _ = cross.version
-        var out: [DetailTarget] = []
+        var out: [(DetailTarget, Double)] = []
         // build 147: via de sleutels van Mijn lijst en de index, laatst toegevoegd eerst (niet elke film langs de lijst)
         let keys = store.myList.sorted { cross.addedAt($0, field: "myList") > cross.addedAt($1, field: "myList") }
         if let pid {
             for k in keys where MyListID.origin(of: k, activeSID: pid.uuidString) == .active {
-                if let m = index.movie(forKey: k, playlist: pid) { out.append(.movie(m)) }
-                else if let x = index.series(forKey: k, playlist: pid) { out.append(.series(x)) }
+                let at = cross.addedAt(k, field: "myList")
+                if let m = index.movie(forKey: k, playlist: pid) { out.append((DetailTarget.movie(m), at)) }
+                else if let x = index.series(forKey: k, playlist: pid) { out.append((DetailTarget.series(x), at)) }
             }
         }
         for k in keys {
             // build 141: ook TMDB-titels (bijv. een aanbeveling uit zoeken), zoals de rij Mijn lijst op Home
+            let at = cross.addedAt(k, field: "myList")
             switch MyListID.origin(of: k, activeSID: pid?.uuidString) {
             case .otherServer?:
-                if let m = cross.movie(forKey: k) { out.append(.movie(m)) } else if let s = cross.series(forKey: k) { out.append(.series(s)) }
+                if let m = cross.movie(forKey: k) { out.append((DetailTarget.movie(m), at)) } else if let s = cross.series(forKey: k) { out.append((DetailTarget.series(s), at)) }
             case .external?:
                 if store.activeProfile?.effectiveAgeLimit == nil, let p = pid, let i = DiscoverKnown.shared.item(forKey: k, playlist: p) {
-                    out.append(i.target)
+                    out.append((i.target, at))
                 }
             default: break
             }
         }
+        // build 229: BingrTV-series staan in dezelfde Mijn lijst, op tijd van toevoegen tussen de rest
+        if bingrTV.isVisible(spot: .series, enabled: bingrTVOn, store: store) {
+            for e in Build229.orderedMyList(keys: Array(store.myList), at: { cross.addedAt($0, field: "myList") },
+                                            items: bingrTV.items, shows: bingrTV.shows) {
+                out.append((DetailTarget.series(bingrTV.series(e.show)), e.at))
+            }
+            out = out.enumerated().sorted { a, b in a.element.1 != b.element.1 ? a.element.1 > b.element.1 : a.offset < b.offset }.map { $0.element }
+        }
         var seen = Set<String>()
-        return out.filter { t in
+        return out.map { $0.0 }.filter { t in
             let id: String
             switch t { case .movie(let m): id = CrossServer.identity(m); case .series(let s): id = CrossServer.identity(s) }
             return seen.insert(t.id).inserted && seen.insert(id).inserted

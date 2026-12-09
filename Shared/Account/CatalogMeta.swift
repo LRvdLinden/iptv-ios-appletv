@@ -413,7 +413,7 @@ enum CatalogRemap {
         var out = s
         var changes: [(String, String)] = []
         for k in s {
-            guard let to = meta.resolve(k) else { continue }
+            guard !Build229.isBingrTVKey(k), let to = meta.resolve(k) else { continue }   // build 229: BingrTV blijft altijd staan
             let n = appForm(to)
             out.remove(k)
             if !out.contains(where: { CatalogKey.normalize($0) == CatalogKey.normalize(n) }) { out.insert(n) }
@@ -429,7 +429,7 @@ enum CatalogRemap {
         var changes: [(String, String)] = []
         for k in l {
             var n = k
-            if let to = meta.resolve(k) { n = appForm(to); changes.append((k, n)) }
+            if !Build229.isBingrTVKey(k), let to = meta.resolve(k) { n = appForm(to); changes.append((k, n)) }
             if seen.insert(CatalogKey.normalize(n)).inserted { out.append(n) }
         }
         return (out, changes)

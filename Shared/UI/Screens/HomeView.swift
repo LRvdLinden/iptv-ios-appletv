@@ -57,9 +57,9 @@ struct HomeView: View {
     @ObservedObject private var covers = ContinueCovers.shared
     /// build 157: Verder kijken is Lifetime
     @ObservedObject private var ent = EntitlementsService.shared
-    /// Build 227: BingrTV in Verder kijken
+    /// Build 227/229: BingrTV in Verder kijken (uit het profiel) en Mijn lijst
     @ObservedObject private var bingrTVStore = BingrTVStore.shared
-    @ObservedObject private var bingrTVLocal = BingrTVLocal.shared
+    @ObservedObject private var bingrTVLocal = BingrTVProfile.shared
     @AppStorage(BingrTVStore.enabledKey) private var bingrTVOn = true
     @State private var prompt: CrossServer.Prompt?
     /// P0-fix: `.task` start bij elke terugkeer naar het tabblad opnieuw. Onthouden wat al klaar is, zodat Home,
@@ -235,7 +235,6 @@ struct HomeView: View {
         case .series:
             continueRow
             myListRows
-            bingrTVLocalRows   // build 226: Verder kijken en Mijn lijst van BingrTV (alleen lokaal)
             BingrTVSeriesRow { s in detail = .series(s) }   // build 226: eigen content van Bingr
             forYouRow
             top10SeriesRow
@@ -525,7 +524,7 @@ struct HomeView: View {
     @ViewBuilder private func homeRow(_ key: String) -> some View {
         switch key {
         case "continue": continueRow
-        case "mylist": myListRows; BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
+        case "mylist": myListRows
         case "recent": recentRow
         case "upcoming": discoverRow(.upcoming)
         case "nowplaying": discoverRow(.cinema)   // build 152
@@ -765,11 +764,6 @@ struct HomeView: View {
         }
     }
 
-    /// Build 226: BingrTV Verder kijken en Mijn lijst (lokaal op dit apparaat)
-    @ViewBuilder private var bingrTVLocalRows: some View {
-        BingrTVLocalRow(kind: .myList, onPlay: { app.play($0) }, onOpen: { detail = .series($0) })
-    }
-
     @ViewBuilder private var myListRows: some View {
         if filter == .all {
             // Home: films én series uit Mijn lijst in één rij
@@ -783,6 +777,8 @@ struct HomeView: View {
                                 PosterCard(title: m.title, poster: m.poster, imdbID: trakt.imdb(for: m),
                                            watched: Playables.isWatched(movie: m, imdb: trakt.imdb(for: m)), progress: store.progress[m.id]?.fraction, language: ContentLanguage.of(m))
                                     .titlePreview176(.movie(m))
+                            case .series(let se) where Build226.isOwnID(se.id):   // build 229: BingrTV in de gewone Mijn lijst
+                                PosterCard(title: se.title, poster: se.poster, watchedEpisodes: Playables.watchedEpisodeCount(se, imdb: nil))
                             case .series(let se):
                                 let imdb = trakt.imdb(for: se)
                                 PosterCard(title: se.title, poster: se.poster, imdbID: imdb,
@@ -843,8 +839,16 @@ struct HomeView: View {
         }
         return dedupeTitles(Self.ordered(mine + other, identity: CrossServer.identity))   // build 151
     }
+    /// Build 229: BingrTV-series in de gewone Mijn lijst (`bingrtv|bingrtv:<uuid>`), met de tijd van toevoegen
+    private var bingrTVMyListSeries: [(Series, Double)] {
+        guard bingrTVStore.isVisible(spot: .series, enabled: bingrTVOn, store: store) else { return [] }
+        let entries = Build229.orderedMyList(keys: Array(store.myList), at: { cross.addedAt($0, field: "myList") },
+                                             items: bingrTVStore.items, shows: bingrTVStore.shows)
+        return entries.map { (bingrTVStore.series($0.show), $0.at) }
+    }
     private var myListSeries: [Series] {
-        guard let pid else { return [] }
+        let bingr = filter == .movies ? [] : bingrTVMyListSeries
+        guard let pid else { return Self.ordered(bingr, identity: CrossServer.identity) }
         _ = cross.version
         let ext = showExternalInMyList
         var mine: [(Series, Double)] = [], other: [(Series, Double)] = []
@@ -859,7 +863,7 @@ struct HomeView: View {
             case nil: break
             }
         }
-        return dedupeTitles(Self.ordered(mine + other, identity: CrossServer.identity))   // build 151
+        return dedupeTitles(Self.ordered(mine + other + bingr, identity: CrossServer.identity))   // build 151/229
     }
 
     /// Eén tegel per titel (de eerste, dus de open server), daarna laatst toegevoegd eerst (bij gelijke tijd op titel)
@@ -1207,7 +1211,7 @@ struct HomeView: View {
             category = CategoryTarget(title: title, items: items, sortKey: CategoryTarget.key(title, kind: "series", items: items))
         } }) {
             ForEach(items) { s in
-                let imdb = trakt.imdb(for: s)
+                let imdb = Build226.isOwnID(s.id) ? nil : trakt.imdb(for: s)   // build 229: BingrTV zonder opzoeken
                 Button { open(.series(s), .myList) } label: {
                     PosterCard(title: s.title, poster: s.poster, imdbID: imdb,
                                watched: Playables.isSeriesWatched(s, imdb: imdb), watchedEpisodes: Playables.watchedEpisodeCount(s, imdb: imdb),
@@ -1296,7 +1300,7 @@ struct HomeView: View {
         let seriesTitles = index.seriesTitles
         _ = cross.version
         var out: [ContinueItem] = store.progress.compactMap { key, e in
-            guard store.belongsToActive(e.profileID) else { return nil }   // alleen van dit profiel
+            guard store.belongsToActive(e.profileID), !Build226.isOwnID(key) else { return nil }   // alleen van dit profiel; build 229: BingrTV hieronder uit het profiel
             // build 128: ook van andere servers (opgezocht in de catalogus van die server, zie CrossServer)
             if let other = e.playlistID, other != pid { return foreignContinue(key, e, server: other) }
             let isMovie = movieIDs[key] != nil
@@ -1333,7 +1337,7 @@ struct HomeView: View {
                                              dismissed: dismissed[server.uuidString + "|" + sid])
             }
         }
-        // build 227: onafgemaakte BingrTV-items (alleen lokaal bewaard) horen in dezelfde lijst, op laatst-bekeken-volgorde
+        // build 227/229: onafgemaakte BingrTV-items (uit het profiel) horen in dezelfde lijst, op laatst-bekeken-volgorde
         // build 228: één tegel per serie (serieposter, serietitel, "S1 E2 · x min over"), hervat de laatst bekeken aflevering
         if filter != .movies, bingrTVStore.isVisible(spot: .any, enabled: bingrTVOn, store: store) {
             for e in Build228.continueEntries(bingrTVLocal.state, items: bingrTVStore.items, shows: bingrTVStore.shows) {
@@ -1368,7 +1372,7 @@ struct HomeView: View {
     private func resolveContinueCovers() async {
         let movieIDs = index.movieByID
         var want: [(title: String, year: Int?, isShow: Bool)] = []
-        for (k, e) in store.progress where store.belongsToActive(e.profileID) {
+        for (k, e) in store.progress where store.belongsToActive(e.profileID) && !Build226.isOwnID(k) {
             if let m = movieIDs[k] { want.append((m.title, m.year, false)) }
             else if let s = index.seriesByTitle[e.title] { want.append((s.title, s.year, true)) }
             else if let pidOther = e.playlistID {
@@ -1549,7 +1553,7 @@ struct HomeView: View {
     /// zodat een andere serie met dezelfde titel op een andere server niet ten onrechte blokkeert.
     private func newEpisodeProgressRefs() -> [Build196.ProgressRef] {
         store.progress.compactMap { key, e in
-            guard store.belongsToActive(e.profileID) else { return nil }
+            guard store.belongsToActive(e.profileID), !Build226.isOwnID(key) else { return nil }
             let title = ContentLanguage.searchTitle(e.title)
             guard !title.isEmpty else { return nil }
             let server = e.playlistID ?? pid
@@ -1743,7 +1747,7 @@ struct HomeView: View {
             seedTargets[k] = t
             watches.append(.init(key: k, at: at.timeIntervalSince1970))
         }
-        for (k, e) in store.progress where e.playlistID == nil || e.playlistID == pid {
+        for (k, e) in store.progress where (e.playlistID == nil || e.playlistID == pid) && !Build226.isOwnID(k) {
             if let m = idx.movieByID[k] { note(.movie(m), e.updated) }
             else if let se = idx.seriesByTitle[e.title] { note(.series(se), e.updated) }
         }
