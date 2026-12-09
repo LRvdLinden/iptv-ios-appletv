@@ -162,11 +162,15 @@ struct LiveTVView: View {
     /// alleen voor weergave: zappen, Multiview en zoeken gebruiken `visibleChannels` en tellen hem dus niet dubbel.
     private var pinnedBingrTV: [Channel] {
         guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching) else { return [] }
-        // build 230: alle BingrTV-video's, oud naar nieuw, elk een eigen rij (zendernaam BingrTV, de titel van de video als programma; grote kaart: zijn cover)
-        return Build226.guideOrder(bingrTV.channels).map { i in
-            Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: i.cover, group: Build226.categoryName,
-                    streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
-        }
+        // build 230: BingrTV is één zender met een nagebootst dagschema; de zender wijst naar de video die nu "loopt"
+        // (de gids zelf zet de video's als programma's onder de zender, oud naar nieuw)
+        let ordered = Build226.guideOrder(bingrTV.channels)
+        let w = GuideDays164.window(Date())
+        let slots = Build226.schedule(count: ordered.count, dayStart: w.from, nextDayStart: w.to)
+        guard let now = Build226.nowSlot(slots, now: Date()) ?? slots.first else { return [] }
+        let i = ordered[now.index]
+        return [Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: i.cover, group: Build226.categoryName,
+                        streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))]
     }
     private var displayChannels: [Channel] { pinnedBingrTV + visibleChannels }
 
@@ -522,7 +526,11 @@ struct LiveTVView: View {
             // build 164: nieuwe gids met het live voorbeeld in de gids zelf
             GuideGridView(channels: displayChannels,
                           onPlay: { c in play(c) },
-                          onProgram: { c, p in program = ProgramTarget(channel: c, p: p) },
+                          onProgram: { c, p in
+                              // build 230: BingrTV: een regel in het schema speelt meteen die video
+                              if Build226.isOwnID(c.id), let u = Build226.uuid(fromID: p.channelID), let i = bingrTV.item(uuid: u) { app.play(bingrTV.liveItem(i)); return }
+                              program = ProgramTarget(channel: c, p: p)
+                          },
                           leading: AnyView(guideHeader))
         } else {
             #if os(tvOS)

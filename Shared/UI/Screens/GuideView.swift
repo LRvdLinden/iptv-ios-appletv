@@ -69,8 +69,16 @@ struct GuideGridView: View {
     func programs(_ c: Channel) -> [EPGProgram] {
         let key = foreignKey(c) + "#" + String(Int(day.timeIntervalSince1970))
         let version = "\(playlists.epgVersion)|\(foreignVersion)|\(archiveVersion)|\(c.epgID ?? "")"
-        return cache.programs(key, version: version) {
+        return cache.programs(key, version: version + "|" + String(BingrTVStore.shared.items.count)) {
             let w = GuideDays164.window(day)
+            // build 230: BingrTV: een nagebootst dagschema met de video's (oud naar nieuw), elk met zijn eigen cover en titel
+            if Build226.isOwnID(c.id) {
+                let ordered = Build226.guideOrder(BingrTVStore.shared.channels)
+                return Build226.schedule(count: ordered.count, dayStart: w.from, nextDayStart: w.to).map { sl in
+                    let i = ordered[sl.index]
+                    return EPGProgram(channelID: Build226.itemID(i.id), title: i.title, description: i.description, start: sl.start, end: sl.end, image: i.cover.absoluteString)
+                }
+            }
             var raw: [EPGProgram]
             if isForeign(c) {
                 raw = (foreignPrograms[foreignKey(c)] ?? []).filter { $0.end > w.from && $0.start < w.to }

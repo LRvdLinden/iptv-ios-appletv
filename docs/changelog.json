@@ -1,16 +1,16 @@
 [
   {
-    "build": 230,
+    "build": 231,
     "version": "1.1.9",
     "date": "2026-12-09",
     "builds": {
-      "ios": 230,
-      "ipados": 230,
-      "tvos": 230,
-      "macos": 230,
-      "android": 230,
-      "androidtv": 230,
-      "web": 230,
+      "ios": 231,
+      "ipados": 231,
+      "tvos": 231,
+      "macos": 231,
+      "android": 231,
+      "androidtv": 231,
+      "web": 231,
       "windows": 227,
       "server": 228
     },
@@ -26,8 +26,8 @@
           "androidtv",
           "web"
         ],
-        "nl": "BingrTV in Live TV: alle video's die je voor Live TV hebt aangezet staan nu in de gids, elk als eigen rij met zijn titel, van oud naar nieuw. De cover van de gekozen video staat groot in beeld; kies je een andere titel, dan wisselt de cover mee. Eerder stond alleen de nieuwste video in de gids.",
-        "en": "BingrTV in Live TV: every video you set for Live TV now appears in the guide as its own row with its title, from oldest to newest. The cover of the selected video shows large; pick another title and the cover changes with it. Before, only the newest video was in the guide."
+        "nl": "BingrTV in Live TV: BingrTV is nu één zender zoals een echte zender. Onder de zender staan al je video's als programma's onder elkaar, van oud naar nieuw, elk met zijn eigen cover en titel; kies een titel om die video te starten. Eerder kon je in de gids alleen de nieuwste video kiezen.",
+        "en": "BingrTV in Live TV: BingrTV is now a single channel, like a real one. Under the channel, all your videos appear as programmes in a list, from oldest to newest, each with its own cover and title; pick a title to start that video. Before, the guide only let you pick the newest video."
       },
       {
         "type": "new",

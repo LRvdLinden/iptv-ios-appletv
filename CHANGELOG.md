@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.9 · Build 230
+## Versie 1.1.9 · Build 231
 _9 december 2026_
 
 ### Alle apps, de website en de server
@@ -28,7 +28,7 @@ _9 december 2026_
 
 **Verbeterd**
 
-- BingrTV in Live TV: alle video's die je voor Live TV hebt aangezet staan nu in de gids, elk als eigen rij met zijn titel, van oud naar nieuw. De cover van de gekozen video staat groot in beeld; kies je een andere titel, dan wisselt de cover mee. Eerder stond alleen de nieuwste video in de gids.
+- BingrTV in Live TV: BingrTV is nu één zender zoals een echte zender. Onder de zender staan al je video's als programma's onder elkaar, van oud naar nieuw, elk met zijn eigen cover en titel; kies een titel om die video te starten. Eerder kon je in de gids alleen de nieuwste video kiezen.
 
 ### tvOS
 

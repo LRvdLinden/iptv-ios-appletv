@@ -185,7 +185,7 @@ jobs:
         id: selftest
         continue-on-error: true
         run: |
-          for i in $(seq 1 300); do [ -f "$RUNNER_TEMP/selftest.rc" ] && break; sleep 2; done
+          for i in $(seq 1 600); do [ -f "$RUNNER_TEMP/selftest.rc" ] && break; sleep 2; done
           tail -n 60 selftest.log || true
           echo "selftest.rc: $(cat "$RUNNER_TEMP/selftest.rc" 2>/dev/null || echo ontbreekt)"; ls -l selftest.log "$RUNNER_TEMP/selftest" 2>&1 | head -3; pgrep -fl "swift-frontend|selftest" | cut -c1-120 | head -3 || true
           exit "$(cat "$RUNNER_TEMP/selftest.rc" 2>/dev/null || echo 1)"

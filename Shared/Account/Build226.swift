@@ -204,13 +204,32 @@ enum Build226 {
         visible && !inBingrTVCategory && !searching
     }
 
-    /// Build 230: alle Live TV-video's staan in de gids (elk een eigen rij met zijn titel); volgorde oud naar nieuw:
-    /// eerst `sort` oplopend, bij gelijke `sort` de omgekeerde serverlijst (de server geeft de nieuwste eerst).
+    /// Build 230: de video's in de Live TV-gids, oud naar nieuw: eerst `sort` oplopend, bij gelijke `sort` de omgekeerde
+    /// serverlijst (de server geeft de nieuwste eerst).
     static func guideOrder(_ items: [Item]) -> [Item] {
         items.enumerated().sorted { a, b in
             a.element.sort != b.element.sort ? a.element.sort < b.element.sort : a.offset > b.offset
         }.map { $0.element }
     }
+
+    /// Build 230: BingrTV is één zender met een nagebootst dagschema (zoals een echte zender): de (al geordende) video's
+    /// krijgen elk een even lang blok van de dag, in volgorde; het laatste blok loopt door tot het einde van de dag.
+    struct Slot: Equatable {
+        var index: Int
+        var start: Date
+        var end: Date
+    }
+    static func schedule(count n: Int, dayStart: Date, nextDayStart: Date) -> [Slot] {
+        guard n > 0, nextDayStart > dayStart else { return [] }
+        let minutes = max(1, 1440 / n)
+        return (0..<n).map { k in
+            let s = dayStart.addingTimeInterval(Double(k * minutes) * 60)
+            let e = k == n - 1 ? nextDayStart : dayStart.addingTimeInterval(Double((k + 1) * minutes) * 60)
+            return Slot(index: k, start: s, end: e)
+        }
+    }
+    /// Welk blok loopt er op dit moment (binnen het schema van de dag van `now`)?
+    static func nowSlot(_ slots: [Slot], now: Date) -> Slot? { slots.first { $0.start <= now && now < $0.end } }
 
     // MARK: delen en links (build 227)
 

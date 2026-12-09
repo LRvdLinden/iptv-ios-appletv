@@ -5232,6 +5232,20 @@ do {
         eq(Build226.guideOrder([it("n3", 100), it("n2", 100), it("n1", 100)]).map { $0.id }, ["n1", "n2", "n3"], "230: gelijke sort: oud naar nieuw (omgekeerde serverlijst)")
         eq(Build226.guideOrder([it("n3", 100), it("n2", 5), it("n1", 100)]).map { $0.id }, ["n2", "n1", "n3"], "230: eigen sort gaat voor")
         eq(Build226.guideOrder([]).count, 0, "230: leeg blijft leeg")
+        // één zender met een nagebootst dagschema
+        let d0 = Date(timeIntervalSince1970: 1_800_000_000), d1 = d0.addingTimeInterval(86_400)
+        let sl3 = Build226.schedule(count: 3, dayStart: d0, nextDayStart: d1)
+        eq(sl3.count, 3, "230: drie blokken voor drie video's")
+        eq(sl3[0].start, d0, "230: eerste blok begint bij het begin van de dag")
+        eq(sl3[1].start, d0.addingTimeInterval(8 * 3600), "230: blokken even lang (24 u / 3)")
+        eq(sl3[2].end, d1, "230: laatste blok loopt door tot het einde van de dag")
+        let sl7 = Build226.schedule(count: 7, dayStart: d0, nextDayStart: d1)
+        eq(sl7.last?.end, d1, "230: ook bij 7 video's sluit het schema op het einde van de dag")
+        eq(zip(sl7, sl7.dropFirst()).allSatisfy { $0.0.end == $0.1.start }, true, "230: blokken sluiten op elkaar aan")
+        eq(Build226.schedule(count: 0, dayStart: d0, nextDayStart: d1).count, 0, "230: geen video's = geen schema")
+        eq(Build226.schedule(count: 1, dayStart: d0, nextDayStart: d1).first?.end, d1, "230: één video = de hele dag")
+        eq(Build226.nowSlot(sl3, now: d0.addingTimeInterval(9 * 3600))?.index, 1, "230: om 9 uur loopt de tweede video")
+        eq(Build226.nowSlot(sl3, now: d1.addingTimeInterval(1)) == nil, true, "230: buiten het schema geen blok")
     }
 }
 
