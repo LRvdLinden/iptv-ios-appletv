@@ -11,7 +11,6 @@ _8 december 2026_
 
 **Nieuw**
 
-- Series van BingrTV kun je delen, net als andere series: de link toont de 16:9-cover als afbeelding en opent de serie in de app of in de webspeler.
 - BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.
 
 ### Alle apps en de website
@@ -22,8 +21,6 @@ _8 december 2026_
 
 **Verbeterd**
 
-- BingrTV staat altijd op Home, en in elke Live TV-categorie staat BingrTV als eerste zender.
-- BingrTV staat nu in je gewone Verder kijken-lijst, met de poster, in plaats van in een aparte rij.
 - Verversen is lichter: heeft je aanbieder niets veranderd, dan worden zenders, films en series niet opnieuw verwerkt en getekend en wordt alleen de tv-gids bijgewerkt.
 - Een veranderde lijst verschijnt pas als je niet in Live TV, de tv-gids of de speler zit, zodat de app niet hapert tijdens het bijwerken.
 

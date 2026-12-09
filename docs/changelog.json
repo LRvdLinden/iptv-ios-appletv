@@ -28,52 +28,6 @@
           "windows",
           "server"
         ],
-        "nl": "Series van BingrTV kun je delen, net als andere series: de link toont de 16:9-cover als afbeelding en opent de serie in de app of in de webspeler.",
-        "en": "BingrTV series can be shared just like other series: the link shows the 16:9 cover as its image and opens the series in the app or in the web player."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "android",
-          "androidtv",
-          "web",
-          "windows"
-        ],
-        "nl": "BingrTV staat altijd op Home, en in elke Live TV-categorie staat BingrTV als eerste zender.",
-        "en": "BingrTV is always on Home, and BingrTV is the first channel in every Live TV category."
-      },
-      {
-        "type": "improved",
-        "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "android",
-          "androidtv",
-          "web",
-          "windows"
-        ],
-        "nl": "BingrTV staat nu in je gewone Verder kijken-lijst, met de poster, in plaats van in een aparte rij.",
-        "en": "BingrTV now appears in your regular Continue Watching list, with its poster, instead of in a separate row."
-      },
-      {
-        "type": "new",
-        "platforms": [
-          "ios",
-          "ipados",
-          "tvos",
-          "macos",
-          "android",
-          "androidtv",
-          "web",
-          "windows",
-          "server"
-        ],
         "nl": "BingrTV: eigen video's van Bingr in een eigen categorie in Live TV én in Series, met het BingrTV-logo in de categoriebalk en een watermerk tijdens het afspelen. Je ziet BingrTV zodra je een server hebt toegevoegd, niet in kinderprofielen, en je kunt het uitzetten in de instellingen. Nieuwe video's komen er vanzelf bij.",
         "en": "BingrTV: Bingr's own videos in a category of their own in Live TV and in Series, with the BingrTV logo in the category bar and a watermark during playback. BingrTV shows up once you have added a server, never in kids profiles, and you can switch it off in settings. New videos appear on their own."
       },
