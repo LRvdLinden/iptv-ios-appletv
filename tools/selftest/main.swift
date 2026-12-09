@@ -1,6 +1,7 @@
 // Zelftest van de pure logica van build 128 (Shared/Account/CatalogMeta.swift), los van de app gebouwd in CI:
 //   swiftc -O Shared/Account/CatalogMeta.swift Shared/Account/Build140.swift tools/selftest/main.swift -o selftest && ./selftest
 import Foundation
+setvbuf(stdout, nil, _IONBF, 0)   // build 229: uitvoer meteen wegschrijven (ook bij een crash)
 
 var failures = 0
 var checks = 0
