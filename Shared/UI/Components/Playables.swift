@@ -60,7 +60,7 @@ enum Playables {
 
     static func isWatched(_ e: Episode, imdb: String?, series: Series? = nil) -> Bool {
         if let v = Build228.videoUUID(fromEpisodeID: e.id) { return BingrTVLocal.shared.state.watched.contains(v) }   // build 228
-        TraktSync.shared.isWatched(show: imdb, season: e.season, episode: e.number)
+        return TraktSync.shared.isWatched(show: imdb, season: e.season, episode: e.number)
             || Watched154.isWatched(e, series: series, imdb: imdb)
     }
 
