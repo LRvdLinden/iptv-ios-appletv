@@ -5224,6 +5224,15 @@ do {
     check(!Build226.pinsFirstChannel(visible: true, inBingrTVCategory: true, searching: false), "227: niet in de BingrTV-categorie zelf")
     check(!Build226.pinsFirstChannel(visible: true, inBingrTVCategory: false, searching: true), "227: niet dubbel bij zoeken")
     check(!Build226.pinsFirstChannel(visible: false, inBingrTVCategory: false, searching: false), "227: niet zichtbaar = niet vastgepind")
+    do {   // build 230: alle Live TV-video's in de gids, oud naar nieuw
+        func it(_ id: String, _ sort: Int) -> Build226.Item {
+            Build226.Item(id: id, title: id, description: "", cover: URL(string: "https://bingrtv.bingr.online/\(id).jpg")!, video: URL(string: "https://bingrtv.bingr.online/\(id).mp4")!, sort: sort)
+        }
+        // de server geeft de nieuwste eerst: n3, n2, n1
+        eq(Build226.guideOrder([it("n3", 100), it("n2", 100), it("n1", 100)]).map { $0.id }, ["n1", "n2", "n3"], "230: gelijke sort: oud naar nieuw (omgekeerde serverlijst)")
+        eq(Build226.guideOrder([it("n3", 100), it("n2", 5), it("n1", 100)]).map { $0.id }, ["n2", "n1", "n3"], "230: eigen sort gaat voor")
+        eq(Build226.guideOrder([]).count, 0, "230: leeg blijft leeg")
+    }
 }
 
 // build 227: delen en links van BingrTV

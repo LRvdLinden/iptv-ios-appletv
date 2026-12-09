@@ -160,13 +160,15 @@ struct LiveTVView: View {
     /// de lijst, dan kreeg de ForEach in de LazyVStack dubbele id's en liep SwiftUI vast (vooral tvOS-focus).
     /// Build 227: de eerste BingrTV-zender staat vastgepind bovenaan elke categorie (niet in BingrTV zelf, niet bij zoeken);
     /// alleen voor weergave: zappen, Multiview en zoeken gebruiken `visibleChannels` en tellen hem dus niet dubbel.
-    private var pinnedBingrTV: Channel? {
-        guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching),
-              let i = bingrTV.channels.first else { return nil }
-        return Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: i.cover, group: Build226.categoryName,   // build 229: zendernaam BingrTV (balk: logo op zwart; grote kaart: de cover)
-                       streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
+    private var pinnedBingrTV: [Channel] {
+        guard Build226.pinsFirstChannel(visible: showsBingrTV, inBingrTVCategory: group == Self.bingrTVKey, searching: searching) else { return [] }
+        // build 230: alle BingrTV-video's, oud naar nieuw, elk een eigen rij (zendernaam BingrTV, de titel van de video als programma; grote kaart: zijn cover)
+        return Build226.guideOrder(bingrTV.channels).map { i in
+            Channel(id: Build226.itemID(i.id), name: Build226.categoryName, logo: i.cover, group: Build226.categoryName,
+                    streamURL: Build226.pickVideo(i, light: PlayerSettings.lightDevice))
+        }
     }
-    private var displayChannels: [Channel] { pinnedBingrTV.map { [$0] + visibleChannels } ?? visibleChannels }
+    private var displayChannels: [Channel] { pinnedBingrTV + visibleChannels }
 
     private var visibleChannels: [Channel] {
         if !searching && group == Self.eventsKey { return events.map { $0.channel } }

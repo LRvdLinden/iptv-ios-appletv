@@ -204,6 +204,14 @@ enum Build226 {
         visible && !inBingrTVCategory && !searching
     }
 
+    /// Build 230: alle Live TV-video's staan in de gids (elk een eigen rij met zijn titel); volgorde oud naar nieuw:
+    /// eerst `sort` oplopend, bij gelijke `sort` de omgekeerde serverlijst (de server geeft de nieuwste eerst).
+    static func guideOrder(_ items: [Item]) -> [Item] {
+        items.enumerated().sorted { a, b in
+            a.element.sort != b.element.sort ? a.element.sort < b.element.sort : a.offset > b.offset
+        }.map { $0.element }
+    }
+
     // MARK: delen en links (build 227)
 
     /// Een uuid in de vorm 8-4-4-4-12 hexadecimale tekens.

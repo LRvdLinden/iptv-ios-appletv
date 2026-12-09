@@ -4,7 +4,7 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.9 · Build 229
+## Versie 1.1.9 · Build 230
 _9 december 2026_
 
 ### Alle apps, de website en de server
@@ -23,6 +23,12 @@ _9 december 2026_
 
 - Verversen is lichter: heeft je aanbieder niets veranderd, dan worden zenders, films en series niet opnieuw verwerkt en getekend en wordt alleen de tv-gids bijgewerkt.
 - Een veranderde lijst verschijnt pas als je niet in Live TV, de tv-gids of de speler zit, zodat de app niet hapert tijdens het bijwerken.
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
+
+**Verbeterd**
+
+- BingrTV in Live TV: alle video's die je voor Live TV hebt aangezet staan nu in de gids, elk als eigen rij met zijn titel, van oud naar nieuw. De cover van de gekozen video staat groot in beeld; kies je een andere titel, dan wisselt de cover mee. Eerder stond alleen de nieuwste video in de gids.
 
 ### tvOS
 
