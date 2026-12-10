@@ -240,3 +240,15 @@ final class BingrTVProfile: ObservableObject {
         reload()
     }
 }
+
+extension Build226 {
+    /// Build 231: het programma van de ene BingrTV-zender dat nu "loopt" (nagebootst dagschema, cover als beeld).
+    static func ownNow(at now: Date) -> EPGProgram? {
+        let ordered = guideOrder(BingrTVStore.shared.channels)
+        let w = GuideDays164.window(now)
+        let slots = schedule(count: ordered.count, dayStart: w.from, nextDayStart: w.to)
+        guard let sl = nowSlot(slots, now: now) else { return nil }
+        let i = ordered[sl.index]
+        return EPGProgram(channelID: itemID(i.id), title: i.title, description: i.description, start: sl.start, end: sl.end, image: i.cover.absoluteString)
+    }
+}

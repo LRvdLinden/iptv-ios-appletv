@@ -275,6 +275,8 @@ struct Library: Codable {
     }
 
     func nowPlaying(_ c: Channel, at now: Date = Date()) -> EPGProgram? {
+        // build 231: de ene BingrTV-zender heeft een nagebootst dagschema (geen echte gids)
+        if Build226.isOwnID(c.id) { return Build226.ownNow(at: now) }
         guard let list = epg[c.epgID ?? c.id], !list.isEmpty else { return nil }
         // de programma's die al begonnen zijn; bij overlap (rommelige gidsen) een paar terugkijken en, zoals
         // voorheen, het eerste in de lijst nemen dat nu bezig is

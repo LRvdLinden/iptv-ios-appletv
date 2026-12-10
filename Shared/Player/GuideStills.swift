@@ -200,7 +200,9 @@ struct GuideLogo: View {
             if Build226.isOwnID(channel.id) {
                 // build 229: BingrTV-zender: het BingrTV-logo op zwart
                 GeometryReader { g in
-                    BingrTVLogo(height: max(g.size.height * (large ? 0.2 : 0.35), 6)).frame(width: g.size.width, height: g.size.height)
+                    // build 231: kleiner, met ruimte aan de randen (hooguit 68% van de breedte van het vlak)
+                    BingrTVLogo(height: max(min(g.size.height * (large ? 0.17 : 0.28), g.size.width * 0.68 / CGFloat(Build226.logoRatio)), 6))
+                        .frame(width: g.size.width, height: g.size.height)
                 }
             } else if channel.logo != nil {
                 RemoteImage(url: channel.logo, contentMode: .fit, placeholder: name, maxPixel: large ? 480 : 240)

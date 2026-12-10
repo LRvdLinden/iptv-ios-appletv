@@ -1,20 +1,45 @@
 [
   {
-    "build": 231,
+    "build": 232,
     "version": "1.1.9",
-    "date": "2026-12-09",
+    "date": "2026-12-10",
     "builds": {
-      "ios": 231,
-      "ipados": 231,
-      "tvos": 231,
-      "macos": 231,
-      "android": 231,
-      "androidtv": 231,
-      "web": 231,
+      "ios": 232,
+      "ipados": 232,
+      "tvos": 232,
+      "macos": 232,
+      "android": 232,
+      "androidtv": 232,
+      "web": 232,
       "windows": 227,
       "server": 228
     },
     "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos"
+        ],
+        "nl": "BingrTV in Live TV: boven de gids staat nu de video die nu loopt (titel en tijd), in plaats van \"Geen gidsinformatie\".",
+        "en": "BingrTV in Live TV: the header above the guide now shows the video that is playing now (title and time) instead of \"No guide information\"."
+      },
+      {
+        "type": "improved",
+        "platforms": [
+          "ios",
+          "ipados",
+          "tvos",
+          "macos",
+          "android",
+          "androidtv",
+          "web"
+        ],
+        "nl": "BingrTV in Live TV: het BingrTV-logo in het zwarte vlak van de zender is iets kleiner en loopt niet meer tegen de randen aan.",
+        "en": "BingrTV in Live TV: the BingrTV logo in the channel's black tile is a little smaller and no longer touches the edges."
+      },
       {
         "type": "improved",
         "platforms": [
