@@ -5461,7 +5461,7 @@ do {
 check(!Build225.hashKeys.contains { Build226.isOwnID($0) }, "226: BingrTV telt niet mee in de catalogus-hash")
 
 // build 233: dubbele downloads
-eq(Build233.keepIndices(ids: ["a", "b", "a", "c", "b"], scores: [1, 1, 4, 2, 1]), [2, 3, 4], "233: per id de hoogste score blijft, volgorde behouden")
+eq(Build233.keepIndices(ids: ["a", "b", "a", "c", "b"], scores: [1, 1, 4, 2, 1]), [1, 2, 3], "233: per id de hoogste score blijft, volgorde behouden")
 eq(Build233.keepIndices(ids: ["a", "a"], scores: [2, 2]), [0], "233: gelijke score: de eerste")
 eq(Build233.keepIndices(ids: [], scores: []), [], "233: leeg")
 eq(Build233.keepIndices(ids: ["x", "y"], scores: [0, 0]), [0, 1], "233: unieke id's ongemoeid")
