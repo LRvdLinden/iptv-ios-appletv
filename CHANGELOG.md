@@ -4,8 +4,23 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
-## Versie 1.1.9 · Build 232
+## Versie 1.1.10 · Build 232
 _10 december 2026_
+
+### iOS, iPadOS, tvOS en macOS
+
+**Opgelost**
+
+- BingrTV in Live TV: boven de gids staat nu de video die nu loopt (titel en tijd), in plaats van "Geen gidsinformatie".
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
+
+**Verbeterd**
+
+- BingrTV in Live TV: het BingrTV-logo in het zwarte vlak van de zender is iets kleiner en loopt niet meer tegen de randen aan.
+
+## Versie 1.1.9 · Build 231
+_9 december 2026_
 
 ### Alle apps, de website en de server
 
@@ -24,17 +39,10 @@ _10 december 2026_
 - Verversen is lichter: heeft je aanbieder niets veranderd, dan worden zenders, films en series niet opnieuw verwerkt en getekend en wordt alleen de tv-gids bijgewerkt.
 - Een veranderde lijst verschijnt pas als je niet in Live TV, de tv-gids of de speler zit, zodat de app niet hapert tijdens het bijwerken.
 
-### iOS, iPadOS, tvOS en macOS
-
-**Opgelost**
-
-- BingrTV in Live TV: boven de gids staat nu de video die nu loopt (titel en tijd), in plaats van "Geen gidsinformatie".
-
 ### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
 
 **Verbeterd**
 
-- BingrTV in Live TV: het BingrTV-logo in het zwarte vlak van de zender is iets kleiner en loopt niet meer tegen de randen aan.
 - BingrTV in Live TV: BingrTV is nu één zender zoals een echte zender. Onder de zender staan al je video's als programma's onder elkaar, van oud naar nieuw, elk met zijn eigen cover en titel; kies een titel om die video te starten. Eerder kon je in de gids alleen de nieuwste video kiezen.
 
 ### tvOS

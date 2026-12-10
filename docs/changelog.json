@@ -1,7 +1,7 @@
 [
   {
     "build": 232,
-    "version": "1.1.9",
+    "version": "1.1.10",
     "date": "2026-12-10",
     "builds": {
       "ios": 232,
@@ -10,9 +10,7 @@
       "macos": 232,
       "android": 232,
       "androidtv": 232,
-      "web": 232,
-      "windows": 227,
-      "server": 228
+      "web": 232
     },
     "items": [
       {
@@ -39,7 +37,25 @@
         ],
         "nl": "BingrTV in Live TV: het BingrTV-logo in het zwarte vlak van de zender is iets kleiner en loopt niet meer tegen de randen aan.",
         "en": "BingrTV in Live TV: the BingrTV logo in the channel's black tile is a little smaller and no longer touches the edges."
-      },
+      }
+    ]
+  },
+  {
+    "build": 231,
+    "version": "1.1.9",
+    "date": "2026-12-09",
+    "builds": {
+      "ios": 231,
+      "ipados": 231,
+      "tvos": 231,
+      "macos": 231,
+      "android": 231,
+      "androidtv": 231,
+      "web": 231,
+      "windows": 227,
+      "server": 228
+    },
+    "items": [
       {
         "type": "improved",
         "platforms": [
