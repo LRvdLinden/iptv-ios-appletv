@@ -4,6 +4,15 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.11 · Build 233
+_10 december 2026_
+
+### iOS en iPadOS
+
+**Opgelost**
+
+- Downloads: een film of aflevering kon dubbel in de lijst komen (bijvoorbeeld na twee keer tikken op Downloaden) en de tweede was niet te verwijderen. Dubbele downloads komen niet meer voor en bestaande dubbelen worden opgeruimd.
+
 ## Versie 1.1.10 · Build 232
 _10 december 2026_
 

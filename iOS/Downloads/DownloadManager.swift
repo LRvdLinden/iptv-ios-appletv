@@ -71,6 +71,8 @@ final class DownloadManager: ObservableObject {
     private var ready = false
     /// Build 188: downloads die na een fout even wachten voordat ze weer meedoen
     private var holdOff: Set<String> = []
+    /// Build 233: ids die nu hun stream-URL opvragen
+    private var enqueuing: Set<String> = []
     /// Systeem: klaar met de achtergrondgebeurtenissen van een sessie
     var backgroundCompletion: [String: () -> Void] = [:]
     private var fileTasks: [String: URLSessionDownloadTask] = [:]
@@ -190,6 +192,10 @@ final class DownloadManager: ObservableObject {
             if existing.status == .failed || existing.status == .paused { resume(existing.id) }
             return
         }
+        // build 233: het id meteen reserveren, want hieronder wachten we op de stream-URL; een tweede aanroep (dubbele tik)
+        // zou anders ook een item met hetzelfde id toevoegen
+        guard enqueuing.insert(id).inserted else { return }
+        defer { enqueuing.remove(id) }
         guard let url = await playlists.resolve(item), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
             notifyFailure(item.subtitle.map { "\(ContentLanguage.shown(item.title)) · \($0)" } ?? ContentLanguage.shown(item.title), L("This title can't be downloaded."))
             return
@@ -200,6 +206,7 @@ final class DownloadManager: ObservableObject {
                              imdbID: item.imdbID, posterURL: poster ?? item.artwork, posterFile: nil,
                              sourceID: item.sourceID ?? playlists.source?.id, profileID: CloudStore.shared.activeProfileID,
                              remoteURL: url, isHLS: hls, fileName: nil, status: .queued, queuedAt: Date())
+        guard !items.contains(where: { $0.id == id }) else { return }
         items.append(d)
         save(force: true)
         pump()   // build 188: wachtrij, niet meteen starten
@@ -285,6 +292,7 @@ final class DownloadManager: ObservableObject {
     func delete(_ id: String) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         let d = items.remove(at: i)
+        items.removeAll { $0.id == id }   // build 233: ook eventuele dubbelen met hetzelfde id
         fileTasks.removeValue(forKey: id)?.cancel()
         hlsTasks.removeValue(forKey: id)?.cancel()
         if let url = Self.localURL(d) { try? FileManager.default.removeItem(at: url) }
@@ -356,7 +364,14 @@ final class DownloadManager: ObservableObject {
 
     private static func loadItems() -> [DownloadItem] {
         guard let d = try? Data(contentsOf: indexURL), let list = try? JSONDecoder().decode([DownloadItem].self, from: d) else { return [] }
-        return list
+        // build 233: dubbele id's (zelfde titel twee keer toegevoegd) samenvoegen; de verst gevorderde blijft staan
+        func score(_ x: DownloadItem) -> Double {
+            let s: Double
+            switch x.status { case .completed: s = 4; case .downloading: s = 3; case .paused: s = 2; case .queued: s = 1; case .failed: s = 0 }
+            return s * 10 + x.progress
+        }
+        let keep = Build233.keepIndices(ids: list.map(\.id), scores: list.map(score))
+        return keep.count == list.count ? list : keep.map { list[$0] }
     }
 
     private func save(force: Bool = false) {

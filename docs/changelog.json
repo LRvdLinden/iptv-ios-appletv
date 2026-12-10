@@ -1,5 +1,25 @@
 [
   {
+    "build": 233,
+    "version": "1.1.11",
+    "date": "2026-12-10",
+    "builds": {
+      "ios": 233,
+      "ipados": 233
+    },
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados"
+        ],
+        "nl": "Downloads: een film of aflevering kon dubbel in de lijst komen (bijvoorbeeld na twee keer tikken op Downloaden) en de tweede was niet te verwijderen. Dubbele downloads komen niet meer voor en bestaande dubbelen worden opgeruimd.",
+        "en": "Downloads: a movie or episode could appear twice in the list (for example after tapping Download twice) and the second one couldn't be deleted. Duplicates no longer happen and existing ones are cleaned up."
+      }
+    ]
+  },
+  {
     "build": 232,
     "version": "1.1.10",
     "date": "2026-12-10",
