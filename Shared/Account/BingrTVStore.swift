@@ -10,7 +10,9 @@ final class BingrTVStore: ObservableObject {
     static let shared = BingrTVStore()
     nonisolated static let enabledKey = "bingrtv.enabled"
 
-    @Published private(set) var items: [Build226.Item] = []
+    @Published private(set) var items: [Build226.Item] = [] {
+        didSet { OwnSchedule.set(Build226.guideOrder(Build228.channels(items))) }
+    }
     /// Build 228: de kaarten voor Series en Home (series en losse video's) en de zenders voor Live TV
     @Published private(set) var shows: [Build228.Show] = []
     var channels: [Build226.Item] { Build228.channels(items) }
@@ -241,10 +243,18 @@ final class BingrTVProfile: ObservableObject {
     }
 }
 
+/// Build 231: de geordende zendervideo's als momentopname die vanuit elke thread leesbaar is (de store zelf is main-actor).
+enum OwnSchedule {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var ordered: [Build226.Item] = []
+    static func set(_ items: [Build226.Item]) { lock.lock(); ordered = items; lock.unlock() }
+    static func get() -> [Build226.Item] { lock.lock(); defer { lock.unlock() }; return ordered }
+}
+
 extension Build226 {
     /// Build 231: het programma van de ene BingrTV-zender dat nu "loopt" (nagebootst dagschema, cover als beeld).
     static func ownNow(at now: Date) -> EPGProgram? {
-        let ordered = guideOrder(BingrTVStore.shared.channels)
+        let ordered = OwnSchedule.get()
         let w = GuideDays164.window(now)
         let slots = schedule(count: ordered.count, dayStart: w.from, nextDayStart: w.to)
         guard let sl = nowSlot(slots, now: now) else { return nil }
