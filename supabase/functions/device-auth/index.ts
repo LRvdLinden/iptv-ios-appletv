@@ -1127,10 +1127,15 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       const secret = own || (Deno.env.get("BINGR_TRAKT_CLIENT_SECRET") ?? "");
       const clientId = String((own ? body.client_id ?? Deno.env.get("TRACK_TRAKT_CLIENT_ID") : Deno.env.get("BINGR_TRAKT_CLIENT_ID")) ?? "").trim();
       if (!secret || !/^[A-Za-z0-9_-]{16,128}$/.test(clientId)) return json({ error: "not_configured" }, 503);
-      let ent: Awaited<ReturnType<typeof entitlementsFor>> | undefined = undefined;
-      try { ent = await entitlementsFor(user, body); } catch (e) { console.error("trakt_oauth entitlements", e instanceof Error ? e.message : e); }
+      // Trakt is een Lifetime-functie van het account. Track meldt geen apparaat of platform, en een Lifetime kan per platform
+      // gelden (bijv. via Apple): daarom telt Lifetime op één van de platforms mee.
+      let ent: Awaited<ReturnType<typeof entitlementsFor>> | undefined = undefined, allowed = false;
+      for (const p of [body.platform, "ios", "android", "web"]) {
+        try { ent = await entitlementsFor(user, { ...body, platform: p }); } catch (e) { console.error("trakt_oauth entitlements", e instanceof Error ? e.message : e); continue; }
+        if (ent?.features?.trakt === true) { allowed = true; break; }
+      }
       if (ent === undefined) return json({ error: "unavailable" }, 503);
-      if (ent.features?.trakt !== true) return json({ error: "trakt_not_allowed" }, 403);   // Trakt is een Lifetime-functie
+      if (!allowed) return json({ error: "trakt_not_allowed" }, 403);
       const step = String(body.step ?? "");
       let path = "", payload: Record<string, unknown> = {};
       if (step === "code") { path = "/oauth/device/code"; payload = { client_id: clientId }; }
