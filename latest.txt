@@ -1,0 +1,33 @@
+commit: 55d85d26d28005b6866066ef042782a6ab73e26d
+ios: success
+tvos: success
+macos: success
+selftest: success
+
+=== selftest ===
+build 148: testlijsten [13, 4, 3] MB
+build 148: movie 37000: 180 ms in 25 stappen, langste stap 7 ms
+build 148: live 12000: 63 ms in 8 stappen, langste stap 7 ms
+build 148: series 9000: 47 ms in 6 stappen, langste stap 7 ms
+build 148: geheugen tijdens inlezen: in één keer +28 MB, in stukken +13 MB; totaal in stukken 291 ms
+build 149: 100k tijdstempels lezen 4 ms (oud, opmaker per item, geschat 19914 ms); 100k schrijven 30 ms
+build 149: bewaren 123k/30k/12k (20 MB): in één keer +69 MB in 790 ms, in stukken +0 MB in 716 ms
+build 149: 120k titels vouwen+filteren: overbrugd 767 ms, native 767 ms; CatalogNorm.title 120k (geschat) 2960 ms
+build 149: zoeken in 123k titels (vooraf berekende sleutels): 290 ms, 59264 treffers
+build 150: 2000 categorienamen opschonen 89 ms
+build 151: 123k/30k/12k, 80% verborgen: vóór piek +78 MB, vast +76 MB (1419 ms); na piek +61 MB, vast +9 MB (1952 ms), index 15.3 MB als JSON
+build 153: 20000 zendernamen opschonen 636 ms
+172: 5.000 groepen in 57 ms
+sport: 50.000 programma's in 4868 ms (33333 wedstrijden)
+5051 controles, 0 fout
+
+=== iOS errors ===
+/Users/runner/work/iptv-ios-appletv/iptv-ios-appletv/Shared/Player/Radio.swift:465:27: warning: 'stringValue' was deprecated in iOS 16.0: Use load(.stringValue) instead
+/Users/runner/work/iptv-ios-appletv/iptv-ios-appletv/Shared/Storage/Keychain.swift:161:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+/Users/runner/work/iptv-ios-appletv/iptv-ios-appletv/Shared/Storage/Keychain.swift:161:57: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+/Users/runner/work/iptv-ios-appletv/iptv-ios-appletv/Shared/Storage/Keychain.swift:176:131: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+/Users/runner/work/iptv-ios-appletv/iptv-ios-appletv/Shared/Storage/Keychain.swift:176:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+
+=== tvOS errors ===
+
+=== macOS errors ===
