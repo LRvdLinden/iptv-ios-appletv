@@ -77,6 +77,9 @@
 //                   build 157: openSubtitlesAPIKey alleen bij Lifetime, bij Gratis "" (abonnement onbekend: veld weg)
 //                   security L5: Trakt-sleutels alleen voor Lifetime (functie trakt); max. 60 per uur per account (429 rate_limited).
 //                   App-sleutels staan alleen als function-secrets op de server (BINGR_*), nooit in de openbare repo.
+//   trakt_oauth     {step:"code"|"poll"|"refresh", client_id?, code?, refresh_token?} (ingelogd, Lifetime) -> {status, data, retryAfter?}
+//                   BingrTrack 1.0.2: eigen Trakt-login; status/data zijn het antwoord van Trakt (device/code, device/token, oauth/token).
+//                   Het client secret staat alleen als function-secret TRACK_TRAKT_CLIENT_SECRET; max. 600 per uur per account.
 //   entitlements    {platform?, device_id?} (ingelogd) -> {plan:"free"|"lifetime", limits:{streams, devices, servers|null},
 //                   features:{stats, now_watching, trakt, multi_server, themes}, upgrade:{url, link, price, price_en}}
 //                   Abonnementen (Gratis / Lifetime, docs/ACCOUNT.md): limieten en functies uit account_plans (geen rij = gratis),
@@ -1112,6 +1115,49 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
         tmdbAPIKey: env("BINGR_TMDB_API_KEY"),
         entitlements: ent,
       });
+    }
+    case "trakt_oauth": {
+      // BingrTrack (1.0.2): eigen Trakt-login per profiel. Het client secret van de Trakt-app van Track staat alleen hier
+      // (function-secret TRACK_TRAKT_CLIENT_SECRET); de app vraagt de apparaatcode, de controle en het verversen via deze stap.
+      const user = await authed(req);
+      if (user instanceof Response) return user;
+      if (await rateLimited(`da-trakt-oauth:u:${user.id}`, 600, 3600)) return json({ error: "rate_limited" }, 429);
+      // Standaard de Trakt-app van Bingr (zelfde secret als `config`); een eigen app voor Track kan met TRACK_TRAKT_CLIENT_SECRET (+ _ID).
+      const own = Deno.env.get("TRACK_TRAKT_CLIENT_SECRET") ?? "";
+      const secret = own || (Deno.env.get("BINGR_TRAKT_CLIENT_SECRET") ?? "");
+      const clientId = String((own ? body.client_id ?? Deno.env.get("TRACK_TRAKT_CLIENT_ID") : Deno.env.get("BINGR_TRAKT_CLIENT_ID")) ?? "").trim();
+      if (!secret || !/^[A-Za-z0-9_-]{16,128}$/.test(clientId)) return json({ error: "not_configured" }, 503);
+      let ent: Awaited<ReturnType<typeof entitlementsFor>> | undefined = undefined;
+      try { ent = await entitlementsFor(user, body); } catch (e) { console.error("trakt_oauth entitlements", e instanceof Error ? e.message : e); }
+      if (ent === undefined) return json({ error: "unavailable" }, 503);
+      if (ent.features?.trakt !== true) return json({ error: "trakt_not_allowed" }, 403);   // Trakt is een Lifetime-functie
+      const step = String(body.step ?? "");
+      let path = "", payload: Record<string, unknown> = {};
+      if (step === "code") { path = "/oauth/device/code"; payload = { client_id: clientId }; }
+      else if (step === "poll") {
+        const code = String(body.code ?? "");
+        if (!/^[A-Za-z0-9]{8,128}$/.test(code)) return json({ error: "bad_request" }, 400);
+        path = "/oauth/device/token"; payload = { code, client_id: clientId, client_secret: secret };
+      } else if (step === "refresh") {
+        const refresh = String(body.refresh_token ?? "");
+        if (!/^[A-Za-z0-9._-]{8,512}$/.test(refresh)) return json({ error: "bad_request" }, 400);
+        path = "/oauth/token";
+        payload = { refresh_token: refresh, client_id: clientId, client_secret: secret, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" };
+      } else return json({ error: "bad_request" }, 400);
+      try {
+        const r = await fetch("https://api.trakt.tv" + path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": clientId, "User-Agent": "BingrTrack" },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(15000),
+        });
+        let data: unknown = null;
+        try { data = await r.json(); } catch { /* geen JSON (bijv. 400 pending of 429) */ }
+        // De status van Trakt zit in het antwoord, zodat "wachten op goedkeuring" (400) niet als fout van deze functie telt.
+        return json({ status: r.status, data, retryAfter: r.headers.get("retry-after") ?? undefined });
+      } catch (e) {
+        console.error("trakt_oauth", step, e instanceof Error ? e.name : "fout");
+        return json({ status: 0, data: null });
+      }
     }
     case "entitlements": {
       const user = await authed(req);

@@ -511,6 +511,7 @@ jobs:
         env:
           K_TRAKT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           K_TRAKT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          K_TRACK_TRAKT_SECRET: ${{ secrets.TRACK_TRAKT_CLIENT_SECRET }}
           K_OS: ${{ secrets.OPENSUBTITLES_API_KEY }}
           K_OMDB: ${{ secrets.OMDB_API_KEY }}
           K_TMDB: ${{ secrets.TMDB_API_KEY || secrets.TMDB_ACCESS_TOKEN }}
@@ -521,6 +522,8 @@ jobs:
           : > /tmp/keys.env
           [ -n "$K_TRAKT_ID" ] && echo "BINGR_TRAKT_CLIENT_ID=$K_TRAKT_ID" >> /tmp/keys.env
           [ -n "$K_TRAKT_SECRET" ] && echo "BINGR_TRAKT_CLIENT_SECRET=$K_TRAKT_SECRET" >> /tmp/keys.env
+          # BingrTrack 1.0.2: client secret van de eigen Trakt-app van Track (device-auth, stap trakt_oauth); optioneel
+          [ -n "$K_TRACK_TRAKT_SECRET" ] && echo "TRACK_TRAKT_CLIENT_SECRET=$K_TRACK_TRAKT_SECRET" >> /tmp/keys.env
           [ -n "$K_OS" ] && echo "BINGR_OPENSUBTITLES_API_KEY=$K_OS" >> /tmp/keys.env
           [ -n "$K_OMDB" ] && echo "BINGR_OMDB_API_KEY=$K_OMDB" >> /tmp/keys.env
           [ -n "$K_TMDB" ] && echo "BINGR_TMDB_API_KEY=$K_TMDB" >> /tmp/keys.env

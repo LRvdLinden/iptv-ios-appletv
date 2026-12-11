@@ -873,6 +873,9 @@ Er zijn twee abonnementen. Betalen kan sinds build 133 op bingr.online/upgrade/ 
 - **Build 128: Lifetime = tot 3 schermen tegelijk** (de limiet van Bingr). Overal tonen als "tot 3 schermen" met eronder: NL "Hoeveel je tegelijk kunt kijken, hangt ook af van je IPTV-aanbieder." / EN "How many you can watch at once also depends on your IPTV provider." De getallen in de vergelijking komen uit `entitlements` (eigen abonnement) en voor het andere abonnement uit de standaard (Gratis 1 scherm, 8 apparaten, 1 server; Lifetime tot 3 schermen, 15 apparaten, onbeperkt). Apple-builds tonen nooit een prijs.
 - **Standaardwaarden** staan in `supabase/functions/_shared/plans.ts` (met unittests in `plans_test.ts`); apps gebruiken altijd de getallen uit `entitlements`, nooit een vast getal.
 
+### `trakt_oauth` (device-auth, ingelogd; BingrTrack 1.0.2)
+Track koppelt zelf aan Trakt (apparaatcode). Body `{action:"trakt_oauth", step:"code"|"poll"|"refresh", device_code?, refresh_token?}`; alleen Lifetime (`entitlements.features.trakt`, anders 403 `trakt_not_allowed`), 600 per uur per account. De server gebruikt het client secret van de Trakt-app van Bingr (`BINGR_TRAKT_CLIENT_SECRET`) of, als dat gezet is, `TRACK_TRAKT_CLIENT_SECRET` met het `client_id` uit de body. Antwoord altijd HTTP 200 `{status:<Trakt-status>, data, retryAfter?}` (status 0 = netwerkfout); `503 not_configured` zonder secret. Het secret verlaat de server nooit.
+
 ### `entitlements` (device-auth, ingelogd)
 
 Body `{platform?, device_id?}`; `platform` is één van `ios`, `ipados`, `tvos`, `macos`, `android`, `androidtv`, `tizen`, `web`. Zonder `platform` neemt de server het platform van het geregistreerde apparaat (`device_id`); onbekend = geen upgrade-link.
