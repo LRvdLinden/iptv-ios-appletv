@@ -1121,12 +1121,12 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       // (function-secret TRACK_TRAKT_CLIENT_SECRET); de app vraagt de apparaatcode, de controle en het verversen via deze stap.
       const user = await authed(req);
       if (user instanceof Response) return user;
-      if (await rateLimited(`da-trakt-oauth:u:${user.id}`, 600, 3600)) return json({ error: "rate_limited" }, 429);
+      if (await rateLimited(`da-trakt-oauth:u:${user.id}`, 600, 3600)) return json({ status: 429, data: null, err: "rate_limited" });
       // Standaard de Trakt-app van Bingr (zelfde secret als `config`); een eigen app voor Track kan met TRACK_TRAKT_CLIENT_SECRET (+ _ID).
       const own = Deno.env.get("TRACK_TRAKT_CLIENT_SECRET") ?? "";
       const secret = own || (Deno.env.get("BINGR_TRAKT_CLIENT_SECRET") ?? "");
       const clientId = String((own ? body.client_id ?? Deno.env.get("TRACK_TRAKT_CLIENT_ID") : Deno.env.get("BINGR_TRAKT_CLIENT_ID")) ?? "").trim();
-      if (!secret || !/^[A-Za-z0-9_-]{16,128}$/.test(clientId)) return json({ error: "not_configured" }, 503);
+      if (!secret || !/^[A-Za-z0-9_-]{16,128}$/.test(clientId)) return json({ status: 503, data: null, err: !secret ? "no_secret" : "no_client_id" });
       // Trakt is een Lifetime-functie van het account. Track meldt geen apparaat of platform, en een Lifetime kan per platform
       // gelden (bijv. via Apple): daarom telt Lifetime op één van de platforms mee.
       let ent: Awaited<ReturnType<typeof entitlementsFor>> | undefined = undefined, allowed = false;
@@ -1134,21 +1134,21 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
         try { ent = await entitlementsFor(user, { ...body, platform: p }); } catch (e) { console.error("trakt_oauth entitlements", e instanceof Error ? e.message : e); continue; }
         if (ent?.features?.trakt === true) { allowed = true; break; }
       }
-      if (ent === undefined) return json({ error: "unavailable" }, 503);
-      if (!allowed) return json({ error: "trakt_not_allowed" }, 403);
+      if (ent === undefined) return json({ status: 503, data: null, err: "entitlements" });
+      if (!allowed) return json({ status: 403, data: null, err: "trakt_not_allowed" });
       const step = String(body.step ?? "");
       let path = "", payload: Record<string, unknown> = {};
       if (step === "code") { path = "/oauth/device/code"; payload = { client_id: clientId }; }
       else if (step === "poll") {
         const code = String(body.code ?? "");
-        if (!/^[A-Za-z0-9]{8,128}$/.test(code)) return json({ error: "bad_request" }, 400);
+        if (!/^[A-Za-z0-9]{8,128}$/.test(code)) return json({ status: 400, data: null, err: "bad_request" });
         path = "/oauth/device/token"; payload = { code, client_id: clientId, client_secret: secret };
       } else if (step === "refresh") {
         const refresh = String(body.refresh_token ?? "");
-        if (!/^[A-Za-z0-9._-]{8,512}$/.test(refresh)) return json({ error: "bad_request" }, 400);
+        if (!/^[A-Za-z0-9._-]{8,512}$/.test(refresh)) return json({ status: 400, data: null, err: "bad_request" });
         path = "/oauth/token";
         payload = { refresh_token: refresh, client_id: clientId, client_secret: secret, redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" };
-      } else return json({ error: "bad_request" }, 400);
+      } else return json({ status: 400, data: null, err: "bad_request" });
       try {
         const r = await fetch("https://api.trakt.tv" + path, {
           method: "POST",
@@ -1158,10 +1158,10 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
         let data: unknown = null;
         try { data = await r.json(); } catch { /* geen JSON (bijv. 400 pending of 429) */ }
         // De status van Trakt zit in het antwoord, zodat "wachten op goedkeuring" (400) niet als fout van deze functie telt.
-        return json({ status: r.status, data, retryAfter: r.headers.get("retry-after") ?? undefined });
+        return json({ status: r.status, data, retryAfter: r.headers.get("retry-after") ?? undefined, ...(r.status >= 400 && r.status !== 400 ? { err: "trakt_" + r.status } : {}) });
       } catch (e) {
         console.error("trakt_oauth", step, e instanceof Error ? e.name : "fout");
-        return json({ status: 0, data: null });
+        return json({ status: 0, data: null, err: "fetch_failed" });
       }
     }
     case "entitlements": {
