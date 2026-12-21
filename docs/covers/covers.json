@@ -7,8 +7,8 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-tantara",
-  "title": "Tantara",
+  "slug": "tv-frisco-king",
+  "title": "Frisco King",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
@@ -21,20 +21,6 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-signal",
-  "title": "Signal",
-  "year": "2016",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-bad-day",
-  "title": "Bad Day",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
   "slug": "tv-dexter-resurrection",
   "title": "Dexter: Resurrection",
   "year": "2025",
@@ -42,176 +28,22 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-clayface",
-  "title": "Clayface",
+  "slug": "movie-ray-gunn",
+  "title": "Ray Gunn",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-natural-high",
-  "title": "Natural High",
-  "year": "2023",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-wildwood",
-  "title": "Wildwood",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-only-murders-in-the-building",
-  "title": "Only Murders in the Building",
-  "year": "2021",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-proxies",
-  "title": "Proxies",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-grifters",
-  "title": "Grifters",
+  "slug": "tv-eshref-tek",
+  "title": "Eshref Tek",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  },
  {
-  "slug": "movie-how-to-rob-a-bank",
-  "title": "How to Rob a Bank",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-harry-potter",
-  "title": "Harry Potter",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-spider-man-brand-new-day",
-  "title": "Spider-Man: Brand New Day",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-murder-of-jonben-t-ramsey",
-  "title": "The Murder of JonBenét Ramsey",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-odyssey",
-  "title": "The Odyssey",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-percy-jackson-and-the-olympians",
-  "title": "Percy Jackson and the Olympians",
-  "year": "2023",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-lord-of-the-rings-the-hunt-for-gollum",
-  "title": "The Lord of the Rings: The Hunt for Gollum",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-body",
-  "title": "The Body",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-batman-knightfall-part-2-knightquest",
-  "title": "Batman: Knightfall Part 2: Knightquest",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-maxton-hall-the-world-between-us",
-  "title": "Maxton Hall – The World Between Us",
-  "year": "2024",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-sonic-the-hedgehog-4",
-  "title": "Sonic the Hedgehog 4",
-  "year": "2027",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-lord-of-the-rings-the-rings-of-power",
-  "title": "The Lord of the Rings: The Rings of Power",
-  "year": "2022",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-klara-and-the-sun",
-  "title": "Klara and the Sun",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-sacred-jewel",
-  "title": "Sacred Jewel",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-man-with-the-bag",
-  "title": "The Man with the Bag",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-from",
-  "title": "FROM",
-  "year": "2022",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-permafrost",
-  "title": "Permafrost",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-12-12-12",
-  "title": "12 12 12",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-hunger-games-sunrise-on-the-reaping",
-  "title": "The Hunger Games: Sunrise on the Reaping",
+  "slug": "movie-i-play-rocky",
+  "title": "I Play Rocky",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
@@ -224,78 +56,22 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-resident-evil",
-  "title": "Resident Evil",
+  "slug": "movie-spider-man-brand-new-day",
+  "title": "Spider-Man: Brand New Day",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
  },
  {
-  "slug": "tv-blade-runner-2099",
-  "title": "Blade Runner 2099",
+  "slug": "tv-harry-potter",
+  "title": "Harry Potter",
   "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  },
  {
-  "slug": "movie-obsession",
-  "title": "Obsession",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-visionquest",
-  "title": "VisionQuest",
-  "year": "2026",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-the-gallerist",
-  "title": "The Gallerist",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-one-piece",
-  "title": "One Piece",
-  "year": "1999",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-you-can-see-everything",
-  "title": "You Can See Everything",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-the-simpsons",
-  "title": "The Simpsons",
-  "year": "1989",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-la-bola-negra",
-  "title": "LA BOLA NEGRA",
-  "year": "2026",
-  "kind": "movie",
-  "source": "TMDB"
- },
- {
-  "slug": "tv-mobland",
-  "title": "MobLand",
-  "year": "2025",
-  "kind": "tv",
-  "source": "TMDB"
- },
- {
-  "slug": "movie-violent-night-2",
-  "title": "Violent Night 2",
+  "slug": "movie-paper-tiger",
+  "title": "Paper Tiger",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
@@ -308,8 +84,50 @@
   "source": "TMDB"
  },
  {
-  "slug": "movie-possible-love",
-  "title": "Possible Love",
+  "slug": "movie-avengers-doomsday-world-premiere",
+  "title": "Avengers: Doomsday World Premiere",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-tantara",
+  "title": "Tantara",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-odyssey",
+  "title": "The Odyssey",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-signal",
+  "title": "Signal",
+  "year": "2016",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-proxies",
+  "title": "Proxies",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-sacred-jewel",
+  "title": "Sacred Jewel",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-chor-nikal-ke-bhaga-2",
+  "title": "Chor Nikal Ke Bhaga 2",
   "year": "2026",
   "kind": "movie",
   "source": "TMDB"
@@ -322,6 +140,188 @@
   "source": "TMDB"
  },
  {
+  "slug": "movie-bad-day",
+  "title": "Bad Day",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-the-body",
+  "title": "The Body",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-cat-in-the-hat",
+  "title": "The Cat in the Hat",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-nocturne",
+  "title": "Nocturne",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-clayface",
+  "title": "Clayface",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-mayfair-witches",
+  "title": "Mayfair Witches",
+  "year": "2023",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-ramayana-rise-of-a-legend",
+  "title": "Ramayana: Rise of a Legend",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-12-12-12",
+  "title": "12 12 12",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-wildwood",
+  "title": "Wildwood",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-ted-the-animated-series",
+  "title": "ted: the animated series",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-the-only-living-pickpocket-in-new-york",
+  "title": "The Only Living Pickpocket in New York",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-liao-zhai",
+  "title": "Liao Zhai",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-runner",
+  "title": "Runner",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-the-institute",
+  "title": "The Institute",
+  "year": "2025",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-resident-evil",
+  "title": "Resident Evil",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-black-clover",
+  "title": "Black Clover",
+  "year": "2017",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-killing-castro",
+  "title": "Killing Castro",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-natural-high",
+  "title": "Natural High",
+  "year": "2023",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-how-to-rob-a-bank",
+  "title": "How to Rob a Bank",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-from",
+  "title": "FROM",
+  "year": "2022",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-ebenezer",
+  "title": "Ebenezer",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-percy-jackson-and-the-olympians",
+  "title": "Percy Jackson and the Olympians",
+  "year": "2023",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-batman-knightfall-part-2-knightquest",
+  "title": "Batman: Knightfall Part 2: Knightquest",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-the-murder-of-jonben-t-ramsey",
+  "title": "The Murder of JonBenét Ramsey",
+  "year": "2026",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
+  "slug": "movie-obsession",
+  "title": "Obsession",
+  "year": "2026",
+  "kind": "movie",
+  "source": "TMDB"
+ },
+ {
+  "slug": "tv-amazing-night",
+  "title": "Amazing Night",
+  "year": "2024",
+  "kind": "tv",
+  "source": "TMDB"
+ },
+ {
   "slug": "movie-hope",
   "title": "Hope",
   "year": "2026",
@@ -329,9 +329,9 @@
   "source": "TMDB"
  },
  {
-  "slug": "tv-strike",
-  "title": "Strike",
-  "year": "2017",
+  "slug": "tv-grifters",
+  "title": "Grifters",
+  "year": "2026",
   "kind": "tv",
   "source": "TMDB"
  }
