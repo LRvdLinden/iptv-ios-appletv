@@ -1,5 +1,25 @@
 [
   {
+    "build": 234,
+    "version": "1.1.12",
+    "date": "2026-12-29",
+    "builds": {
+      "ios": 234,
+      "ipados": 234
+    },
+    "items": [
+      {
+        "type": "fixed",
+        "platforms": [
+          "ios",
+          "ipados"
+        ],
+        "nl": "De Bingr-starttune klonk soms terwijl de app dicht was en de telefoon vergrendeld. De intro en de tune starten nu alleen als je de app zelf opent.",
+        "en": "The Bingr start-up tune sometimes played while the app was closed and the phone was locked. The intro and the tune now only start when you open the app yourself."
+      }
+    ]
+  },
+  {
     "build": 233,
     "version": "1.1.11",
     "date": "2026-12-10",

@@ -4,6 +4,15 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.12 · Build 234
+_29 december 2026_
+
+### iOS en iPadOS
+
+**Opgelost**
+
+- De Bingr-starttune klonk soms terwijl de app dicht was en de telefoon vergrendeld. De intro en de tune starten nu alleen als je de app zelf opent.
+
 ## Versie 1.1.11 · Build 233
 _10 december 2026_
 

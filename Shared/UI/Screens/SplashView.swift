@@ -134,6 +134,8 @@ struct SplashView: View, Equatable {
     }
 
     private func run() async {
+        // build 234: niet zolang de app op de achtergrond staat (zie SplashGate234)
+        guard await SplashGate234.waitUntilForeground() else { return }
         SplashTune.play()   // eigen Bingr-tune, loopt synchroon met de covers en de letters
         try? await Task.sleep(nanoseconds: 120_000_000)
         fall = true
@@ -256,11 +258,42 @@ private struct SeededRandom {
 }
 
 
+/// Build 234: de intro en de tune starten pas als de app zichtbaar is. Start iOS de app zelf op de achtergrond (gids
+/// en servers verversen, een afgeronde download, een melding), dan bouwt de app zijn eerste scherm al op en speelde de
+/// tune bij een vergrendelde telefoon mee (achtergrondmodus `audio`, categorie `.playback`). Nu wacht de intro
+/// tot de app echt naar voren komt (de gebruiker opent hem); daarna speelt hij zoals altijd.
+/// Alleen iOS en iPadOS: Apple TV en Mac starten niet op de achtergrond.
+@MainActor
+enum SplashGate234 {
+    static var inBackground: Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .background
+        #else
+        return false
+        #endif
+    }
+
+    /// Geeft true zodra de app niet meer op de achtergrond staat; false als de taak intussen is geannuleerd.
+    static func waitUntilForeground() async -> Bool {
+        while inBackground {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if Task.isCancelled { return false }
+        }
+        return !Task.isCancelled
+    }
+}
+
 /// De Bingr-intro-tune (Shared/Resources/bingr_tune.m4a, gemaakt met tools/make_tune.py).
 /// Speelt mee met andere audio. Staat altijd aan: de instelling is vervallen, een oude
 /// waarde "splash.sound" = false (lokaal of via sync) wordt genegeerd.
 enum SplashTune {
     private static var player: AVAudioPlayer?
+
+    /// Build 234: de tune meteen stoppen als de app naar de achtergrond gaat (bijvoorbeeld de telefoon wordt vergrendeld).
+    static func stop() {
+        player?.stop()
+        player = nil
+    }
 
     /// Build 130: de audiosessie en de speler buiten de main thread klaarzetten (`setActive` kan even blokkeren,
     /// wat op Apple TV de eerste frames van de intro deed haperen).

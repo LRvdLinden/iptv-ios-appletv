@@ -680,6 +680,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, p in
             if p == .active { Task { await update.check() } }
             if p == .background { playlists.flushPending225(backgrounded: true) }   // build 225
+            if p == .background { SplashTune.stop() }   // build 234: geen tune op een vergrendelde telefoon
         }
         .onChange(of: update.required) { _, r in
             if r { app.playing = nil; app.showMultiview = false }
