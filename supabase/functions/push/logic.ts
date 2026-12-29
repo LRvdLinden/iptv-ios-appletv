@@ -128,6 +128,48 @@ export function adminText(lang: unknown, m: { title_nl: string; body_nl: string;
   return { title: m.title_en, body: m.body_en };
 }
 
+// ---------- beheerbericht op lokale tijd (build 235) ----------
+export const LOCAL_TTL_S = 6 * 3600;
+export type LocalTexts = Partial<Record<Lang, { title: string; body: string }>>;
+const LOCAL_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+/** Teksten per taal uit de payload van een bericht op lokale tijd: taal van het apparaat, anders en, anders nl. */
+export function localTexts(texts: unknown, lang: unknown): { title: string; body: string } | null {
+  if (!texts || typeof texts !== "object" || Array.isArray(texts)) return null;
+  const t = texts as Record<string, { title?: unknown; body?: unknown } | undefined>;
+  const pick = t[normLang(lang)] ?? t.en ?? t.nl;
+  return pick && typeof pick.title === "string" && typeof pick.body === "string" ? { title: pick.title, body: pick.body } : null;
+}
+/** Controleert de teksten (alleen bekende talen, nl en en verplicht, titel 1–120, tekst 1–1000 tekens). */
+export function checkLocalTexts(v: unknown): LocalTexts | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: LocalTexts = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    if (!(LANGS as readonly string[]).includes(k) || !x || typeof x !== "object") return null;
+    const title = String((x as Record<string, unknown>).title ?? "").trim(), body = String((x as Record<string, unknown>).body ?? "").trim();
+    if (!title || !body || title.length > 120 || body.length > 1000) return null;
+    out[k as Lang] = { title, body };
+  }
+  return out.nl && out.en ? out : null;
+}
+/** Verschil (ms) tussen de lokale tijd in `tz` en UTC op het moment `ms`. */
+function tzOffsetMs(ms: number, tz: string): number {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(new Date(ms)).filter((x) => x.type !== "literal").map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+/** Het UTC-moment waarop de klok in `tz` `local` ("2027-01-01T00:00") aanwijst. Ongeldig -> null. Onbekende tz -> Europe/Amsterdam. */
+export function localToUtc(local: unknown, tz: unknown): number | null {
+  const m = LOCAL_AT.exec(String(local ?? ""));
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  if (new Date(wall).getUTCMonth() !== mo - 1 || h > 23 || mi > 59) return null;
+  const zone = validTz(tz) ?? DEFAULT_TZ;
+  let t = wall - tzOffsetMs(wall, zone);
+  t = wall - tzOffsetMs(t, zone);   // tweede ronde: de offset op het gevonden moment (zomertijd)
+  return t;
+}
+
 // ---------- links ----------
 // Releasemelding: tikken brengt je direct bij de update. Android: de APK-download (beheer.bingr.online/dl.php?app=android,
 // ook bingr.online/apk), Apple: de App Store-pagina van Bingr. Alleen https en alleen deze hosts (RELEASE_URL_HOSTS). Geen deeplink, zodat de app de url opent (oude apps ook). Web: de changelog.
@@ -220,6 +262,8 @@ export function renderNotice(m: MessageRow, d: DevInfo): Notice {
     const body = reminderBody(d.lang, { profileName: p.profile_name ? String(p.profile_name) : null, title: String(p.title ?? ""), startMs: Number(p.start_ms) }, d.tz);
     return { title: String(p.channel_name || "Bingr"), body, data: noticeData("reminder", m.id, l.url, l.deeplink) };
   }
+  const lt = localTexts(p.texts, d.lang);   // build 235: beheerbericht op lokale tijd, tekst in de taal van het apparaat
+  if (lt) return { ...lt, data: noticeData("admin", m.id, m.url ?? null) };
   const t = adminText(d.lang, { title_nl: m.title_nl ?? "", body_nl: m.body_nl ?? "", title_en: m.title_en, body_en: m.body_en });
   return { ...t, data: noticeData("admin", m.id, m.url ?? null) };
 }
@@ -227,6 +271,7 @@ export function renderNotice(m: MessageRow, d: DevInfo): Notice {
 export function ttlFor(m: MessageRow, nowMs: number): number {
   if (m.kind === "reminder") return Math.max(30, Math.floor((reminderDeadline(m.payload) - nowMs) / 1000));
   if (m.kind === "support_reply") return 3 * 86400;
+  if (m.payload?.local_at) return LOCAL_TTL_S;   // bericht op lokale tijd: na 6 uur niet meer nabezorgen
   return 86400;
 }
 // APNs: {aps:{alert:{title, body}, sound}, data:{kind, url?, deeplink?, msg_id}} en dezelfde sleutels ook plat naast aps

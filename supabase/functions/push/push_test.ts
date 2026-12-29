@@ -8,7 +8,7 @@ import {
   apnsOutcome, apnsPayload, checkRegister, checkTarget, fcmMessage, fcmOutcome, normLang, parseReminders, releaseKey, releaseText,
   reminderBody, reminderDue, reminderKey, reminderProfile, renderNotice, ttlFor, webPayload, webpushHostAllowed, webpushOutcome,
   supportKey, supportLinks, supportText, reminderDeadline, reminderDueFor, sportLead, sportReminderText,
-  releaseReminderText, titleLinks, RELEASE_WINDOW_MS, releaseUrlOk, releaseLinks,
+  releaseReminderText, titleLinks, RELEASE_WINDOW_MS, releaseUrlOk, releaseLinks, localToUtc, localTexts, checkLocalTexts, LOCAL_TTL_S,
 } from "./logic.ts";
 import { Apns, apnsIat, apnsTokenUsable, Channels, type TokenStore } from "./channels.ts";
 import { openJsonField, seal, sealJsonField, unseal } from "../_shared/sealed.ts";
@@ -530,4 +530,39 @@ Deno.test("releasemelding: de link opent direct de App Store of de APK-download,
   for (const bad of ["http://apps.apple.com/x", "https://evil.example/apk", "https://bingr.online.evil.example/", "https://user:pw@bingr.online/apk",
     "javascript:alert(1)", "bingr://x", "", null, 5]) ok(!releaseUrlOk(bad), `geweigerd: ${String(bad)}`);
   ok(releaseUrlOk("https://bingr.online/apk"), "bingr.online/apk mag");
+});
+
+// ---------- build 235: beheerbericht op lokale tijd ----------
+Deno.test("localToUtc: dezelfde klokijd, per tijdzone een ander moment", () => {
+  const iso = (ms: number | null) => new Date(ms!).toISOString();
+  eq(iso(localToUtc("2027-01-01T00:00", "Europe/Amsterdam")), "2026-12-31T23:00:00.000Z");
+  eq(iso(localToUtc("2027-01-01T00:00", "Pacific/Kiritimati")), "2026-12-31T10:00:00.000Z");
+  eq(iso(localToUtc("2027-01-01T00:00", "America/New_York")), "2027-01-01T05:00:00.000Z");
+  eq(iso(localToUtc("2027-01-01T00:00", "Asia/Kolkata")), "2026-12-31T18:30:00.000Z");
+  eq(iso(localToUtc("2027-01-01T00:00", "Pacific/Pago_Pago")), "2027-01-01T11:00:00.000Z");
+  eq(iso(localToUtc("2027-07-01T00:00", "Europe/Amsterdam")), "2027-06-30T22:00:00.000Z", "zomertijd");
+  eq(iso(localToUtc("2027-01-01T00:00", "Onzin/Zone")), "2026-12-31T23:00:00.000Z", "onbekend = Amsterdam");
+  eq(localToUtc("2027-13-01T00:00", "UTC"), null);
+  eq(localToUtc("2027-02-30T00:00", "UTC"), null);
+  eq(localToUtc("morgen", "UTC"), null);
+});
+Deno.test("localTexts en checkLocalTexts", () => {
+  const texts = { nl: { title: "Gelukkig nieuwjaar", body: "Team Bingr" }, en: { title: "Happy New Year", body: "Team Bingr" }, de: { title: "Frohes neues Jahr", body: "Team Bingr" } };
+  eq(localTexts(texts, "de-DE")?.title, "Frohes neues Jahr");
+  eq(localTexts(texts, "fr")?.title, "Happy New Year", "geen fr: en");
+  eq(localTexts(texts, "nl")?.title, "Gelukkig nieuwjaar");
+  eq(localTexts(null, "nl"), null);
+  ok(checkLocalTexts(texts));
+  eq(checkLocalTexts({ nl: texts.nl }), null, "en ontbreekt");
+  eq(checkLocalTexts({ ...texts, xx: texts.en }), null, "onbekende taal");
+  eq(checkLocalTexts({ ...texts, de: { title: "", body: "x" } }), null, "lege titel");
+});
+Deno.test("renderNotice en ttl voor een bericht op lokale tijd", () => {
+  const texts = { nl: { title: "Gelukkig nieuwjaar", body: "Team Bingr" }, en: { title: "Happy New Year", body: "Team Bingr" }, es: { title: "Feliz Año Nuevo", body: "Equipo Bingr" } };
+  const m = { id: 5, kind: "admin", title_nl: "Gelukkig nieuwjaar", body_nl: "Team Bingr", title_en: "Happy New Year", body_en: "Team Bingr", payload: { texts, local_at: "2027-01-01T00:00" } };
+  eq(renderNotice(m, { platform: "ios", lang: "es" }).title, "Feliz Año Nuevo");
+  eq(renderNotice(m, { platform: "android", lang: "tr" }).title, "Happy New Year");
+  eq(renderNotice(m, { platform: "ios", lang: "nl" }).data.kind, "admin");
+  eq(ttlFor(m, 0), LOCAL_TTL_S);
+  eq(ttlFor({ id: 6, kind: "admin" }, 0), 86400, "gewoon beheerbericht blijft 1 dag");
 });

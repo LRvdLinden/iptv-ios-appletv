@@ -106,6 +106,19 @@ in het beheer bij Downloads, kaart *Automatische releasemelding*). pg_cron **`bi
 - Tikken: de `url` is een https-link van een toegestane host (`apps.apple.com`, `beheer.bingr.online`, `bingr.online`), anders geen link.
 - Het logboek (`admin_audit`, `release_watch`) bevat alleen aantallen, builds en de reden van wachten.
 
+## Beheerbericht op lokale tijd (build 235, bv. nieuwjaar)
+
+`{action:"admin_local", key, local_at:"2027-01-01T00:00", texts:{nl,en,de,fr,es,it,pt,tr,pl,ar,zh-Hans:{title,body}}, url?, target}`
+(header `x-push-secret` = `PUSH_ADMIN_SECRET`) → `{ok, message_id, devices, zones:[{tz, devices, at}]}`, of bij een herhaling
+`{ok, duplicate:true, message_id}`. Een melding (kind `admin`, `dedup_key` = `local:<key>`) die op dezelfde klokijd in de tijdzone van
+elk apparaat verstuurd wordt, in de taal van het apparaat (`lang`; onbekend of ontbrekend: en, anders nl). `nl` en `en` zijn verplicht.
+- Tijdzone per bezorging: `push_devices.tz`, anders `account_streams.tz` van de laatste stream van het account, anders Europe/Amsterdam.
+  Zo hoeven de apps hiervoor niets te veranderen.
+- De wachtrij gebruikt `push_deliveries.next_at` (de cron claimt per minuut wat aan de beurt is); TTL 6 uur (`LOCAL_TTL_S`): wat dan nog
+  niet is afgeleverd, vervalt.
+- `{action:"admin_local_cancel", message_id}` → `{ok, cancelled}`: wachtende bezorgingen weg en de sleutel vrij (opnieuw inplannen kan).
+- Beheer: functie `admin` actie `push_local` / `push_local_cancel`, dashboard (tab Pushmeldingen, kaart "Op lokale tijd versturen").
+
 ## Berichten uit het beheer
 
 `{action:"admin_send", title_nl, body_nl, title_en?, body_en?, url?, target:{all:true}|{accounts:[uuid…]}|{platforms:[…]}}`

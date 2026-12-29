@@ -10,6 +10,9 @@
 // Beheer (header x-push-secret = PUSH_ADMIN_SECRET; release ook met PUSH_RELEASE_SECRET):
 //   release        {platform_group:"apple"|"android", version, build} -> {ok, message_id, devices} | {ok, duplicate:true, message_id}
 //   admin_send     {title_nl, body_nl, title_en?, body_en?, url?, target} -> {ok, message_id, devices, missing_channels}
+//   admin_local    {key, local_at:"2027-01-01T00:00", texts:{nl,en,…:{title,body}}, url?, target} -> {ok, message_id, devices, zones:[{tz,devices,at}]}
+//                  (build 235: verstuurt op die klokijd in de tijdzone van elk apparaat; zonder tz de tijdzone van de laatste stream van het account, anders Europe/Amsterdam)
+//   admin_local_cancel {message_id} -> {ok, cancelled}  (haalt wachtende bezorgingen uit de wachtrij)
 //   admin_progress {message_id} -> {message_id, kind, devices, queued, sent, failed, invalid, errors, done}  (verstuurt ook een batch)
 //   admin_retry    {message_id} -> {ok, retried, …progress}  (mislukte bezorgingen opnieuw in de wachtrij en meteen een batch)
 //   admin_history  {page?} -> {items:[{id, kind, title, …, queued, sent, failed, invalid, errors}], page, has_more}
@@ -28,7 +31,7 @@ import { sameSecret } from "./crypto.ts";
 import { Channels, type DeviceRow, type TokenStore } from "./channels.ts";
 import { adminNotify, type BeheerResult } from "./beheer.ts";
 import {
-  checkRegister, checkTarget, GROUPS, MAX_ATTEMPTS, type MessageRow, parseReminders, RELEASE_WINDOW_MS, releaseKey, reminderDeadline, reminderDueFor, reminderKey,
+  checkLocalTexts, checkRegister, checkTarget, DEFAULT_TZ, GROUPS, localToUtc, validTz, MAX_ATTEMPTS, type MessageRow, parseReminders, RELEASE_WINDOW_MS, releaseKey, reminderDeadline, reminderDueFor, reminderKey,
   reminderProfile, renderNotice, safeUrl, SPORT_AT_START_MS, sportLead, ttlFor,
 } from "./logic.ts";
 
@@ -311,6 +314,79 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       await admin.rpc("bingr_push_refresh", { p_ids: [m.id] });
       background(drain(m.id, 40_000));
       return json({ ok: true, message_id: m.id, devices: Number(n ?? 0), missing_channels: missingChannels() });
+    }
+    case "admin_local": {
+      if (!secretOk(req, "PUSH_ADMIN_SECRET")) return json({ error: "forbidden" }, 403);
+      const key = String(body.key ?? "").trim();
+      if (!/^[a-z0-9-]{3,40}$/.test(key)) return json({ error: "bad_key" }, 400);
+      const texts = checkLocalTexts(body.texts);
+      if (!texts) return json({ error: "bad_text" }, 400);
+      const local_at = String(body.local_at ?? "");
+      const earliest = localToUtc(local_at, "Pacific/Kiritimati");   // eerste tijdzone ter wereld die er is
+      if (earliest == null) return json({ error: "bad_time" }, 400);
+      if (earliest < Date.now() - 3600_000) return json({ error: "time_in_past" }, 400);
+      let url: string | null = null;
+      if (body.url != null && String(body.url).trim() !== "") { url = safeUrl(body.url); if (!url) return json({ error: "bad_url" }, 400); }
+      const target = checkTarget(body.target);
+      if (!target) return json({ error: "bad_target" }, 400);
+      const dedup = `local:${key}`;
+      const { data: old } = await admin.from("push_messages").select("id").eq("dedup_key", dedup).maybeSingle();
+      if (old) return json({ ok: true, duplicate: true, message_id: old.id });
+      const { data: m, error } = await admin.from("push_messages").insert({
+        kind: "admin", title_nl: texts.nl!.title, body_nl: texts.nl!.body, title_en: texts.en!.title, body_en: texts.en!.body, url, target,
+        dedup_key: dedup, payload: { texts, local_at }, created_by: str(body.created_by, 80) ?? "beheer",
+      }).select("id").single();
+      if (error) throw new Error(`admin_local: ${error.message}`);
+      const { data: n, error: e2 } = await admin.rpc("bingr_push_enqueue", {
+        p_message: m.id, p_all: "all" in target, p_accounts: "accounts" in target ? target.accounts : null,
+        p_platforms: "platforms" in target ? target.platforms : null,
+        p_below_build: "platforms" in target ? target.below_build ?? null : null,
+      });
+      if (e2) throw new Error(`enqueue: ${e2.message}`);
+      // tijdstip per bezorging: tz van het apparaat, anders de tz van de laatste stream van het account, anders Europe/Amsterdam
+      const zones = new Map<string, { ids: number[]; at: number }>();
+      for (let from = 0; ; from += 1000) {
+        const { data: rows } = await admin.from("push_deliveries").select("id,user_id,device_ref").eq("message_id", m.id).order("id").range(from, from + 999);
+        const list = (rows ?? []) as { id: number; user_id: string | null; device_ref: number | null }[];
+        if (!list.length) break;
+        const devIds = [...new Set(list.map((r) => r.device_ref).filter((x): x is number => x != null))];
+        const userIds = [...new Set(list.map((r) => r.user_id).filter((x): x is string => !!x))];
+        const [dv, st] = await Promise.all([
+          devIds.length ? admin.from("push_devices").select("id,tz").in("id", devIds) : Promise.resolve({ data: [] }),
+          userIds.length ? admin.from("account_streams").select("user_id,tz,last_accounted_at").in("user_id", userIds).not("tz", "is", null).order("last_accounted_at", { ascending: false }) : Promise.resolve({ data: [] }),
+        ]);
+        const devTz = new Map(((dv.data ?? []) as { id: number; tz: string | null }[]).map((d) => [d.id, validTz(d.tz)]));
+        const userTz = new Map<string, string>();
+        for (const s of (st.data ?? []) as { user_id: string; tz: string | null }[]) { const z = validTz(s.tz); if (z && !userTz.has(s.user_id)) userTz.set(s.user_id, z); }
+        for (const r of list) {
+          const tz = (r.device_ref != null ? devTz.get(r.device_ref) : null) ?? (r.user_id ? userTz.get(r.user_id) : null) ?? DEFAULT_TZ;
+          const z = zones.get(tz) ?? { ids: [], at: localToUtc(local_at, tz)! };
+          z.ids.push(r.id); zones.set(tz, z);
+        }
+        if (list.length < 1000) break;
+      }
+      for (const [, z] of zones) {
+        for (let c = 0; c < z.ids.length; c += 200) {
+          const { error: e3 } = await admin.from("push_deliveries").update({ next_at: new Date(z.at).toISOString() }).in("id", z.ids.slice(c, c + 200));
+          if (e3) throw new Error(`schedule: ${e3.message}`);
+        }
+      }
+      await admin.rpc("bingr_push_refresh", { p_ids: [m.id] });
+      return json({
+        ok: true, message_id: m.id, devices: Number(n ?? 0), missing_channels: missingChannels(),
+        zones: [...zones].map(([tz, z]) => ({ tz, devices: z.ids.length, at: new Date(z.at).toISOString() })).sort((a, b) => a.at.localeCompare(b.at)),
+      });
+    }
+    case "admin_local_cancel": {
+      if (!secretOk(req, "PUSH_ADMIN_SECRET")) return json({ error: "forbidden" }, 403);
+      const id = Number(body.message_id);
+      if (!Number.isInteger(id) || id <= 0) return json({ error: "bad_message" }, 400);
+      const { data: m } = await admin.from("push_messages").select("id,payload").eq("id", id).maybeSingle();
+      if (!m || !(m.payload as Record<string, unknown> | null)?.local_at) return json({ error: "not_found" }, 404);
+      const { data: gone } = await admin.from("push_deliveries").delete().eq("message_id", id).eq("state", "queued").select("id");
+      await admin.rpc("bingr_push_refresh", { p_ids: [id] });
+      await admin.from("push_messages").update({ dedup_key: null }).eq("id", id);   // dezelfde sleutel kan daarna opnieuw worden ingepland
+      return json({ ok: true, cancelled: (gone ?? []).length });
     }
     case "admin_progress": {
       if (!secretOk(req, "PUSH_ADMIN_SECRET")) return json({ error: "forbidden" }, 403);
