@@ -267,6 +267,26 @@ export function renderNotice(m: MessageRow, d: DevInfo): Notice {
   const t = adminText(d.lang, { title_nl: m.title_nl ?? "", body_nl: m.body_nl ?? "", title_en: m.title_en, body_en: m.body_en });
   return { ...t, data: noticeData("admin", m.id, m.url ?? null) };
 }
+// Build 235: hoe een pushdienst dubbele meldingen dempt en hoe dringend bezorgen is. `collapse`: berichten met dezelfde sleutel
+// vervangen elkaar bij de pushdienst (APNs collapse-id, FCM collapse_key, Web Push Topic), zodat een nieuwere melding de oudere
+// nog niet getoonde of nog niet bezorgde vervangt in plaats van erbij te komen. Releasemeldingen vervangen elkaar per platformgroep
+// (alleen de nieuwste build telt), antwoorden van support per ticket; herinneringen en beheerberichten per bericht (zoals voorheen).
+// `urgency` (Web Push Urgency): herinneringen en supportantwoorden `high`, releases en beheerberichten `normal` (sparen de batterij,
+// mogen een paar minuten later); FCM en APNs blijven op hoge prioriteit (de Android-app toont de melding zelf uit een data-bericht).
+export type NoticeMeta = { collapse: string; urgency: "high" | "normal" };
+export function noticeMeta(m: MessageRow): NoticeMeta {
+  const p = m.payload ?? {};
+  if (m.kind === "release") {
+    const group = String(p.platform_group ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20);
+    return { collapse: group ? `rel-${group}` : String(m.id), urgency: "normal" };
+  }
+  if (m.kind === "support_reply") {
+    const n = Number(p.number);
+    return { collapse: Number.isFinite(n) ? `sup-${n}` : String(m.id), urgency: "high" };
+  }
+  if (m.kind === "reminder") return { collapse: String(m.id), urgency: "high" };
+  return { collapse: String(m.id), urgency: "normal" };
+}
 // Hoe lang een pushdienst het bericht mag bewaren (s): herinnering tot de start, overige 1 dag.
 export function ttlFor(m: MessageRow, nowMs: number): number {
   if (m.kind === "reminder") return Math.max(30, Math.floor((reminderDeadline(m.payload) - nowMs) / 1000));
@@ -281,12 +301,12 @@ export function apnsPayload(n: Notice) {
 }
 // FCM HTTP v1: data-only (geen notification-blok), alle waarden strings: title, body, kind, url?, deeplink?, msg_id.
 // De Android-app toont de melding zelf (kanalen releases/messages/reminders) en ontdubbelt op msg_id.
-export function fcmMessage(token: string, n: Notice, ttlS = 86400) {
+export function fcmMessage(token: string, n: Notice, ttlS = 86400, collapse?: string) {
   return {
     message: {
       token,
       data: { title: n.title, body: n.body, ...n.data },
-      android: { priority: "high", ttl: `${Math.max(0, Math.floor(ttlS))}s`, collapse_key: `bingr-${n.data.msg_id}` },
+      android: { priority: "high", ttl: `${Math.max(0, Math.floor(ttlS))}s`, collapse_key: `bingr-${collapse ?? n.data.msg_id}`.slice(0, 64) },
     },
   };
 }

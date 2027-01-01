@@ -288,15 +288,7 @@ end $$;
 revoke all on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int) from public, anon, authenticated;
 grant execute on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int) to service_role;
 
--- Opruimen voor alle accounts: verlopen tv-codes, streams zonder ping (> 1 dag) en kijkgeschiedenis ouder dan 8 dagen.
-create or replace function public.bingr_cleanup() returns void
-language sql security definer set search_path = public as $$
-  delete from public.device_codes where expires_at < now();
-  delete from public.account_streams where last_ping < now() - interval '1 day';
-  delete from public.account_watch_log where started_at < now() - interval '8 days';
-$$;
-revoke all on function public.bingr_cleanup() from public, anon, authenticated;
-grant execute on function public.bingr_cleanup() to service_role;
+-- (bingr_cleanup: één definitie, verderop, na alle tabellen die hij opruimt; build 235)
 
 -- Build 62: appversie per apparaat, berichten, webproxy-limiet en beheer.
 alter table public.account_devices add column if not exists app_version text;
@@ -878,19 +870,7 @@ grant execute on function public.bingr_announce_claim(uuid, int) to service_role
 grant execute on function public.bingr_announce_report(uuid, int, int) to service_role;
 grant execute on function public.bingr_email_recipients() to service_role;
 
--- Opruimen uitgebreid: ook oude limiettellers, inlogpogingen, actieve dagen (> 400 dagen) en het beheerlogboek (> 1 jaar).
-create or replace function public.bingr_cleanup() returns void
-language sql security definer set search_path = public as $$
-  delete from public.device_codes where expires_at < now();
-  delete from public.account_streams where last_ping < now() - interval '1 day';
-  delete from public.account_watch_log where started_at < now() - interval '8 days';
-  delete from public.rate_limits where bucket < now() - interval '10 minutes';
-  delete from public.admin_login_attempts where window_start < now() - interval '1 day' and (locked_until is null or locked_until < now());
-  delete from public.account_logins where day < (now() at time zone 'utc')::date - 400;
-  delete from public.admin_audit where created_at < now() - interval '1 year';
-$$;
-revoke all on function public.bingr_cleanup() from public, anon, authenticated;
-grant execute on function public.bingr_cleanup() to service_role;
+-- (bingr_cleanup: één definitie, verderop, na alle tabellen die hij opruimt; build 235)
 
 -- ============================================================================================================
 -- Statuspagina (bingr.online/status) en de tab Status in het beheer. Alleen de Edge Function `status` (service role)
@@ -1226,17 +1206,43 @@ grant execute on function public.bingr_stream_account(uuid, text, int, int) to s
 -- p_stat_kind/p_stat_key/p_stat_title zijn de uitkomst van bingr_stats_item (uitgerekend door device-auth, watch.ts).
 drop function if exists public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int);
 drop function if exists public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text);
+-- build 235: de oude handtekening (17 argumenten, zonder p_stale_seconds) wordt vervangen; oude aanroepers laten het argument weg
+-- en krijgen de standaardwaarde (null = zoals voorheen), dus er is nooit een overload (PostgREST zou die niet kunnen kiezen).
+drop function if exists public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text, boolean, text, text, text, text);
 create or replace function public.bingr_stream_start(p_user uuid, p_device text, p_profile_id text, p_profile_name text,
   p_title text, p_kind text, p_content_id text, p_limit int, p_ttl_seconds int,
   p_series_id text default null, p_series_title text default null, p_tz text default null,
   p_sealed boolean default false, p_stat_kind text default null, p_stat_key text default null, p_stat_title text default null,
-  p_device_name text default null)
+  p_device_name text default null, p_stale_seconds int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare n int; old_log bigint; dev_name text; dev_platform text; new_log bigint; it record;
+declare n int; total int; excess int; old_log bigint; dev_name text; dev_platform text; new_log bigint; it record; s record;
 begin
   perform pg_advisory_xact_lock(hashtextextended('bingr.streams:' || p_user::text, 0));
   perform public.bingr_stream_account(p_user, p_device, p_ttl_seconds);
   delete from public.account_streams where user_id = p_user and last_ping < now() - make_interval(secs => p_ttl_seconds);
+  -- build 235: "waarschijnlijk stuk": een stream van een ander apparaat van dit account waarvan de laatste ping ouder is dan
+  -- p_stale_seconds (standaard null = uit; de functie device-auth geeft 45, 1,5 x het pingelinterval van 30 s) telt niet meer mee
+  -- voor de limiet. Alleen zoveel van die streams worden weggehaald als nodig is om deze start te laten slagen (oudste
+  -- eerst); de kijktijd wordt tot hun laatste ping bijgeschreven en het apparaat krijgt bij zijn volgende stream_ping
+  -- {stopped:true, reason:"stopped_remotely"} en moet opnieuw stream_start doen, waarbij de limiet dan weer volledig geldt.
+  -- Streams met een verse ping tellen altijd mee: gelijktijdig kijken kan de limiet dus nooit omzeilen.
+  if p_stale_seconds is not null and p_stale_seconds >= 30 and p_stale_seconds < p_ttl_seconds then
+    select count(*) filter (where last_ping >= now() - make_interval(secs => p_stale_seconds)), count(*) into n, total
+      from public.account_streams where user_id = p_user and device_id <> p_device;
+    if n >= p_limit then return jsonb_build_object('ok', false, 'error', 'stream_limit'); end if;
+    excess := total - (p_limit - 1);
+    if excess > 0 then
+      for s in select device_id, log_id, last_ping from public.account_streams
+               where user_id = p_user and device_id <> p_device and last_ping < now() - make_interval(secs => p_stale_seconds)
+               order by last_ping asc limit excess loop
+        perform public.bingr_stream_account(p_user, s.device_id, p_stale_seconds);
+        if s.log_id is not null then update public.account_watch_log set ended_at = s.last_ping where id = s.log_id and user_id = p_user; end if;
+        delete from public.account_streams where user_id = p_user and device_id = s.device_id;
+        insert into public.account_stream_stops (user_id, device_id, by_device, stopped_at) values (p_user, s.device_id, p_device, now())
+          on conflict (user_id, device_id) do update set by_device = excluded.by_device, stopped_at = excluded.stopped_at;
+      end loop;
+    end if;
+  end if;
   select count(*) into n from public.account_streams where user_id = p_user and device_id <> p_device;
   if n >= p_limit then return jsonb_build_object('ok', false, 'error', 'stream_limit'); end if;
   -- lopende stream op dit apparaat afsluiten in de geschiedenis
@@ -1269,8 +1275,30 @@ begin
   end if;
   return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text, boolean, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text, boolean, text, text, text, text) to service_role;
+revoke all on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text, boolean, text, text, text, text, int) from public, anon, authenticated;
+grant execute on function public.bingr_stream_start(uuid, text, text, text, text, text, text, int, int, text, text, text, boolean, text, text, text, text, int) to service_role;
+
+-- build 235: stream_stop in één transactie met hetzelfde slot per account als stream_start: kijktijd bijschrijven, geschiedenis
+-- afsluiten en de stream weghalen. Idempotent: zonder lopende stream is het een no-op ({ok:true, was_active:false}). Met p_by
+-- (een ander apparaat van hetzelfde account dat stopt) komt de markering "gestopt op een ander apparaat" erbij.
+create or replace function public.bingr_stream_stop(p_user uuid, p_device text, p_ttl_seconds int default 90, p_by text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare cur record;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('bingr.streams:' || p_user::text, 0));
+  select device_id, log_id into cur from public.account_streams where user_id = p_user and device_id = p_device;
+  if not found then return jsonb_build_object('ok', true, 'was_active', false); end if;
+  if cur.log_id is not null then update public.account_watch_log set ended_at = now() where id = cur.log_id and user_id = p_user; end if;
+  perform public.bingr_stream_account(p_user, p_device, p_ttl_seconds);
+  delete from public.account_streams where user_id = p_user and device_id = p_device;
+  if coalesce(p_by, '') <> '' and p_by <> p_device then
+    insert into public.account_stream_stops (user_id, device_id, by_device, stopped_at) values (p_user, p_device, p_by, now())
+      on conflict (user_id, device_id) do update set by_device = excluded.by_device, stopped_at = excluded.stopped_at;
+  end if;
+  return jsonb_build_object('ok', true, 'was_active', true);
+end $$;
+revoke all on function public.bingr_stream_stop(uuid, text, int, text) from public, anon, authenticated;
+grant execute on function public.bingr_stream_stop(uuid, text, int, text) to service_role;
 
 -- Statistieken voor een periode (p_from t/m p_to, lokale dagen), voor één profiel of alle (p_profile null).
 -- Per dag of per maand (p_by_month) en per soort; titels (top 50 per soort) en tellers; minuten per profiel.
@@ -1436,20 +1464,7 @@ revoke all on function public.bingr_watch_month_cutoff(timestamptz) from public,
 grant execute on function public.bingr_watch_month_cutoff(timestamptz) to service_role;
 -- <<< unittest watch-month
 
--- Opruimen: zoals hierboven, plus kijkstatistieken ouder dan 400 dagen.
-create or replace function public.bingr_cleanup() returns void
-language sql security definer set search_path = public as $$
-  delete from public.device_codes where expires_at < now();
-  delete from public.account_streams where last_ping < now() - interval '1 day';
-  delete from public.account_watch_log where started_at < now() - interval '8 days';
-  delete from public.rate_limits where bucket < now() - interval '10 minutes';
-  delete from public.admin_login_attempts where window_start < now() - interval '1 day' and (locked_until is null or locked_until < now());
-  delete from public.account_logins where day < (now() at time zone 'utc')::date - 400;
-  delete from public.admin_audit where created_at < now() - interval '1 year';
-  delete from public.account_watch_stats where day < (now() at time zone 'utc')::date - 400;
-$$;
-revoke all on function public.bingr_cleanup() from public, anon, authenticated;
-grant execute on function public.bingr_cleanup() to service_role;
+-- (bingr_cleanup: één definitie, verderop, na alle tabellen die hij opruimt; build 235)
 
 -- ============================================================================================================
 -- Supporttickets (support.bingr.online). Alleen de Edge Function `support` (service role) leest en schrijft hierin;
@@ -4468,7 +4483,60 @@ insert into public.status_monitors (id, name_nl, name_en, grp, kind, target, key
   ('windows',  'Windows',            'Windows',          'apps', 'gh_workflow', 'LRvdLinden/bingr-windows|build.yml|main',        null, 15, true, true, true, 40)
 on conflict (id) do nothing;
 
--- Opruimen (zoals hierboven), plus de tellers van de inlogbescherming per account en de maandaggregatie (watch_month, 13 maanden).
+-- build 235 (AVG): eenmalige tokens voor acties die per mail bevestigd worden (account verwijderen voor accounts zonder wachtwoord).
+-- Alleen de SHA-256 van het token staat hier (het token zelf staat alleen in de mail), max. 1 open token per account en soort,
+-- korte geldigheid, één keer te gebruiken. Geen rechten voor anon/authenticated; alleen de service role (device-auth).
+create table if not exists public.account_action_tokens (
+  token_hash text primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  kind       text not null check (kind in ('delete_account', 'export_account')),
+  expires_at timestamptz not null,
+  used_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.account_action_tokens enable row level security;
+revoke all on public.account_action_tokens from anon, authenticated;
+create index if not exists account_action_tokens_user_idx on public.account_action_tokens (user_id, kind);
+
+-- Nieuw token klaarzetten: eerdere open tokens van dit account en deze soort vervallen meteen (alleen de laatste mail werkt).
+create or replace function public.bingr_action_token_create(p_user uuid, p_kind text, p_hash text, p_ttl_seconds int)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare v_exp timestamptz := now() + make_interval(secs => least(greatest(coalesce(p_ttl_seconds, 900), 60), 3600));
+begin
+  if p_hash is null or length(p_hash) <> 64 then raise exception 'bad_token_hash' using errcode = '22023'; end if;
+  delete from public.account_action_tokens where user_id = p_user and kind = p_kind and used_at is null;
+  delete from public.account_action_tokens where expires_at < now() - interval '1 day';
+  insert into public.account_action_tokens (token_hash, user_id, kind, expires_at) values (p_hash, p_user, p_kind, v_exp);
+  return v_exp;
+end $$;
+-- Token gebruiken: atomisch (één keer). Terug het account, of null bij onbekend, verlopen of al gebruikt.
+create or replace function public.bingr_action_token_use(p_hash text, p_kind text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_user uuid;
+begin
+  update public.account_action_tokens set used_at = now()
+    where token_hash = p_hash and kind = p_kind and used_at is null and expires_at > now()
+    returning user_id into v_user;
+  return v_user;
+end $$;
+-- Heeft dit account een wachtwoord? (Alleen ja/nee, nooit de hash.) Accounts zonder wachtwoord (magic link, tv-koppeling)
+-- bevestigen verwijderen per mail.
+create or replace function public.bingr_has_password(p_user uuid) returns boolean
+language sql stable security definer set search_path = public, auth as $$
+  select coalesce((select nullif(u.encrypted_password, '') is not null from auth.users u where u.id = p_user), false)
+$$;
+revoke all on function public.bingr_action_token_create(uuid, text, text, int) from public, anon, authenticated;
+revoke all on function public.bingr_action_token_use(text, text) from public, anon, authenticated;
+revoke all on function public.bingr_has_password(uuid) from public, anon, authenticated;
+grant execute on function public.bingr_action_token_create(uuid, text, text, int) to service_role;
+grant execute on function public.bingr_action_token_use(text, text) to service_role;
+grant execute on function public.bingr_has_password(uuid) to service_role;
+
+-- Opruimen voor alle accounts (build 235: DE ENIGE definitie; eerder stonden hier vier versies waarvan de laatste won).
+-- Verlopen tv-codes, streams zonder ping (> 1 dag), kijkgeschiedenis (> 8 dagen), oude limiettellers, inlogpogingen, actieve
+-- dagen (> 400 dagen), het beheerlogboek (> 1 jaar), kijkstatistieken (> 400 dagen), de maandaggregatie (watch_month, 13 maanden)
+-- en de tellers van de inlogbescherming per account. Draait via pg_cron (taak bingr-cleanup, onderaan dit bestand), niet meer
+-- "bij toeval" vanuit device-auth. Een nieuwe opruimregel komt ALLEEN hier bij.
 create or replace function public.bingr_cleanup() returns void
 language sql security definer set search_path = public as $$
   delete from public.device_codes where expires_at < now();
@@ -4482,6 +4550,7 @@ language sql security definer set search_path = public as $$
   delete from public.watch_month where month < public.bingr_watch_month_cutoff(now());
   delete from public.recap_deliveries where month < public.bingr_watch_month_cutoff(now());
   delete from public.auth_password_failures where updated_at < now() - interval '1 day' and (locked_until is null or locked_until < now());
+  delete from public.account_action_tokens where expires_at < now() - interval '1 day';
 $$;
 revoke all on function public.bingr_cleanup() from public, anon, authenticated;
 grant execute on function public.bingr_cleanup() to service_role;
@@ -6966,3 +7035,49 @@ revoke all on function public.bingr_admin_bingrtv_totals() from public, anon, au
 grant execute on function public.bingr_bingrtv_event(text, uuid, text, text, text, int) to service_role;
 grant execute on function public.bingr_admin_bingrtv_totals() to service_role;
 -- <<< unittest bingrtv
+
+
+-- ============================================================================================================
+-- build 235: revisies voor account_state (Track-sync zonder verloren wijzigingen, docs/ACCOUNT.md "Build 235: revisies"),
+-- en de planning van bingr_cleanup.
+-- ============================================================================================================
+-- `rev` telt bij elke schrijfactie op (ook van oudere code die rechtstreeks schrijft), dus elke wijziging is zichtbaar als
+-- nieuwe revisie. Bestaande rijen beginnen op 1.
+alter table public.account_state add column if not exists rev bigint not null default 1;
+create or replace function public.bingr_state_bump() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then new.rev := 1; else new.rev := old.rev + 1; end if;
+  return new;
+end $$;
+drop trigger if exists account_state_rev on public.account_state;
+create trigger account_state_rev before insert or update on public.account_state
+  for each row execute function public.bingr_state_bump();
+
+-- Schrijven met compare-and-swap op `rev`, onder een slot per account en onderdeel. p_base_rev null = zonder controle (zoals
+-- voorheen). Een sectie die niet bestaat heeft rev 0 (p_base_rev 0 = "alleen aanmaken"). Bij een afwijkende revisie: niets
+-- schrijven en {ok:false, conflict:true, rev, data (versleuteld), updated_at} terug.
+create or replace function public.bingr_state_put(p_user uuid, p_section text, p_data text, p_base_rev bigint, p_updated_at timestamptz)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare cur record; v_rev bigint;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('bingr.state:' || p_user::text || ':' || p_section, 0));
+  select rev, data, updated_at into cur from public.account_state where user_id = p_user and section = p_section;
+  if p_base_rev is not null and coalesce(cur.rev, 0) <> p_base_rev then
+    return jsonb_build_object('ok', false, 'conflict', true, 'rev', coalesce(cur.rev, 0), 'data', cur.data, 'updated_at', cur.updated_at);
+  end if;
+  insert into public.account_state (user_id, section, data, updated_at) values (p_user, p_section, p_data, p_updated_at)
+    on conflict (user_id, section) do update set data = excluded.data, updated_at = excluded.updated_at
+    returning rev into v_rev;
+  return jsonb_build_object('ok', true, 'rev', v_rev, 'updated_at', p_updated_at);
+end $$;
+revoke all on function public.bingr_state_put(uuid, text, text, bigint, timestamptz) from public, anon, authenticated;
+grant execute on function public.bingr_state_put(uuid, text, text, bigint, timestamptz) to service_role;
+
+-- Planning van het opruimen (pg_cron, alleen SQL in de database, geen geheim): elke 10 minuten (de limiettellers in
+-- rate_limits gaan 10 minuten na hun bucket weg). Vervangt het "bij toeval" (5-10 % van de aanvragen) in device-auth.
+-- cron.schedule met dezelfde naam werkt de taak bij; zonder pg_cron alleen een melding.
+do $$ begin
+  perform cron.schedule('bingr-cleanup', '*/10 * * * *', $cmd$ select public.bingr_cleanup(); $cmd$);
+exception when others then
+  raise notice 'pg_cron niet beschikbaar (bingr_cleanup wordt niet automatisch gepland): %', sqlerrm;
+end $$;

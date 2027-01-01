@@ -139,6 +139,10 @@ type Ticket = {
   access_token: string; created_at: string; updated_at: string; last_reply_at: string; last_customer_at: string;
   last_support_at: string | null; admin_seen_at: string | null; customer_seen_at: string | null; closed_at: string | null;
 };
+// build 235: expliciete kolomlijst in plaats van select("*"): een nieuwe kolom (bv. een interne notitie of een hash) komt zo nooit
+// ongemerkt in een antwoord of mail terecht. Gelijk aan het type Ticket; ip_hash hoort er bewust niet bij.
+const TICKET_COLS = "id,number,user_id,email,name,subject,category,platform,app_version,device_id,device_name,os_version,device_type,device_model,source,"
+  + "status,priority,lang,access_token,created_at,updated_at,last_reply_at,last_customer_at,last_support_at,admin_seen_at,customer_seen_at,closed_at";
 const PUBLIC_FIELDS = "number,subject,category,platform,app_version,device_name,os_version,status,lang,name,email,created_at,updated_at,last_reply_at,last_support_at,closed_at";
 async function sha256hex(s: string) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -175,7 +179,7 @@ async function requireConfirm(): Promise<boolean> {
 }
 
 async function ticketByNumber(n: number): Promise<Ticket | null> {
-  const { data, error } = await db.from("support_tickets").select("*").eq("number", n).maybeSingle();
+  const { data, error } = await db.from("support_tickets").select(TICKET_COLS).eq("number", n).maybeSingle();
   if (error) throw new Error(error.message);
   return data as Ticket | null;
 }
@@ -386,14 +390,17 @@ Deno.serve(async (req) => {
     return await handleCustomer(req, action, body, json);
   } catch (e) {
     console.error("support", action, e instanceof Error ? e.message : e);
+    if (e instanceof LimiterDown) return json({ error: "try_again" }, 503);
     return json({ error: "server_error" }, 500);
   }
 });
 
 // build 95: p_window in seconden (standaard 60 = per minuut); de limieten hieronder zijn per uur (3600)
+// build 235: een databasefout sluit (fail closed): een ticket aanmaken zonder werkende limiet kan niet; 503 try_again
+class LimiterDown extends Error {}
 async function rateOk(key: string, max: number, windowS = 60) {
   const { data, error } = await db.rpc("bingr_rate_hit", { p_key: key, p_max: max, p_window: windowS });
-  if (error) throw new Error(error.message);
+  if (error) throw new LimiterDown(error.message);
   return data === true;
 }
 // build 95: sleutel voor de captcha, afgeleid van een bestaand geheim (BINGR_SOURCES_KEY, anders de service-role-sleutel)
@@ -467,7 +474,7 @@ async function handleCustomer(req: Request, action: string, body: Record<string,
         platform: (device && deviceKind(device.platform)) || input.platform, app_version: input.app_version, lang: input.lang, access_token: token, ip_hash: ih,
         device_id: device?.device_id ?? null, device_name: device ? (device.name || "").slice(0, 80) || null : null,
         os_version: device ? (device.os_version || "").slice(0, 40) || null : null,
-      }).select("*").single();
+      }).select(TICKET_COLS).single();
       if (error) throw new Error(error.message);
       const t = data as Ticket;
       // build 95: lukt het bericht niet, dan ook geen ticket zonder bericht (zoals bij een ticket uit een mail)
@@ -604,7 +611,7 @@ async function handleApp(req: Request, action: string, body: Record<string, unkn
   const own = async (): Promise<Ticket | null> => {
     const n = parseNumber(body.number ?? body.n);
     if (!n) return null;
-    const { data, error } = await db.from("support_tickets").select("*").eq("number", n).eq("user_id", user.id).maybeSingle();
+    const { data, error } = await db.from("support_tickets").select(TICKET_COLS).eq("number", n).eq("user_id", user.id).maybeSingle();
     if (error) throw new Error(error.message);
     return data as Ticket | null;
   };
@@ -722,7 +729,7 @@ async function handleApp(req: Request, action: string, body: Record<string, unkn
         device_id: device?.device_id ?? null, device_name: device ? (device.name || "").slice(0, 80) || null : null,
         os_version: (device?.os_version || "").slice(0, 40) || osFromDiag(dv),
         device_type: dv?.device?.type ?? null, device_model: dv?.device?.model ?? null,
-      }).select("*").single();
+      }).select(TICKET_COLS).single();
       if (error) throw new Error(error.message);
       const t = data as Ticket;
       let mid: number;
@@ -1023,7 +1030,7 @@ async function ticketsFor(mail: ParsedMail): Promise<(Ticket & TicketLite)[]> {
     }
   }
   if (!nums.length && !byId.length) return [];
-  let q = db.from("support_tickets").select("*");
+  let q = db.from("support_tickets").select(TICKET_COLS);
   q = nums.length && byId.length ? q.or(`number.in.(${nums.join(",")}),id.in.(${byId.join(",")})`) : nums.length ? q.in("number", nums) : q.in("id", byId);
   const { data, error } = await q.limit(10);
   if (error) throw new Error(error.message);
@@ -1095,7 +1102,7 @@ async function handleMail(mail: ParsedMail, opts: { ci?: boolean } = {}): Promis
       const token = randomToken();
       const { data, error } = await db.from("support_tickets").insert({
         email, name: senderName(mail), subject: cleanSubject(mail.subject, lang), category: "overig", lang, access_token: token,
-      }).select("*").single();
+      }).select(TICKET_COLS).single();
       if (error) throw new Error(error.message);
       const t = data as Ticket;
       let mid: number;

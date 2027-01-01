@@ -15,7 +15,7 @@ export type Finish = { status: "ok" } | { status: "locked"; retry_after: number 
 export type TokenReply = { status: number; text: string } | null; // null = geen antwoord (netwerk)
 
 export interface Deps {
-  begin(email: string): Promise<Begin | null>; // null = databasefout (dan zonder bescherming door)
+  begin(email: string): Promise<Begin | null>; // null = databasefout (build 235: dan 503, niet meer zonder bescherming door)
   finish(userId: string, result: "ok" | "wrong" | "other"): Promise<Finish | null>;
   token(email: string, password: string): Promise<TokenReply>;
   log?(msg: string): void; // alleen statuscodes en soorten, nooit gegevens
@@ -73,8 +73,11 @@ export async function handleLogin(input: unknown, deps: Deps): Promise<Reply> {
 
   let begin: Begin | null = null;
   try { begin = await deps.begin(email); } catch { begin = null; }
-  if (begin === null) deps.log?.("login: begin mislukt (database), zonder bescherming door");
-  else if (begin.status === "rate" || begin.status === "locked") return tooMany(begin.retry_after);
+  // build 235: bij een databasefout sluit de limiet (503 login_unavailable) in plaats van zonder blokkade per account door te laten:
+  // een storing mag het raden van wachtwoorden niet mogelijk maken. Auth gebruikt dezelfde database, dus inloggen kon dan toch
+  // vrijwel niet meer; de apps proberen het later opnieuw.
+  if (begin === null) { deps.log?.("login: begin mislukt (database), inloggen geweigerd (fail closed)"); return unavailable(); }
+  if (begin.status === "rate" || begin.status === "locked") return tooMany(begin.retry_after);
   const uid = begin?.status === "continue" ? begin.user_id : undefined;
 
   let reply: TokenReply = null;

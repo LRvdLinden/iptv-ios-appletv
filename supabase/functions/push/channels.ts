@@ -3,7 +3,7 @@
 import {
   apnsJwt, googleAssertion, importEs256Pkcs8, importRs256Pkcs8, importVapidPrivate, unb64u, vapidAuthorization, encryptWebPush,
 } from "./crypto.ts";
-import { apnsOutcome, apnsPayload, fcmMessage, fcmOutcome, type Notice, type Outcome, parseWebSub, webPayload, webpushOutcome } from "./logic.ts";
+import { apnsOutcome, apnsPayload, fcmMessage, fcmOutcome, type Notice, type NoticeMeta, type Outcome, parseWebSub, webPayload, webpushOutcome } from "./logic.ts";
 
 type Env = (k: string) => string | undefined;
 type Fetch = typeof fetch;
@@ -73,8 +73,8 @@ export class Apns {
     }
     return this.jwt.token;
   }
-  async send(dev: DeviceRow, n: Notice, ttlS = 86400): Promise<Outcome> {
-    return await this.post(dev.token, dev.sandbox, apnsPayload(n), { collapseId: String(n.data.msg_id), ttlS });
+  async send(dev: DeviceRow, n: Notice, ttlS = 86400, meta?: NoticeMeta): Promise<Outcome> {
+    return await this.post(dev.token, dev.sandbox, apnsPayload(n), { collapseId: meta?.collapse ?? String(n.data.msg_id), ttlS });
   }
   // Eén melding met een eigen payload en (optioneel) een ander topic, bv. de beheer-app (BEHEER_APNS_TOPIC). Zelfde sleutel:
   // een APNs-providertoken geldt voor alle apps van het team.
@@ -134,14 +134,14 @@ export class Fcm {
     this.access = { token: j.access_token, until: nowMs + Math.max(60, Number(j.expires_in ?? 3600) - 300) * 1000 };
     return this.access.token;
   }
-  async send(dev: DeviceRow, n: Notice, ttlS = 86400): Promise<Outcome> {
+  async send(dev: DeviceRow, n: Notice, ttlS = 86400, meta?: NoticeMeta): Promise<Outcome> {
     if (!this.configured()) return { state: "failed", error: "fcm_not_configured" };
     let tok: string;
     try { tok = await this.token(); } catch (e) { return { state: "retry", error: e instanceof Error ? e.message : "fcm_oauth" }; }
     const res = await this.f(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(this.project())}/messages:send`, {
       method: "POST",
       headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" },
-      body: JSON.stringify(fcmMessage(dev.token, n, ttlS)),
+      body: JSON.stringify(fcmMessage(dev.token, n, ttlS, meta?.collapse)),
     });
     const body = res.status === 200 ? (await res.body?.cancel(), null) : await res.json().catch(() => null);
     const o = fcmOutcome(res.status, body);
@@ -166,7 +166,7 @@ export class WebPush {
     this.auth.set(origin, { value, at: nowMs });
     return value;
   }
-  async send(dev: DeviceRow, n: Notice, ttlS = 86400): Promise<Outcome> {
+  async send(dev: DeviceRow, n: Notice, ttlS = 86400, meta?: NoticeMeta): Promise<Outcome> {
     if (!this.configured()) return { state: "failed", error: "webpush_not_configured" };
     const sub = parseWebSub(dev.token);
     if (!sub) return { state: "invalid", error: "webpush_bad_subscription" };
@@ -178,8 +178,9 @@ export class WebPush {
         "content-encoding": "aes128gcm",
         "content-type": "application/octet-stream",
         ttl: String(ttlS),
-        urgency: "high",
-        topic: `bingr${n.data.msg_id}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32),
+        urgency: meta?.urgency ?? "high",
+        // Topic (RFC 8030 5.4): een nieuwer bericht met hetzelfde topic vervangt het oudere dat nog niet bezorgd is (max. 32 tekens, base64url)
+        topic: `bingr${meta?.collapse ?? n.data.msg_id}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32),
       },
       body,
       redirect: "manual",
@@ -192,11 +193,11 @@ export class WebPush {
 export class Channels {
   apns: Apns; fcm: Fcm; web: WebPush;
   constructor(env: Env, f: Fetch = fetch, store?: TokenStore) { this.apns = new Apns(env, f, store); this.fcm = new Fcm(env, f); this.web = new WebPush(env, f); }
-  async send(dev: DeviceRow, n: Notice, ttlS?: number): Promise<Outcome> {
+  async send(dev: DeviceRow, n: Notice, ttlS?: number, meta?: NoticeMeta): Promise<Outcome> {
     try {
-      if (dev.channel === "apns") return await this.apns.send(dev, n, ttlS);
-      if (dev.channel === "fcm") return await this.fcm.send(dev, n, ttlS);
-      if (dev.channel === "webpush") return await this.web.send(dev, n, ttlS);
+      if (dev.channel === "apns") return await this.apns.send(dev, n, ttlS, meta);
+      if (dev.channel === "fcm") return await this.fcm.send(dev, n, ttlS, meta);
+      if (dev.channel === "webpush") return await this.web.send(dev, n, ttlS, meta);
       return { state: "failed", error: "unknown_channel" };
     } catch (e) {
       // netwerkfout of time-out: later nog eens (de melding zelf bevat geen geheimen)

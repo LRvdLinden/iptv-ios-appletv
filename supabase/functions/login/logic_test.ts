@@ -113,18 +113,23 @@ Deno.test("email_not_confirmed, banned, 429 van Auth, storing", async () => {
   }
 });
 
-Deno.test("databasefout bij begin: zonder bescherming door (GoTrue beslist), fout bij finish breekt niets", async () => {
+Deno.test("databasefout bij begin: fail closed (503), GoTrue wordt niet eens gevraagd; fout bij finish breekt niets", async () => {
+  let tokens = 0;
   const deps: Deps = {
     begin: () => Promise.reject(new Error("db")),
     finish: () => Promise.reject(new Error("db")),
-    token: async () => gotrue(200, SESSION),
+    token: async () => { tokens++; return gotrue(200, SESSION); },
   };
   const r = await handleLogin({ email: "a@example.com", password: "p" }, deps);
-  eq(r.status, 200);
+  eq(r.status, 503);
+  eq(tokens, 0);
   const r2 = await handleLogin({ email: "a@example.com", password: "p" }, { ...deps, begin: async () => null, token: async () => WRONG });
-  eq(r2.status, 400);
-  const r3 = await handleLogin({ email: "a@example.com", password: "p" }, { ...deps, token: () => Promise.reject(new Error("net")) });
-  eq(r3.status, 503);
+  eq(r2.status, 503);
+  // een fout bij finish (na een geslaagde begin) breekt het inloggen niet
+  const r3 = await handleLogin({ email: "a@example.com", password: "p" }, { ...deps, begin: async () => ({ status: "continue", user_id: "u" } as Begin) });
+  eq(r3.status, 200);
+  const r4 = await handleLogin({ email: "a@example.com", password: "p" }, { ...deps, begin: async () => ({ status: "continue", user_id: "u" } as Begin), token: () => Promise.reject(new Error("net")) });
+  eq(r4.status, 503);
 });
 
 Deno.test("classify", () => {

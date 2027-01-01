@@ -100,6 +100,7 @@
 // Build 200:        zonder plan (access "activate") geeft ook put_sources (alleen een nieuwe server erbij) en approve (tv koppelen)
 //                   403 {error:"activation_required", plan:"free", premium:true}. register_device (inloggen op een app) blijft werken.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { applyCors, extraOrigins } from "../_shared/cors.ts";
 import { buildStats, DEFAULT_TZ, periodRange, todayIn, validTz } from "./stats.ts";
 import { cleanDeviceName, deviceKind, deviceTypeLabel } from "./naming.ts";
 import { type PasswordCheck, passwordCheckResult } from "./password.ts";
@@ -110,7 +111,7 @@ import { gunzip, loadTable } from "../_shared/geoip.ts";
 import { keyedHash, openField, seal, sealField, unseal } from "../_shared/sealed.ts";
 import { normalizePinSection, parsePinHash, validPin } from "../_shared/pin.ts";
 import { buildOf, cleanProfiles, PROFILES_BUILD } from "../_shared/profiles.ts";
-import { currentMode, profileNames, readProfiles, syncProfiles } from "../_shared/profiles_store.ts";
+import { currentMode, profileNames, profilesOrEmpty, readProfiles, syncProfiles } from "../_shared/profiles_store.ts";
 import { openRows, privateKey, sealedStream } from "./watch.ts";
 import {
   featureLocked, limitsFor, normalizePlan, normalizePlatform, PLAN_DEFAULTS, platformFromDevice, type PlanRow,
@@ -127,13 +128,18 @@ import { limitDevices, limitStreams, suggestRemove } from "./limits.ts";
 import { clientEvent, counterPlatform } from "../_shared/trakt_state.ts";
 import { putConnections as putConnectionsState } from "../_shared/connections_store.ts";
 import { addsKidsProfile } from "../_shared/profiles.ts";
+import { parsePatch } from "../_shared/state_patch.ts";
+import { buildExport } from "../_shared/account_export.ts";
+import { ACTION_KINDS, ACTION_TTL_SECONDS, type ActionKind, newActionToken, renderActionMail, tokenHash, validActionToken } from "../_shared/account_action_mail.ts";
+import { mailErrorCode, smtpConfigured, smtpFrom, transport } from "../_shared/mail.ts";
+import { patchState, type StateIo } from "../_shared/state_store.ts";
 
 const SITE = Deno.env.get("BINGR_SITE") ?? "https://bingr.online";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  // build 235: geen "*" meer; Access-Control-Allow-Origin per aanvraag in de omhulling van Deno.serve (_shared/cors.ts)
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
@@ -157,6 +163,11 @@ function same(a: string, b: string) {
   return d === 0;
 }
 const STREAM_TTL_MS = 90 * 1000; // een stream zonder ping na 90 s telt niet meer mee
+// build 235: een stream van een ander apparaat zonder ping sinds > 45 s (1,5 x het pingelinterval van 30 s van alle apps) is
+// "waarschijnlijk stuk" en houdt de limiet niet meer bezet als een nieuwe stream_start anders 403 zou krijgen (bingr_stream_start,
+// p_stale_seconds). Alleen zoveel als nodig wordt vrijgegeven; het apparaat krijgt daarna {stopped:true} bij zijn volgende ping.
+// BINGR_STREAM_STALE_S=0 zet dit uit (zoals voorheen); een waarde < 30 of >= 90 wordt door de database genegeerd.
+const STREAM_STALE_S = (() => { const n = Number(Deno.env.get("BINGR_STREAM_STALE_S") ?? "45"); return Number.isFinite(n) && n > 0 ? Math.round(n) : null; })();
 function sessionIdFrom(req: Request): string | null {
   try {
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -233,7 +244,9 @@ async function putConnections(user: Authed, body: Record<string, unknown>, incom
   const platform = counterPlatform(await callerPlatform(user.id, body));
   const r = await putConnectionsState(admin, user.id, incoming, { seal, open: open_, count: (kind) => traktCount(platform, kind) });
   // kept: de server heeft het Trakt-deel (of een nieuwer token) bewaard; `data` is het samengevoegde document dat de app mag overnemen
-  return json({ ok: true, updatedAt: r.updatedAt, ...(r.kept ? { kept: r.kept, data: r.data } : {}) });
+  // build 235: ook de revisie (base_rev wordt hier niet gecontroleerd: de server voegt de koppelingen zelf samen)
+  const { data: rv } = await admin.from("account_state").select("rev").eq("user_id", user.id).eq("section", "connections").maybeSingle();
+  return json({ ok: true, updatedAt: r.updatedAt, ...(rv?.rev != null ? { rev: Number(rv.rev) } : {}), ...(r.kept ? { kept: r.kept, data: r.data } : {}) });
 }
 async function listDevices(userId: string, current?: string) {
   const { data } = await admin.from("account_devices").select("device_id,name,platform,created_at,last_seen_at,signed_in_at")
@@ -338,31 +351,34 @@ async function authed(req: Request): Promise<Authed | Response> {
 }
 // build 95: limiet via bingr_rate_hit (schema.sql; p_window = venster in seconden). Een databasefout houdt niets tegen
 // (zoals elders: een storing mag inloggen of koppelen niet blokkeren), maar komt wel in de logs.
-async function rateLimited(key: string, max: number, windowS = 60): Promise<boolean> {
+// build 235: `strict` = gevoelige acties (koppelcodes, account verwijderen): bij een databasefout sluit de limiet (LimiterDown ->
+// 503 {error:"try_again"}) in plaats van open te blijven. De overige limieten (diagnose, profielen, patch) blijven open.
+class LimiterDown extends Error {}
+async function rateLimited(key: string, max: number, windowS = 60, strict = false): Promise<boolean> {
   const { data, error } = await admin.rpc("bingr_rate_hit", { p_key: key, p_max: max, p_window: windowS });
-  if (error) { console.error("rate_hit", key.split(":")[0], error.message); return false; }
+  if (error) { console.error("rate_hit", key.split(":")[0], error.message); if (strict) throw new LimiterDown(); return false; }
   return data === false;
 }
 // build 95: tv-koppeling raden/afschermen: code_info en approve per account en per IP
 const CODE_PER_MIN_USER = 30, CODE_PER_MIN_IP = 60;
 async function codeLimited(req: Request, userId: string) {
-  return await rateLimited(`da-code:ip:${clientIp(req)}`, CODE_PER_MIN_IP) || await rateLimited(`da-code:u:${userId}`, CODE_PER_MIN_USER)
+  return await rateLimited(`da-code:ip:${clientIp(req)}`, CODE_PER_MIN_IP, 60, true) || await rateLimited(`da-code:u:${userId}`, CODE_PER_MIN_USER, 60, true)
     || await badCodeBlocked(req, userId);
 }
 // Koppelcodes raden: alleen FOUTE codes (invalid_code) tellen, max. 20 per IP en 20 per account per uur; daarna 429 tot
 // het uur om is. Een gewone gebruiker typt hooguit een paar keer een code verkeerd (de website vraagt pas bij 6 tekens).
 const BAD_CODE_PER_HOUR = 20;
-async function ratePeek(key: string, max: number, windowS: number): Promise<boolean> {
+async function ratePeek(key: string, max: number, windowS: number, strict = false): Promise<boolean> {
   const { data, error } = await admin.rpc("bingr_rate_peek", { p_key: key, p_max: max, p_window: windowS });
-  if (error) { console.error("rate_peek", key.split(":")[0], error.message); return true; }
+  if (error) { console.error("rate_peek", key.split(":")[0], error.message); if (strict) throw new LimiterDown(); return true; }
   return data !== false;
 }
 async function badCodeBlocked(req: Request, userId: string) {
-  return !(await ratePeek(`da-bad:ip:${clientIp(req)}`, BAD_CODE_PER_HOUR, 3600)) || !(await ratePeek(`da-bad:u:${userId}`, BAD_CODE_PER_HOUR, 3600));
+  return !(await ratePeek(`da-bad:ip:${clientIp(req)}`, BAD_CODE_PER_HOUR, 3600, true)) || !(await ratePeek(`da-bad:u:${userId}`, BAD_CODE_PER_HOUR, 3600, true));
 }
 async function invalidCode(req: Request, userId: string) {
-  await rateLimited(`da-bad:ip:${clientIp(req)}`, BAD_CODE_PER_HOUR, 3600);
-  await rateLimited(`da-bad:u:${userId}`, BAD_CODE_PER_HOUR, 3600);
+  await rateLimited(`da-bad:ip:${clientIp(req)}`, BAD_CODE_PER_HOUR, 3600, true);
+  await rateLimited(`da-bad:u:${userId}`, BAD_CODE_PER_HOUR, 3600, true);
   return json({ error: "invalid_code" }, 404);
 }
 // H1: delete_account met wachtwoord, per account 5 en per IP 20 pogingen per 10 minuten (wachtwoord raden)
@@ -377,7 +393,8 @@ async function passwordOk(userId: string, email: string, password: string, req: 
   const key = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
   const anon = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: open, error: te } = await admin.rpc("bingr_login_ticket", { p_user: userId });
-  if (!te && open === false) return "rate_limited";
+  if (te) { console.error("login_ticket", te.code ?? "fout"); throw new LimiterDown(); } // build 235: gevoelig, dus fail closed
+  if (open === false) return "rate_limited";
   const finish = (result: "ok" | "wrong" | "other") =>
     admin.rpc("bingr_login_finish", { p_user: userId, p_result: result }).then(() => {}, () => {});
   try {
@@ -569,9 +586,103 @@ async function crashReport(req: Request, body: Record<string, unknown>): Promise
   return json({ ok: true, group: (data as { group?: string } | null)?.group ?? "known" });
 }
 
+// Build 235: lezen met de pinregel (naast een geldige pinHash is pin altijd null) en schrijven met compare-and-swap op `rev`.
+class StateUnreadable extends Error {}
+class StateTooLarge extends Error {}
+async function openState(section: string, sealed: string): Promise<any> {
+  const data = await open_(sealed);
+  // build 146: naast een geldige pinHash is pin altijd null (ook als een rij van vóór de regel nog beide had)
+  if (section.startsWith("profile.") && data && typeof data === "object" && parsePinHash(data.pinHash) && data.pin != null) data.pin = null;
+  return data;
+}
+type StateWritten = { conflict: false; rev: number | null } | { conflict: true; rev: number; data: unknown; updatedAt: string | null };
+async function writeState(userId: string, section: string, data: unknown, baseRev: number | null, updatedAt: string): Promise<StateWritten> {
+  const { data: r, error } = await admin.rpc("bingr_state_put", {
+    p_user: userId, p_section: section, p_data: await seal(data), p_base_rev: baseRev, p_updated_at: updatedAt,
+  });
+  if (!error) {
+    const o = r as { ok?: boolean; conflict?: boolean; rev?: number; data?: string | null; updated_at?: string } | null;
+    if (o?.conflict) {
+      let cur: unknown = null;
+      if (o.data) { try { cur = await openState(section, o.data); } catch { cur = null; } }
+      return { conflict: true, rev: Number(o.rev ?? 0), data: cur, updatedAt: o.updated_at ?? null };
+    }
+    return { conflict: false, rev: o?.rev != null ? Number(o.rev) : null };
+  }
+  // een database zonder bingr_state_put (deploy-volgorde): schrijven zoals vóór build 235, zonder revisie
+  if (error.code !== "PGRST202") throw new Error(error.message);
+  const { error: e2 } = await admin.from("account_state").upsert({ user_id: userId, section, data: await seal(data), updated_at: updatedAt });
+  if (e2) throw new Error(e2.message);
+  return { conflict: false, rev: null };
+}
+
+// Build 235 (AVG): account verwijderen en exporteren.
+const EXPORT_PER_HOUR_USER = 3, EXPORT_PER_HOUR_IP = 10, CONFIRM_PER_HOUR_USER = 3, CONFIRM_PER_HOUR_IP = 10, CONFIRM_USE_PER_10MIN_IP = 10;
+async function hasPassword(userId: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("bingr_has_password", { p_user: userId });
+  // een databasefout: ga uit van "heeft een wachtwoord" (de strengste weg blijft dan het wachtwoord, nooit een zwakkere)
+  if (error) { console.error("has_password", error.code ?? "fout"); return true; }
+  return data === true;
+}
+async function deleteAccountNow(userId: string): Promise<Response> {
+  // profielfoto's opruimen, daarna de gebruiker (tabellen gaan mee via on delete cascade)
+  for (let i = 0; i < 20; i++) {
+    const { data: files, error: le } = await admin.storage.from("avatars").list(userId, { limit: 1000 });
+    if (le || !files?.length) break;
+    const { error: re } = await admin.storage.from("avatars").remove(files.map((f) => `${userId}/${f.name}`));
+    if (re) break;
+  }
+  // sessies van gekoppelde apparaten intrekken; alle tabellen (profielen, servers, gegevens, apparaten, streams,
+  // geschiedenis, tv-codes) gaan mee via on delete cascade. Aankopen en terugbetalingen blijven (fiscale bewaarplicht,
+  // 7 jaar) zonder koppeling aan het account: user_id null via on delete set null (docs/ACCOUNT.md, "Bewaarplicht").
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) { console.error("delete_account", error.message); return json({ error: "delete_failed" }, 500); }
+  return json({ ok: true });
+}
+// Export: expliciete kolomlijsten (nooit select *), geheimen eruit (_shared/account_export.ts).
+async function exportAccount(user: Authed) {
+  const uid = user.id;
+  const list = async (table: string, cols: string, order?: string) => {
+    let q = admin.from(table).select(cols).eq("user_id", uid);
+    if (order) q = q.order(order, { ascending: true });
+    const { data, error } = await q.limit(5000);
+    if (error) throw new Error(`export ${table}: ${error.message}`);
+    return (data ?? []) as unknown as Record<string, unknown>[];
+  };
+  const [profiles, devices, purchases, subscriptions, payments, plans, prefs, tickets] = await Promise.all([
+    profilesOrEmpty(admin, uid),
+    list("account_devices", "name,platform,created_at,last_seen_at,signed_in_at,app_version,os_version", "created_at"),
+    list("billing_purchases", "amount,currency,status,paid_at,refunded_at,created_at", "created_at"),
+    list("premium_subscriptions", "provider,plan,status,will_renew,started_at,expires_at,trial_until,access_until,canceled_at,created_at", "created_at"),
+    list("premium_payments", "plan,amount,currency,tax_amount,billing_reason,paid_at,refunded_amount,refunded_at", "paid_at"),
+    list("account_plans", "plan,max_streams,max_devices,source,created_at,updated_at"),
+    list("account_email_prefs", "email_opt_out,newsletter_opt_out,updated_at"),
+    (async () => {
+      const { data, error } = await admin.from("support_tickets").select("id,number,subject,category,status,platform,app_version,created_at,closed_at")
+        .eq("user_id", uid).order("created_at", { ascending: true }).limit(500);
+      if (error) throw new Error(`export support_tickets: ${error.message}`);
+      const ids = (data ?? []).map((t) => t.id as string);
+      const { data: msgs } = ids.length
+        ? await admin.from("support_messages").select("ticket_id,author,body,created_at").in("ticket_id", ids).in("author", ["customer", "support"]).order("created_at", { ascending: true }).limit(5000)
+        : { data: [] };
+      return (data ?? []).map(({ id, ...t }) => ({ ...t, messages: (msgs ?? []).filter((m) => m.ticket_id === id).map(({ ticket_id: _t, ...m }) => m) }));
+    })(),
+  ]);
+  const { data: srcRow } = await admin.from("account_sources").select("data,updated_at").eq("user_id", uid).maybeSingle();
+  let sources: unknown = null;
+  if (srcRow) { try { sources = { ...(await open_(srcRow.data)), updatedAt: srcRow.updated_at }; } catch { sources = { error: "unreadable" }; } }
+  const { data: rows } = await admin.from("account_state").select("section,data,updated_at").eq("user_id", uid).limit(200);
+  const sections: Record<string, unknown> = {};
+  for (const r of rows ?? []) { try { sections[r.section] = { data: await open_(r.data), updatedAt: r.updated_at }; } catch { /* onleesbaar: overslaan */ } }
+  return { exported_at: new Date().toISOString(), data: buildExport({
+    user: { id: uid, email: user.email ?? null, created_at: user.created_at ?? null }, profiles, sources, sections, devices,
+    plan: plans[0] ?? null, purchases, subscriptions, payments, tickets, prefs: prefs[0] ?? null, at: new Date().toISOString(),
+  }) };
+}
+
 const MAX_BODY = 2 * 1024 * 1024;
 
-Deno.serve(async (req) => {
+async function serve(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "too_large" }, 413);
@@ -586,10 +697,13 @@ Deno.serve(async (req) => {
     return await handle(req, body);
   } catch (e) {
     // nooit interne details naar buiten; wel in de functielogs
+    if (e instanceof LimiterDown) return json({ error: "try_again" }, 503);
     console.error("device-auth", String(body.action ?? ""), e instanceof Error ? e.message : e);
     return json({ error: "server_error" }, 500);
   }
-});
+}
+const CORS_EXTRA = extraOrigins(Deno.env.get("BINGR_CORS_EXTRA"));
+Deno.serve(async (req) => applyCors(req, await serve(req), CORS_EXTRA));
 
 async function handle(req: Request, body: Record<string, unknown>): Promise<Response> {
   switch (body.action) {
@@ -597,11 +711,9 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       return json({ ok: true });
     case "start": {
       // build 95: zonder inloggen, dus per IP begrensd (10 per 10 minuten): niemand kan de 10.000 open codes vullen
-      if (await rateLimited(`da-start:${clientIp(req)}`, 10, 600)) return json({ error: "rate_limited" }, 429);
+      if (await rateLimited(`da-start:${clientIp(req)}`, 10, 600, true)) return json({ error: "rate_limited" }, 429);
       // verlopen codes eerst weg, zodat alleen echt open codes meetellen voor de grens hieronder
       await admin.from("device_codes").delete().lt("expires_at", new Date().toISOString());
-      // af en toe voor alle accounts opruimen (oude streams, geschiedenis > 8 dagen)
-      if (Math.random() < 0.1) await admin.rpc("bingr_cleanup");
       const { count: open } = await admin.from("device_codes").select("code", { count: "exact", head: true });
       if ((open ?? 0) >= 10000) return json({ error: "try_again" }, 503);
       const device = String(body.device ?? "TV").slice(0, 60);
@@ -679,28 +791,77 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       if (user instanceof Response) return user;
       // H1: alleen met het huidige wachtwoord, zodat een overgenomen sessie (bv. een tv die via een doorgestuurde
       // koppelcode is gekoppeld) het account niet kan verwijderen. Geen of fout wachtwoord -> 403 {error:"wrong_password"}.
+      // build 235: een account ZONDER wachtwoord (magic link, tv-koppeling) krijgt 403 {error:"confirmation_required", via:"email"}:
+      // dan via request_account_confirmation + confirm_account_action (mail met eenmalige link, 15 minuten).
       const password = typeof body.password === "string" ? body.password : "";
+      if (!password && !(await hasPassword(user.id))) return json({ error: "confirmation_required", via: "email" }, 403);
       if (!password || password.length > 200 || !user.email) return json({ error: "wrong_password" }, 403);
-      if (await rateLimited(`da-del:u:${user.id}`, DELETE_PER_10MIN_USER, 600) || await rateLimited(`da-del:ip:${clientIp(req)}`, DELETE_PER_10MIN_IP, 600)) {
+      if (await rateLimited(`da-del:u:${user.id}`, DELETE_PER_10MIN_USER, 600, true) || await rateLimited(`da-del:ip:${clientIp(req)}`, DELETE_PER_10MIN_IP, 600, true)) {
         return json({ error: "rate_limited" }, 429);
       }
       const check = await passwordOk(user.id, user.email, password, req);
       if (check === "rate_limited") return json({ error: "rate_limited" }, 429);
       if (check === "unavailable") return json({ error: "unavailable" }, 503);
       if (check !== "ok") return json({ error: "wrong_password" }, 403);
-      // profielfoto's opruimen, daarna de gebruiker (tabellen gaan mee via on delete cascade)
-      for (let i = 0; i < 20; i++) {
-        const { data: files, error: le } = await admin.storage.from("avatars").list(user.id, { limit: 1000 });
-        if (le || !files?.length) break;
-        const { error: re } = await admin.storage.from("avatars").remove(files.map((f) => `${user.id}/${f.name}`));
-        if (re) break;
+      return await deleteAccountNow(user.id);
+    }
+    case "export_account": {
+      // build 235 (AVG): alle gegevens van het account als JSON (zonder wachtwoorden, tokens en pincodes; zie _shared/account_export.ts).
+      // Zelfde bescherming als delete_account: het huidige wachtwoord, of (zonder wachtwoord) de mailbevestiging.
+      const user = await authed(req);
+      if (user instanceof Response) return user;
+      const password = typeof body.password === "string" ? body.password : "";
+      if (!password && !(await hasPassword(user.id))) return json({ error: "confirmation_required", via: "email" }, 403);
+      if (!password || password.length > 200 || !user.email) return json({ error: "wrong_password" }, 403);
+      if (await rateLimited(`da-export:u:${user.id}`, EXPORT_PER_HOUR_USER, 3600, true) || await rateLimited(`da-export:ip:${clientIp(req)}`, EXPORT_PER_HOUR_IP, 3600, true)) {
+        return json({ error: "rate_limited" }, 429);
       }
-      // sessies van gekoppelde apparaten intrekken; alle tabellen (profielen, servers, gegevens, apparaten, streams,
-      // geschiedenis, tv-codes) gaan mee via on delete cascade. Aankopen en terugbetalingen blijven (fiscale bewaarplicht,
-      // 7 jaar) zonder koppeling aan het account: user_id null via on delete set null (docs/ACCOUNT.md, "Bewaarplicht").
-      const { error } = await admin.auth.admin.deleteUser(user.id);
-      if (error) { console.error("delete_account", error.message); return json({ error: "delete_failed" }, 500); }
-      return json({ ok: true });
+      const check = await passwordOk(user.id, user.email, password, req);
+      if (check === "rate_limited") return json({ error: "rate_limited" }, 429);
+      if (check === "unavailable") return json({ error: "unavailable" }, 503);
+      if (check !== "ok") return json({ error: "wrong_password" }, 403);
+      return json({ ok: true, ...(await exportAccount(user)) });
+    }
+    case "request_account_confirmation": {
+      // build 235: mail met een eenmalige link (256 bit, 15 minuten, alleen de laatste mail werkt) om het account te verwijderen of
+      // de gegevens te downloaden; voor accounts zonder wachtwoord de enige weg, voor de andere een alternatief (wachtwoord vergeten).
+      // De mail gaat naar het adres van het account, dus wie alleen een sessie heeft, kan er niets mee.
+      const user = await authed(req);
+      if (user instanceof Response) return user;
+      const kind = String(body.kind ?? "") as ActionKind;
+      if (!ACTION_KINDS.includes(kind)) return json({ error: "bad_kind" }, 400);
+      if (!user.email) return json({ error: "no_email" }, 400);
+      if (await rateLimited(`da-confirm:u:${user.id}`, CONFIRM_PER_HOUR_USER, 3600, true) || await rateLimited(`da-confirm:ip:${clientIp(req)}`, CONFIRM_PER_HOUR_IP, 3600, true)) {
+        return json({ error: "rate_limited" }, 429);
+      }
+      if (!smtpConfigured()) return json({ error: "unavailable" }, 503);
+      const token = newActionToken();
+      const { error } = await admin.rpc("bingr_action_token_create", { p_user: user.id, p_kind: kind, p_hash: await tokenHash(token), p_ttl_seconds: ACTION_TTL_SECONDS });
+      if (error) { console.error("action_token", error.code ?? "fout"); return json({ error: "try_again" }, 503); }
+      const meta = (user as { user_metadata?: { lang?: unknown } }).user_metadata;
+      const lang = [body.lang, meta?.lang].map((v) => String(v ?? "").toLowerCase().slice(0, 2)).find((v) => v === "nl" || v === "en") as "nl" | "en" | undefined;
+      const m = renderActionMail(kind, lang ?? "nl", token);
+      try {
+        await transport("account").sendMail({ from: smtpFrom(), to: user.email, subject: m.subject, html: m.html, text: m.text });
+      } catch (e) {
+        console.error("action_mail", mailErrorCode(e));
+        return json({ error: "try_again" }, 503);
+      }
+      return json({ ok: true, sent: true, expires_in: ACTION_TTL_SECONDS });
+    }
+    case "confirm_account_action": {
+      // build 235: het token uit de mail is het bewijs (geen sessie nodig: de link opent in elke browser). De pagina roept dit pas aan
+      // na een klik op de knop. Eenmalig en atomair (bingr_action_token_use); limiet per IP, strikt (fail closed).
+      const kind = String(body.kind ?? "") as ActionKind;
+      if (!ACTION_KINDS.includes(kind) || !validActionToken(body.token)) return json({ error: "invalid_token" }, 400);
+      if (await rateLimited(`da-confirm-use:ip:${clientIp(req)}`, CONFIRM_USE_PER_10MIN_IP, 600, true)) return json({ error: "rate_limited" }, 429);
+      const { data: uid, error } = await admin.rpc("bingr_action_token_use", { p_hash: await tokenHash(body.token), p_kind: kind });
+      if (error) { console.error("action_token_use", error.code ?? "fout"); return json({ error: "try_again" }, 503); }
+      if (!uid) return json({ error: "invalid_token" }, 404);
+      const { data: u } = await admin.auth.admin.getUserById(String(uid));
+      if (!u?.user) return json({ error: "invalid_token" }, 404);
+      if (kind === "delete_account") return await deleteAccountNow(String(uid));
+      return json({ ok: true, ...(await exportAccount(u.user as Authed)) });
     }
     case "register_device": {
       const user = await authed(req);
@@ -829,16 +990,20 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
     case "get_state": {
       const user = await authed(req);
       if (user instanceof Response) return user;
-      let q = admin.from("account_state").select("section,data,updated_at").eq("user_id", user.id);
-      if (Array.isArray(body.sections) && body.sections.length) q = q.in("section", body.sections.slice(0, 100).map((x) => String(x).slice(0, 80)));
-      const { data: rows } = await q;
+      const names = Array.isArray(body.sections) && body.sections.length ? body.sections.slice(0, 100).map((x) => String(x).slice(0, 80)) : null;
+      // build 235: per sectie ook `rev` (revisie, docs/ACCOUNT.md "Build 235"); een database zonder die kolom (deploy-volgorde) valt terug op het oude antwoord
+      const load = async (cols: string) => {
+        let q = admin.from("account_state").select(cols).eq("user_id", user.id);
+        if (names) q = q.in("section", names);
+        return await q;
+      };
+      let res = await load("section,data,updated_at,rev");
+      if (res.error) res = await load("section,data,updated_at");
       const out: Record<string, unknown> = {};
-      for (const r of rows ?? []) {
+      // deno-lint-ignore no-explicit-any
+      for (const r of ((res.data ?? []) as any[])) {
         try {
-          const data = await open_(r.data);
-          // build 146: naast een geldige pinHash is pin altijd null (ook als een rij van vóór de regel nog beide had)
-          if (r.section.startsWith("profile.") && data && typeof data === "object" && parsePinHash(data.pinHash) && data.pin != null) data.pin = null;
-          out[r.section] = { data, updatedAt: r.updated_at };
+          out[r.section] = { data: await openState(r.section, r.data), updatedAt: r.updated_at, ...(r.rev != null ? { rev: Number(r.rev) } : {}) };
         } catch { /* onleesbaar: overslaan */ }
       }
       return json({ sections: out });
@@ -849,6 +1014,11 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       const section = String(body.section ?? "");
       if (section.length > 80 || !/^[a-zA-Z0-9._:-]+$/.test(section)) return json({ error: "bad_section" }, 400);
       if (JSON.stringify(body.data ?? null).length > 1024 * 1024) return json({ error: "too_large" }, 413);
+      let baseRev: number | null = null;
+      if (body.base_rev != null) {
+        baseRev = Number(body.base_rev);
+        if (!Number.isSafeInteger(baseRev) || baseRev < 0) return json({ error: "bad_base_rev" }, 400);
+      }
       const { count } = await admin.from("account_state").select("section", { count: "exact", head: true }).eq("user_id", user.id);
       if ((count ?? 0) >= 200) {
         const { data: exists } = await admin.from("account_state").select("section").eq("user_id", user.id).eq("section", section).maybeSingle();
@@ -868,10 +1038,53 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       // (docs/ACCOUNT.md, "Trakt-koppeling: bescherming tegen verouderde tokens"). Vergelijken en schrijven in één
       // compare-and-swap op updated_at; bij een gelijktijdige schrijver opnieuw lezen (max. 4 keer).
       if (section === "connections") return await putConnections(user, body, data);
+      // build 235: optionele base_rev (de `rev` uit get_state): wijkt die af van de revisie op de server, dan wordt er niets
+      // geschreven en komt er 409 {error:"conflict", rev, data, updatedAt} terug. Zonder base_rev schrijft put_state zoals voorheen.
       const updated_at = new Date().toISOString();
-      const { error } = await admin.from("account_state").upsert({ user_id: user.id, section, data: await seal(data), updated_at });
-      if (error) throw new Error(error.message);
-      return json({ ok: true, updatedAt: updated_at });
+      const w = await writeState(user.id, section, data, baseRev, updated_at);
+      if (w.conflict) return json({ error: "conflict", rev: w.rev, data: w.data, updatedAt: w.updatedAt }, 409);
+      return json({ ok: true, updatedAt: updated_at, ...(w.rev != null ? { rev: w.rev } : {}) });
+    }
+    case "patch_state": {
+      // build 235: lijsten op id (Mijn lijst, BingrTV-keuzes) server-side samenvoegen, zonder de rest van het document aan te raken
+      // en zonder dat een gelijktijdig apparaat iets verliest (lezen + compare-and-swap op rev, opnieuw bij een conflict).
+      const user = await authed(req);
+      if (user instanceof Response) return user;
+      const section = String(body.section ?? "");
+      if (section.length > 80 || !/^[a-zA-Z0-9._:-]+$/.test(section) || section === "connections") return json({ error: "bad_section" }, 400);
+      const p = parsePatch(body);
+      if (!p.ok) return json({ error: p.error }, 400);
+      if (await rateLimited(`da-patch:u:${user.id}`, 120)) return json({ error: "rate_limited" }, 429);
+      const { count } = await admin.from("account_state").select("section", { count: "exact", head: true }).eq("user_id", user.id);
+      if ((count ?? 0) >= 200) {
+        const { data: exists } = await admin.from("account_state").select("section").eq("user_id", user.id).eq("section", section).maybeSingle();
+        if (!exists) return json({ error: "too_many_sections" }, 413);
+      }
+      const io: StateIo = {
+        read: async (sec) => {
+          const { data: row, error } = await admin.from("account_state").select("data,updated_at,rev").eq("user_id", user.id).eq("section", sec).maybeSingle();
+          if (error) throw new Error(error.message);
+          if (!row) return null;
+          let doc: unknown;
+          try { doc = await open_(row.data); } catch { throw new StateUnreadable(); }
+          return { rev: Number(row.rev ?? 1), data: doc, updatedAt: row.updated_at };
+        },
+        write: async (sec, doc, baseRev) => {
+          if (JSON.stringify(doc ?? null).length > 1024 * 1024) throw new StateTooLarge();
+          const at = new Date().toISOString();
+          const w = await writeState(user.id, sec, doc, baseRev, at);
+          return w.conflict ? { ok: false, conflict: true, rev: w.rev ?? 0 } : { ok: true, rev: w.rev ?? 0, updatedAt: at };
+        },
+      };
+      try {
+        const r = await patchState(io, section, p.list, p.ops);
+        if (!r.ok) return r.error === "bad_list" ? json({ error: "bad_list" }, 400) : json({ error: "try_again" }, 503);
+        return json({ ok: true, rev: r.rev, updatedAt: r.updatedAt, changed: r.changed, list: r.list });
+      } catch (e) {
+        if (e instanceof StateUnreadable) return json({ error: "decrypt_failed" }, 500);
+        if (e instanceof StateTooLarge) return json({ error: "too_large" }, 413);
+        throw e;
+      }
     }
     case "trakt_report": {
       // Diagnose: de apps melden alleen de SOORT gebeurtenis (refresh_invalid_grant, queue_flush_failed, …), nooit tokens of
@@ -966,6 +1179,7 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
         p_series_id: s200(body.series_id || null), p_series_title: sv.series_title, p_tz: validTz(body.tz),
         p_sealed: true, p_stat_kind: sv.stat_kind, p_stat_key: sv.stat_key, p_stat_title: sv.stat_title,
         p_device_name: await sealField(dev?.name ?? null),
+        ...(STREAM_STALE_S ? { p_stale_seconds: STREAM_STALE_S } : {}),
       });
       if (error) throw new Error(error.message);
       if (r?.error === "stream_limit") {
@@ -976,8 +1190,7 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       }
       // build 171: dit apparaat speelt weer; een oude markering "gestopt op een ander apparaat" vervalt
       await admin.from("account_stream_stops").delete().eq("user_id", user.id).eq("device_id", device_id);
-      // af en toe voor alle accounts opruimen (geschiedenis > 8 dagen, oude streams, verlopen tv-codes)
-      if (Math.random() < 0.05) await admin.rpc("bingr_cleanup");
+      // opruimen voor alle accounts gaat sinds build 235 via pg_cron (bingr-cleanup, schema.sql), niet meer bij toeval
       return json({ ok: true, limit });
     }
     case "stream_ping": {
@@ -1019,6 +1232,13 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
       const device_id = String(body.device_id ?? "").slice(0, 80);
       // build 171: device_id mag een ander apparaat van hetzelfde account zijn (alles hieronder filtert op user_id)
       const by = body.by_device_id == null ? "" : String(body.by_device_id).slice(0, 80);
+      // build 235: één databasetransactie met het slot van stream_start (kijktijd, geschiedenis, stream weg, markering); idempotent:
+      // zonder lopende stream is het een no-op. Een oudere database zonder de functie valt terug op de stappen van vóór build 235.
+      const { data: st, error: se } = await admin.rpc("bingr_stream_stop", {
+        p_user: user.id, p_device: device_id, p_ttl_seconds: Math.round(STREAM_TTL_MS / 1000), p_by: by || null,
+      });
+      if (!se) return json({ ok: true, was_active: (st as { was_active?: boolean } | null)?.was_active === true });
+      if (se.code !== "PGRST202") throw new Error(se.message);
       const { data: gone } = await admin.from("account_streams").select("device_id").eq("user_id", user.id).eq("device_id", device_id).maybeSingle();
       await closeLog(user.id, device_id);
       await account(user.id, device_id);

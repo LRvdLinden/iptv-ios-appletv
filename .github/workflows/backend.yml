@@ -99,8 +99,9 @@ jobs:
       - name: Unittests (statistieken)
         run: deno test supabase/functions/device-auth/stats_test.ts supabase/functions/device-auth/naming_test.ts supabase/functions/device-auth/password_test.ts supabase/functions/_shared/ban_test.ts supabase/functions/web-proxy/ip_test.ts supabase/functions/_shared/country_test.ts supabase/functions/_shared/geoip_test.ts
       - name: Unittests (web-proxy, security M1/M2)
-        # blokkeert de deploy: welke hosts/paden/poorten, veilige content-types, limieten, en de verbinding naar een vast IP
-        run: deno test --allow-net=127.0.0.1 supabase/functions/web-proxy/policy_test.ts supabase/functions/web-proxy/pinned_test.ts supabase/functions/web-proxy/hls_test.ts supabase/functions/web-proxy/stream_test.ts
+        # blokkeert de deploy: welke hosts/paden/poorten, veilige content-types, limieten, en de verbinding naar een vast IP,
+        # en (build 235) OpenSubtitles zonder automatisch doorverwijzen: vreemde/interne bestemmingen worden niet gevolgd (echte lokale servers)
+        run: deno test --allow-net=127.0.0.1 supabase/functions/web-proxy/policy_test.ts supabase/functions/web-proxy/pinned_test.ts supabase/functions/web-proxy/hls_test.ts supabase/functions/web-proxy/stream_test.ts supabase/functions/web-proxy/os_redirect_test.ts
       - name: Unittests (pushmeldingen)
         # blokkeert de deploy: JWT (APNs/FCM/VAPID), Web Push-versleuteling (RFC 8291-testvector), payloads, taal, dedup,
         # en de meldingen naar de beheer-app (teksten, samenvatten, statusovergangen, watermerken, topic)
@@ -177,11 +178,8 @@ jobs:
           grep -E "FAILED|error|=>|AssertionError|Values are not equal|actual|expected" status-test.log | head -30 | while IFS= read -r l; do echo "::warning::${l:0:300}"; done
           exit 1
       - name: Unittests (supporttickets)
-        continue-on-error: true
-        run: |
-          deno test --allow-net=127.0.0.1 supabase/functions/support/support_test.ts supabase/functions/support/inbox_test.ts > support-test.log 2>&1 && exit 0
-          grep -E "FAILED|error|=>|verwacht|niet waar" support-test.log | head -30 | while IFS= read -r l; do echo "::warning::${l:0:300}"; done
-          exit 1
+        # build 235: blokkeert de deploy (slaagde al een tijd; stond op continue-on-error)
+        run: deno test --allow-net=127.0.0.1 supabase/functions/support/support_test.ts supabase/functions/support/inbox_test.ts
       - name: Unittests (e-mailhuisstijl)
         continue-on-error: true
         run: |
@@ -192,11 +190,8 @@ jobs:
         # blokkeert de deploy (build 137): een kapotte hook zou elke aanmelding laten mislukken
         run: deno test supabase/functions/auth-mail/logic_test.ts && deno test --allow-env supabase/functions/_shared/mail_test.ts
       - name: Unittests (abonnementen)
-        continue-on-error: true
-        run: |
-          deno test supabase/functions/_shared/plans_test.ts > plans-test.log 2>&1 && exit 0
-          grep -E "FAILED|error|=>|verwacht" plans-test.log | head -30 | while IFS= read -r l; do echo "::warning::${l:0:300}"; done
-          exit 1
+        # build 235: blokkeert de deploy (slaagde al een tijd; stond op continue-on-error)
+        run: deno test supabase/functions/_shared/plans_test.ts
       - name: Unittests (registratiebescherming)
         # blokkeert de deploy (build 134): de hook bingr_before_user_created, IP-hash, wegwerpdomeinen, naamregel, honeypot en
         # tijdmeting (build 138), opruimen van
@@ -310,6 +305,15 @@ jobs:
         run: |
           for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
           sudo -u postgres bash supabase/tests/mailing_test.sh
+      - name: Unittests (build 235, revisies, export/verwijderen, CORS en schema-controle)
+        # blokkeert de deploy: patch_state (set/remove op id, grafstenen, gelijktijdige schrijver), export zonder geheimen, de
+        # bevestigingsmail en het eenmalige token, CORS-lijst, en (zonder productie) het HELE schema.sql twee keer in een lege
+        # tijdelijke Postgres met nabootsing van Supabase, gevolgd door de genummerde migraties (supabase/migrations) en de
+        # SQL-tests: stream_start met "waarschijnlijk stuk", stream_stop, één bingr_cleanup + planning, revisies, actietokens
+        run: |
+          deno test supabase/functions/_shared/state_patch_test.ts supabase/functions/_shared/account_action_test.ts supabase/functions/_shared/cors_test.ts
+          for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done
+          sudo -u postgres bash supabase/tests/schema_full_test.sh supabase/tests/backend235_test.sql
       - name: Controleren
         id: check
         run: |
@@ -322,7 +326,17 @@ jobs:
           python3 -c 'import json;print(json.dumps({"query":open("supabase/schema.sql").read()}))' > /tmp/q.json
           code=$(curl -s -o /tmp/r.txt -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json)
-          cat /tmp/r.txt; echo; [ "$code" -lt 300 ] || { echo "::error::Schema mislukt (HTTP $code)"; exit 1; }
+          # build 235: het antwoord van de API niet ongefilterd printen (kan gegevens uit de database bevatten); bij een fout alleen de
+          # korte melding (max. 300 tekens), bij succes alleen de statuscode
+          if [ "$code" -lt 300 ]; then echo "::notice::Schema bijgewerkt (HTTP $code)"; else
+            python3 -c 'import json;d=json.load(open("/tmp/r.txt"));print(str((d.get("message") if isinstance(d,dict) else d) or "")[:300])' 2>/dev/null || true
+            echo "::error::Schema mislukt (HTTP $code)"; exit 1
+          fi
+          rm -f /tmp/r.txt /tmp/q.json
+      - name: Migraties (genummerd, destructieve wijzigingen)
+        if: steps.check.outputs.skip != '1'
+        # supabase/migrations/README.md: elk bestand één keer, in één transactie, vastgelegd in bingr_migrations; nu nog geen enkele
+        run: python3 supabase/migrations/run.py
       - name: Bewaarplicht aankopen - rooktest
         # na het schema: aankopen blijven bij het verwijderen van een account (foreign key on delete set null, user_id
         # nullable, trigger voor user_deleted_at, bewaartermijn-functie). Alleen ja/nee in het log, geen gegevens.
@@ -882,6 +896,13 @@ jobs:
           # 4. één cron-ronde met het geheim
           curl -s -X POST "$F" "${J[@]}" -H "x-push-secret: $(cat "$RUNNER_TEMP/push_cron_secret")" -d '{"action":"cron"}' > /tmp/c.json
           grep -Eq '"ok": ?true' /tmp/c.json && echo "::notice::push cron: $(cat /tmp/c.json)" || { echo "::error::push cron: $(head -c 300 /tmp/c.json)"; exit 1; }
+          # 5. build 235: CORS alleen voor de eigen sites (push en device-auth), niet meer voor elke origin
+          for fn in push device-auth; do
+            U="https://$REF.supabase.co/functions/v1/$fn"
+            ok=$(curl -s -D - -o /dev/null -X OPTIONS "$U" -H "Origin: https://bingr.online" -H "Access-Control-Request-Method: POST" | tr -d '\r' | grep -ci '^access-control-allow-origin: https://bingr.online$' || true)
+            no=$(curl -s -D - -o /dev/null -X OPTIONS "$U" -H "Origin: https://example.com" -H "Access-Control-Request-Method: POST" | grep -ci '^access-control-allow-origin:' || true)
+            [ "$ok" = 1 ] && [ "$no" = 0 ] && echo "::notice::$fn: CORS voor bingr.online, niet voor andere sites" || { echo "::error::$fn: CORS-beperking klopt niet (eigen site $ok, vreemde site $no)"; exit 1; }
+          done
       - name: Nieuwsbrief - geheimen
         if: steps.check.outputs.skip != '1'
         env:
@@ -1341,7 +1362,7 @@ jobs:
           curl -s -X POST "https://$REF.supabase.co/functions/v1/device-auth" -H "Content-Type: application/json" -d '{"action":"nope"}' | tee /tmp/t.txt; echo
           grep -q unknown_action /tmp/t.txt && echo "::notice::device-auth werkt" || echo "::warning::device-auth gaf een onverwacht antwoord"
           # tv-code starten en pollen (moet 'pending' geven)
-          curl -s -X POST "https://$REF.supabase.co/functions/v1/device-auth" -H "Content-Type: application/json" -d '{"action":"start","device":"CI-test"}' > /tmp/s.json; cat /tmp/s.json; echo
+          curl -s -X POST "https://$REF.supabase.co/functions/v1/device-auth" -H "Content-Type: application/json" -d '{"action":"start","device":"CI-test"}' > /tmp/s.json
           C=$(python3 -c 'import json;print(json.load(open("/tmp/s.json")).get("code",""))'); P=$(python3 -c 'import json;print(json.load(open("/tmp/s.json")).get("poll_secret",""))')
           [ -n "$C" ] || { echo "::error::start gaf geen code"; exit 1; }
           curl -s -X POST "https://$REF.supabase.co/functions/v1/device-auth" -H "Content-Type: application/json" -d "{\"action\":\"poll\",\"code\":\"$C\",\"poll_secret\":\"$P\"}" | tee /tmp/p.json; echo

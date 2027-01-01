@@ -449,7 +449,7 @@ Samenvoegen: per item wint de nieuwste `updatedAt`.
 |---|---|---|
 | `stream_start` | `{device_id, profile_id, profile_name, title, kind ("live"\|"movie"\|"episode"), content_id}` | `{ok}`, of **403** `{error:"stream_limit", limit, streams:[…]}` |
 | `stream_ping` | `{device_id, title?, kind?, content_id?}` | `{ok}`, of `{stopped:true}`: deze stream telt niet meer (geen ping in 90 s, of gestopt op een ander apparaat), dus opnieuw `stream_start` (dat controleert de limiet opnieuw). Ook Multiview moet hierop reageren. |
-| `stream_stop` | `{device_id}` | `{ok}` |
+| `stream_stop` | `{device_id}` | `{ok}` (build 235: ook `was_active`; idempotent, zonder lopende stream een no-op) |
 | `list_streams` | `{}` | `{limit, streams:[{device_id, device_name, platform, profile_id, profile_name, title, kind, started_at, last_ping, signed_in_at}]}` |
 | `watch_log` | `{days: 7}` | `{entries:[{device_name, platform, profile_id, profile_name, title, kind, content_id, started_at, ended_at, minutes}]}`, nieuwste eerst (max. 1000) |
 
@@ -621,7 +621,7 @@ Dezelfde titel in een andere taal: zelfde TMDB-id als die van beide bekend is, a
 - **Fouten** zijn altijd JSON `{error}` zonder interne details: 400 `bad_json` / `bad_section` / `bad_sources` / `device_id_missing` / `name_missing`, 401 `not_signed_in`, 403 `device_limit` / `stream_limit` / `feature_locked` (abonnementen) / `wrong_password` (`delete_account`), 404 `invalid_code`, 413 `too_large` / `too_many_sections`, 500 `server_error` / `decrypt_failed` / `delete_failed`, 503 `unavailable` / `try_again`. Een aanvraag mag maximaal 2 MB zijn.
 - **401 = token ongeldig of verlopen**, voor alle acties met inloggen (ook `heartbeat` en `stream_ping`, die gaven eerder `revoked`/`stopped`): sessie vernieuwen en één keer opnieuw proberen. **503** = de server kon het token tijdelijk niet controleren: niets doen, niet uitloggen.
 - **Limieten atomair:** `register_device` (apparatenlimiet) en `stream_start` (streamlimiet) tellen en schrijven in één databasetransactie met een slot per account. Gelijktijdige aanvragen kunnen de limiet niet meer overschrijden.
-- **Opruimen:** verlopen tv-codes, streams zonder ping (> 1 dag) en kijkgeschiedenis ouder dan 8 dagen worden voor alle accounts opgeruimd, niet alleen bij een nieuwe stream van hetzelfde account.
+- **Opruimen:** verlopen tv-codes, streams zonder ping (> 1 dag) en kijkgeschiedenis ouder dan 8 dagen worden voor alle accounts opgeruimd, niet alleen bij een nieuwe stream van hetzelfde account. Sinds build 235 via pg_cron (`bingr-cleanup`, elke 10 minuten) en niet meer bij toeval (zie "Build 235").
 - **`approve`** claimt een code alleen als hij nog vrij is (of al van jou); twee accounts kunnen niet dezelfde tv koppelen.
 - **`delete_account`** vraagt het huidige wachtwoord (`password`); de server controleert het met een losse inlogpoging op het e-mailadres van het account (die sessie wordt meteen weer ingetrokken). Geen of fout wachtwoord: 403 `wrong_password`; max. 5 pogingen per account en 20 per IP per 10 minuten (429 `rate_limited`). Alle apps vragen het wachtwoord in de bevestigingsdialoog. Daarna verwijdert hij alle profielfoto's in Storage en de gebruiker; alle tabellen (profielen, servers, onderdelen, apparaten, streams, geschiedenis, tv-codes) gaan mee. Alleen aankopen en terugbetalingen blijven, zonder koppeling aan het account (fiscale bewaarplicht, zie "Betalen" → "Bewaarplicht").
 - **`account_data.profiles`** is maximaal 512 KB.
@@ -3160,3 +3160,116 @@ Lifetime met `premium_until` in het verleden (tijdelijke Apple-sandbox-Lifetime 
 3 dagen) en een abonnementsspiegel (`source = subscription`) zonder lopend einde. Legacy, admin, cadeau, `source` leeg en
 gekocht zonder einde blijven Lifetime, ook met `sandbox = true` of een oud `premium_until` (`trakt_access_test.ts`).
 `bingr_sandbox_install` (build 204) zet een Lifetime die tegelijk is toegekend niet meer terug naar 3 dagen.
+
+## Build 235 (server): veerkrachtiger streams, revisies, AVG en sluitende limieten
+
+Alles hieronder is **achterwaarts compatibel**: bestaande apps blijven werken zonder aanpassing; nieuwe velden en acties zijn optioneel.
+Tests: `supabase/tests/backend235_test.sql` (SQL, op het volledige schema), `_shared/state_patch_test.ts`, `_shared/account_action_test.ts`,
+`_shared/cors_test.ts`, `web-proxy/os_redirect_test.ts`, `push/push_test.ts`.
+
+### 1. Streams blijven niet meer te lang bezet
+
+**Onderzoek.** Een stream telt mee tot 90 s na de laatste `stream_ping` (`STREAM_TTL_MS` in device-auth; de apps pingen elke 30 s:
+`StreamSession.swift` (iOS/tvOS/macOS), `Streams.kt` (Android), `account.js` (web)). Blijft een stream na stoppen "bezet" ("geen vrije plekken"), dan
+zijn er twee oorzaken:
+
+1. `stream_stop` komt niet (goed) aan: app gesloten zonder netwerk, of met een **verlopen access token**. Een verlopen token geeft bij `stream_stop`
+   bewust `{ok:true}` (401 wordt stil genegeerd, de app mag niet blijven hangen) zonder iets te doen; de stream telt dan nog tot 90 s. De server
+   kan dit niet veilig oplossen: een token zonder geldige handtekening en verloopdatum accepteren is een gat. **Advies voor de apps (volgende build):**
+   vernieuw de sessie vóór `stream_stop` als het token binnen 60 s verloopt, en probeer `stream_stop` één keer opnieuw na een 401.
+2. Een stream die al "dood" is maar nog geen 90 s geleden pingde, houdt een plek bezet voor een nieuwe `stream_start` van een ander apparaat.
+
+**Wat de server nu doet (build 235):**
+
+- `stream_stop` is **één databasetransactie** (`bingr_stream_stop`, met hetzelfde slot per account als `stream_start`): kijktijd bijschrijven, geschiedenis
+  afsluiten, stream weg, en bij `by_device_id` de markering "gestopt op een ander apparaat". Idempotent: zonder lopende stream is het een no-op.
+  Antwoord `{ok:true}` plus nieuw, optioneel `was_active` (true/false). Een database zonder de functie valt terug op de oude stappen.
+- **"Waarschijnlijk stuk" telt niet mee (`p_stale_seconds`, standaard 45 s = 1,5 × pingelinterval).** Komt `stream_start` bij de limiet (`stream_limit`)
+  en heeft een ander apparaat van **hetzelfde account** een stream zonder ping sinds > 45 s, dan wordt die stream (alleen zoveel als nodig, oudste eerst)
+  beëindigd: kijktijd tot de laatste ping, geschiedenis afgesloten, markering gezet. Dat apparaat krijgt bij zijn volgende `stream_ping`
+  `{stopped:true, reason:"stopped_remotely", by_device_name}` en moet opnieuw `stream_start` doen; de limiet geldt dan weer volledig.
+- **Misbruik:** streams met een verse ping (< 45 s) tellen altijd mee, dus gelijktijdig kijken komt nooit boven de limiet uit; wie pings achterhoudt
+  verliest zijn eigen plek (eerst de ander, bij de volgende ping hijzelf). Alleen de eigen streams van het account tellen, nooit die van een ander account.
+  Schakelaar: function-secret `BINGR_STREAM_STALE_S` (`0` = uit, zoals vóór build 235; waarden < 30 of ≥ 90 worden door de database genegeerd).
+- **TTL: voorstel, niet doorgevoerd.** Regel: TTL ≥ 2 × interval + marge. Met interval 30 s en 15 s marge kan de TTL van 90 naar **75 s** zonder gevolgen voor
+  gezonde apps. Eerst de 45 s-regel laten draaien en in het beheer kijken of "geen vrije plekken" nog voorkomt; pas dan `STREAM_TTL_MS` (device-auth,
+  en de default van `bingr_stream_account`) en de tekst over 90 s in dit document aanpassen. Korter dan 75 s raakt apps die op de achtergrond pingen
+  (iOS kan timers uitstellen) en is daarom niet voorgesteld.
+
+### 2. Revisies en `patch_state` (contract voor BingrTrack en andere schrijvers)
+
+`account_state` heeft per sectie een revisie `rev` (bigint, begint op 1, **+1 bij elke schrijfactie**, ook van oudere code die rechtstreeks schrijft).
+
+| Actie | Aanvraag | Antwoord |
+|---|---|---|
+| `get_state` | `{sections?:[naam…]}` | `{sections:{naam:{data, updatedAt, rev}}}`. `rev` is nieuw; oudere apps negeren het. |
+| `put_state` | `{section, data, base_rev?}` | `{ok, updatedAt, rev}`. Zonder `base_rev`: zoals voorheen (de laatste schrijver wint), met de nieuwe `rev` in het antwoord. Met `base_rev` (integer ≥ 0; `0` = "alleen aanmaken"): klopt hij met de revisie op de server, dan wordt geschreven; anders **409** `{error:"conflict", rev, data, updatedAt}` met de actuele revisie en het actuele document (niets geschreven). Ongeldige `base_rev` → 400 `bad_base_rev`. |
+| `patch_state` | `{section, list?, ops:[{op:"set"\|"remove", id, value?}]}` | `{ok, rev, updatedAt, changed, list:[…]}` (de lijst na de wijziging) |
+
+- **Conflict afhandelen (put_state):** lees uit `data` van het 409-antwoord de actuele sectie, voeg je eigen wijziging opnieuw toe, en probeer `put_state` opnieuw met
+  `base_rev = rev` uit het antwoord. Voor lijsten op id (Mijn lijst, BingrTV-keuzes) is `patch_state` beter: geen lees-wijzig-schrijf meer aan de kant van de app.
+- **`patch_state`** past de wijzigingen op de server toe op het zojuist gelezen document en schrijft met een compare-and-swap op `rev` (onder een slot per account en
+  sectie, opnieuw lezen bij een gelijktijdige schrijver, max. 6 rondes, daarna 503 `try_again`). Een gelijktijdige wijziging van een ander apparaat gaat dus niet verloren.
+  - `list`: de naam van de lijst in het document (standaard `"myList"`; bv. `"watched"`). Alleen `[A-Za-z][A-Za-z0-9_]{0,39}`; nooit `pin`, `pinHash`, `removed`, `updatedAt` (400 `bad_list`).
+    Bestaat de sleutel maar is het geen array: 400 `bad_list`. Bestaat hij niet: hij wordt een lege lijst.
+  - `ops` (1 t/m 200): `id` is de **exacte** sleutel van het element (`e.id`, of het element zelf als het een kale string is); 400 `bad_ops` bij een ongeldige op.
+    - `set`: vervangt het element met dat id door `{...value, id}` (zonder `value`: `{id, at: <nu ISO>}`; staat het er al en is er geen `value`: niets doen). Een grafsteen voor dat id vervalt.
+    - `remove`: verwijdert alle elementen met dat id en zet `removed.<list>[id] = <nu ISO>` (de grafsteen-conventie van SYNC221.md; grafstenen ouder dan 90 dagen verdwijnen). Een onbekend id is geen fout en maakt geen grafsteen.
+    - Ops worden in volgorde toegepast. Verandert er niets, dan wordt er niets geschreven (`changed:false`, `rev` ongewijzigd). `updatedAt` van het document wordt bij een wijziging gezet; alle andere sleutels blijven onaangeroerd.
+  - Fouten: 400 `bad_section` (ook voor `connections`: die heeft zijn eigen samenvoeglogica), 413 `too_large` (> 1 MB) / `too_many_sections`, 429 `rate_limited` (120 per minuut), 500 `decrypt_failed` (het bestaande document is onleesbaar: er wordt nooit overschreven), 503 `try_again`.
+- **`connections`:** `put_state` geeft ook hier `rev`, maar controleert `base_rev` niet (de server voegt de koppelingen zelf samen, zie "Trakt-koppeling").
+- **Deploy-volgorde:** schema eerst (doet de workflow); zonder `bingr_state_put` valt `put_state` terug op schrijven zonder revisie.
+
+### 3. Opruimen via pg_cron
+
+`bingr_cleanup()` heeft **één definitie** in `schema.sql` (eerder vier, waarvan de laatste won) en draait elke 10 minuten via pg_cron (taak `bingr-cleanup`,
+net als de andere taken in het schema). De 5-10% "bij toeval" in `start` en `stream_start` van device-auth is vervallen. Een nieuwe opruimregel komt alleen in die ene functie.
+
+### 4. Limieten die sluiten bij een databasefout
+
+Gevoelige acties sluiten nu bij een fout in de limiet-tabel (503 `{error:"try_again"}`; geen enkele limiet blijft dan "open"): `delete_account`, `export_account`, `request_account_confirmation`,
+`confirm_account_action`, de koppelcodes (`start`, `code_info`, `approve`, foute codes), de wachtwoordcontrole en het **aanmaken van een supportticket** (functie `support`, ook 503 `try_again` in plaats van 500).
+De functie `login` geeft bij een fout in `bingr_login_begin` nu 503 `login_unavailable` in plaats van zonder blokkade per account door te laten (Auth gebruikt dezelfde database, dus inloggen
+lukte dan toch vrijwel niet). Overige limieten (diagnose, profielen, patch, Trakt) blijven open bij een databasefout. De Custom Access Token hook (`bingr_access_token_hook`) blijft fail open (een fout daar mag Auth niet breken).
+
+### 5. AVG: gegevens downloaden en account verwijderen zonder wachtwoord
+
+| Actie | Aanvraag | Antwoord |
+|---|---|---|
+| `export_account` | `{password}` (ingelogd) | `{ok, exported_at, data}`: JSON met account, profielen, bronnen, gegevens per onderdeel (`sections`), apparaten, abonnement, aankopen (aankopen, abonnementen, betalingen), supporttickets met berichten en e-mailvoorkeuren. Max. 3 per uur per account, 10 per uur per IP (429 `rate_limited`). |
+| `delete_account` | `{password}` (ingelogd) | zoals voorheen |
+| `request_account_confirmation` | `{kind:"delete_account"\|"export_account", lang?}` (ingelogd) | `{ok, sent:true, expires_in:900}`: mail naar het adres van het account. 3 per uur per account, 10 per IP. 503 `unavailable` zonder SMTP. |
+| `confirm_account_action` | `{kind, token}` (**zonder** inloggen; het token is het bewijs) | `delete_account`: `{ok}`; `export_account`: `{ok, exported_at, data}`. 404 `invalid_token` bij een onbekend, verlopen of al gebruikt token; max. 10 per 10 minuten per IP. |
+
+- **Accounts zonder wachtwoord** (magic link, tv-koppeling; `bingr_has_password` is false): `delete_account` en `export_account` zonder `password` geven **403** `{error:"confirmation_required", via:"email"}`
+  (vroeger `wrong_password`, oude apps tonen gewoon een fout). De app toont dan "We sturen je een e-mail" en roept `request_account_confirmation` aan. Accounts mét wachtwoord mogen dezelfde mailweg ook gebruiken (wachtwoord vergeten).
+- **Token:** 256 bit willekeurig (base64url, 43 tekens), alleen de SHA-256 staat in de database (`account_action_tokens`), **15 minuten** geldig, **één keer** te gebruiken (atomair), een nieuwe mail laat de vorige vervallen, weg bij het verwijderen van het account en bij het opruimen.
+- **Link in de mail:** `https://bingr.online/account/bevestigen/?a=verwijderen#t=<token>` (of `a=exporteren`). Het token staat in het **fragment** (`#`): het gaat niet naar servers of logs. De pagina (bingr-website) toont eerst een knop ("Ja, verwijder mijn account" / "Download mijn gegevens") en doet pas na de klik de POST naar `confirm_account_action`, zodat een mailscanner die de link alleen ophaalt niets uitvoert. Bij `export_account` bewaart de pagina `data` als bestand `bingr-gegevens.json`.
+- **Wat niet in de export zit:** wachtwoorden en geheimen (`secrets` van bronnen: alleen de namen, de waarden zijn `[verborgen]`), tokens (Trakt, OpenSubtitles), pincodes en hun hash, wachtwoorden en geheime query-parameters in bron-URL's, toegangstokens van tickets, IP-hashes, interne notities en betaal-/klantnummers van Stripe of Apple. Dit staat vast in `_shared/account_export.ts`.
+- De aankopen blijven na verwijderen bestaan zoals beschreven onder "Bewaarplicht" (fiscaal, 7 jaar).
+
+### 6. CORS
+
+`device-auth` en `push` geven `Access-Control-Allow-Origin` alleen nog aan `https://bingr.online` (en `www.`, `track.`, `support.`, `beheer.`), `localhost` en de oorsprong `null` (de Apple-schil van BingrTrack laadt `web/` via `file://` en stuurt
+`Origin: null`). De native apps en pg_cron sturen geen `Origin`: voor hen verandert er niets. Extra origins: function-secret `BINGR_CORS_EXTRA` (komma's). De functies eisen een Bearer-token; CORS is geen vervanging daarvan.
+`web-proxy` had dit al (GET met token blijft open voor Chromecast).
+
+### 7. web-proxy: OpenSubtitles
+
+De API-aanvragen (`osApi`) volgen geen doorverwijzing meer automatisch (`redirect: "manual"`, de kopregel `Api-Key` ging anders mee naar elke bestemming). Een doorverwijzing wordt alleen gevolgd als de nieuwe bestemming opnieuw aan dezelfde regels voldoet
+(https, `api.opensubtitles.com` of `vip-api.opensubtitles.com`, standaardpoort, geen gebruikersinfo, pad `/api/v1/<toegestaan>`), max. 3 stappen; anders 502 `redirect_not_allowed`. **Peer-IP na het verbinden:** de `fetch` van Deno laat het IP van de verbinding niet zien, dus controleren kan daar niet; de hosts zijn vast. De vaste-IP-variant
+(`BINGR_PROXY_PIN_IP=1`, verbinden met een gecontroleerd adres) staat **uit** (brak op 27-10 IPTV-servers) en blijft opt-in.
+
+### 8. Push
+
+Dubbele meldingen dempen: releasemeldingen vervangen elkaar per platformgroep (APNs collapse-id, FCM `collapse_key`, Web Push `Topic` = `rel-<groep>`), antwoorden van support per ticket (`sup-<nummer>`), herinneringen en beheerberichten per bericht (zoals voorheen).
+Web Push `Urgency`: herinneringen en supportantwoorden `high`, releases en beheerberichten `normal`. `bingr_push_finish` wordt per 25 meldingen aangeroepen in plaats van pas na de hele batch: wordt de functie halverwege afgebroken, dan blijven bezorgde meldingen niet op `sending` staan (ze werden na 3 minuten opnieuw verstuurd = dubbele melding).
+
+### 9. Schema veiliger uitrollen
+
+De workflow *Backend* laadt vóór de deploy het hele `schema.sql` **twee keer** in een lege, tijdelijke Postgres met een nabootsing van Supabase (`supabase/tests/schema_full_test.sh`, `full_stub.sql`) en draait de SQL-tests; een fout stopt de deploy voordat de productie is aangeraakt.
+Destructieve wijzigingen komen voortaan als genummerd bestand in `supabase/migrations/` (zie README daar): één keer, in één transactie, vastgelegd in `bingr_migrations`, na `schema.sql`. De antwoorden van de Management API worden niet meer ongefilterd in het log gezet.
+
+### 10. Bewust niet gedaan
+
+Tweestapsverificatie en Jellyfin/Plex/Emby-bronnen zijn te groot voor deze ronde; de aanpak staat in `docs/2FA_ONTWERP.md` en `docs/MEDIASERVERS_ONTWERP.md`.

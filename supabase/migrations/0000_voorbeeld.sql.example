@@ -1,0 +1,16 @@
+-- Voorbeeld van een migratie (draait nooit: uitgang .example). Hernoem naar 0001_<naam>.sql om er een te maken.
+-- Doel: de kolom public.account_devices.legacy_flag verwijderen, nadat de code hem niet meer gebruikt.
+do $$
+begin
+  -- 1. controle: is er iets te doen? Anders niets.
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'account_devices' and column_name = 'legacy_flag') then
+    return;
+  end if;
+  -- 2. herstel mogelijk maken: de waarden bewaren (alleen de sleutel en de waarde, nooit meer dan nodig)
+  create table if not exists public.account_devices_legacy_flag_backup_20270101 as
+    select user_id, device_id, legacy_flag from public.account_devices where legacy_flag is not null;
+  alter table public.account_devices_legacy_flag_backup_20270101 enable row level security;
+  revoke all on public.account_devices_legacy_flag_backup_20270101 from anon, authenticated;
+  -- 3. de wijziging zelf
+  alter table public.account_devices drop column legacy_flag;
+end $$;

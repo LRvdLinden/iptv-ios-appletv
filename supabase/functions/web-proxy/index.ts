@@ -58,6 +58,7 @@ import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
 import { activationRequiredFor } from "../_shared/access.ts";
 import { type AllSettings, loadSettings } from "../_shared/lifetime_store.ts";
 import { ACTIVATION_REQUIRED } from "../_shared/lifetime.ts";
+import { OS_HOSTS, OS_PATHS, osFetch } from "./os_redirect.ts";
 import { featureLocked } from "../_shared/plans.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -81,8 +82,7 @@ const USER_AGENT = "Bingr v1.0.0";
 const PROBE_BYTES = 64 * 1024;
 
 // ---- OpenSubtitles (build 91) ----
-const OS_HOSTS = new Set(["api.opensubtitles.com", "vip-api.opensubtitles.com"]);
-const OS_PATHS = /^\/(login|logout|subtitles|download|infos\/user)$/;
+// build 235: OS_HOSTS, OS_PATHS en het volgen van doorverwijzingen staan in os_redirect.ts (redirect "manual", opnieuw gecontroleerd)
 const OS_PER_MIN = 40;
 // build 95: tellers per account per minuut in het geheugen (begrensd), in plaats van een databaseschrijfactie per
 // HLS-segment (bingr_rate_hit). Geldt per instantie van de functie; zelfde grenzen als voorheen.
@@ -121,7 +121,9 @@ async function osApi(req: Request, b: Record<string, unknown>) {
   if (method === "POST" && b.body != null) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(b.body); }
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20_000);
   try {
-    const r = await fetch(u, { method, headers, body: payload, signal: ctl.signal, redirect: "follow" });
+    const got = await osFetch(fetch, u, { method, headers, body: payload, signal: ctl.signal });
+    if ("error" in got) return json({ error: got.error }, 502);
+    const r = got.res;
     const text = await r.text();
     return new Response(text.slice(0, 2 * 1024 * 1024), { status: r.status,
       headers: { ...corsFor(req), "Content-Type": r.headers.get("content-type") ?? "application/json", "Cache-Control": "no-store" } });
