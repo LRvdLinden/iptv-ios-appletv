@@ -169,6 +169,14 @@ Tik om te bekijken." / "Released today. Tap to view." (11 talen). Lokale melding
   role), hergebruikt tot 50 minuten oud; `iat` op een blok van 30 minuten; binnen een instantie één aanmaak tegelijk. Na 403
   `ExpiredProviderToken`/`InvalidProviderToken` hoogstens één keer per 20 minuten een nieuw token. FCM: één OAuth-aanvraag tegelijk.
 - APNs gaat over HTTP/2: Deno-`fetch` onderhandelt h2 via ALPN (getest tegen een server die alleen h2 spreekt).
+- **Dubbele meldingen dempen (build 235):** elke bezorging krijgt een sleutel die oudere, nog niet bezorgde of nog zichtbare meldingen met dezelfde
+  sleutel vervangt: APNs `apns-collapse-id`, FCM `collapse_key` (`bingr-<sleutel>`), Web Push `Topic` (`bingr<sleutel>`, max. 32 tekens base64url).
+  Releasemeldingen per platformgroep (`rel-<groep>`: een nieuwere build vervangt de oudere melding), antwoorden van support per ticket (`sup-<nummer>`),
+  herinneringen en beheerberichten per bericht (`<msg_id>`, zoals voorheen). De sleutel staat **niet** in de payload naar de app. Web Push `Urgency`:
+  herinneringen en supportantwoorden `high`, releases en beheerberichten `normal`; FCM en APNs blijven op hoge prioriteit (de Android-app toont de melding zelf).
+- **Resultaten per 25 meldingen (build 235):** `bingr_push_finish` wordt per 25 verstuurde meldingen aangeroepen en niet pas na de hele batch (200). Wordt de
+  functie halverwege afgebroken, dan blijven verstuurde meldingen niet op `sending` staan (na 3 minuten pakt `bingr_push_claim` ze anders opnieuw op = dubbele melding).
+- **CORS (build 235):** alleen `https://bingr.online` (en `www.`, `track.`, `support.`, `beheer.`), `localhost` en `null` (file://-schil); zie docs/ACCOUNT.md "Build 235".
 - Opruimen (pg_cron `bingr-push-cleanup`, dagelijks): herinneringsberichten na 3 dagen, details per apparaat na 30 dagen,
   berichten na 400 dagen, apparaten die 270 dagen niet opnieuw registreerden.
 
