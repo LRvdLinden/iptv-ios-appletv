@@ -162,6 +162,8 @@ struct GuideMenu197: View {
     var setGrid: (Bool) -> Void
     var openRadio: () -> Void
     var openMultiview: () -> Void
+    /// Build 235: EPG-tijdverschuiving voor de gekozen categorie (nil = niet beschikbaar)
+    var openGroupShift: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var page: Page = .root
@@ -250,6 +252,10 @@ struct GuideMenu197: View {
                 row("radio", L("Radio"), chevron: true) { openRadio(); dismiss() }
             }
             row("square.grid.2x2", "Multiview", chevron: true, enabled: multiviewEnabled) { openMultiview(); dismiss() }
+            if let shift = openGroupShift {
+                header(L("Guide"))
+                row("clock.arrow.2.circlepath", L("EPG time shift for this category…"), chevron: true) { shift(); dismiss() }
+            }
         }
     }
 

@@ -126,6 +126,8 @@ targets:
       # build 179: Live Activity bij live tv
       - path: iOS/LiveTV/LiveTVActivityAttributes.swift
       - path: iOS/LiveTV/LiveTVIntents.swift
+      # build 235: widgets Verder kijken en Favoriete zenders
+      - path: Shared/Player/Build235Shared.swift
     info:
       path: BingrWidgets/Info.plist
       properties:
@@ -158,6 +160,9 @@ targets:
       - path: BingrWidgets/RadioWidgets.swift
       - path: iOS/Radio/RadioIntents.swift
       - path: Shared/Player/Build174.swift
+      # build 235: widgets Verder kijken en Favoriete zenders (zelfde code als op iPhone en iPad)
+      - path: BingrWidgets/Build235Widgets.swift
+      - path: Shared/Player/Build235Shared.swift
     info:
       path: BingrMacWidgets/Info.plist
       properties:
@@ -188,6 +193,8 @@ targets:
       - path: tvOS
     dependencies:
       - package: VLCKitSPM
+      # build 235: Top Shelf met Verder kijken
+      - target: BingrTopShelf
     info:
       path: tvOS/Info.plist
       properties:
@@ -226,6 +233,8 @@ targets:
         keychain-access-groups: [$(AppIdentifierPrefix)nl.lrvdlinden.bingr.shared]
         # elke Apple TV-gebruiker zijn eigen Bingr (eigen iCloud: playlists, voortgang, Trakt)
         com.apple.developer.user-management: [runs-as-current-user-with-user-independent-keychain]
+        # build 235: gedeelde gegevens met de Top Shelf-extensie (Verder kijken)
+        com.apple.security.application-groups: [group.nl.lrvdlinden.bingr]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.lrvdlinden.bingr
@@ -235,6 +244,32 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Bingr
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+
+  # Build 235: Top Shelf-extensie van de Apple TV: "Verder kijken" (gegevens uit de App Group, zie Build235Bridge)
+  BingrTopShelf:
+    type: tv-app-extension
+    platform: tvOS
+    sources:
+      - path: BingrTopShelf
+      - path: Shared/Player/Build235Shared.swift
+    info:
+      path: BingrTopShelf/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Bingr
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
+    entitlements:
+      path: BingrTopShelf/BingrTopShelf.entitlements
+      properties:
+        com.apple.security.application-groups: [group.nl.lrvdlinden.bingr]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nl.lrvdlinden.bingr.topshelf
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Bingr
 
   BingrMac:
     type: application

@@ -12,6 +12,9 @@ struct BingrWidgets: WidgetBundle {
         RadioLiveActivity()
         // build 179: live tv
         LiveTVLiveActivity()
+        // build 235: widgets Verder kijken en Favoriete zenders
+        ContinueWidget235()
+        FavoritesWidget235()
     }
 }
 

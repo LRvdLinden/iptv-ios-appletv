@@ -78,9 +78,11 @@ struct AppSettingsView: View {
             case .general?:
                 languageSection
                 interfaceSection
+                Build235ListSettingsSection()   // build 235
                 CrashReportsSettingsSection()   // build 171: Privacy
                 #if !os(tvOS)
                 if Secrets.accountsConfigured && account.isSignedIn { notificationsSection }
+                Build235ExpirySettingsSection()   // build 235: herinnering voor het einde van het abonnement
                 SportNotifySettingsSection()   // build 172: Meldingen > standaard bij een wedstrijd
                 #endif
             case .playback?:

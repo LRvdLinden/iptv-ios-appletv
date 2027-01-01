@@ -158,6 +158,8 @@ struct Channel: Identifiable, Hashable, Codable {
     /// staan hier het id en de stream van die zender; live kijken blijft op deze zender, `catchupDays` is die van de tweeling
     var catchupVia: String? = nil
     var catchupViaStream: URL? = nil
+    /// Build 235: `tvg-shift` uit de M3U in uren (de gids van deze zender loopt zoveel uur verkeerd); nil = niet opgegeven
+    var tvgShift: Double? = nil
 
     /// Build 194: de zender waarmee je terugkijkt (de tweeling, of de zender zelf): id en stream van de tweeling,
     /// de rest (gids-id, naam) van deze zender

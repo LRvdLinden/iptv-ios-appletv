@@ -1,0 +1,66 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Play ${channel} in ${applicationName}": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet ${channel} aan in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Watch ${channel} in ${applicationName}": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kijk naar ${channel} in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Continue watching in ${applicationName}": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ga verder met kijken in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Resume watching in ${applicationName}": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hervat kijken in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Play channel": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zender afspelen"
+          }
+        }
+      }
+    },
+    "Continue watching": {
+      "localizations": {
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verder kijken"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

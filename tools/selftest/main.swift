@@ -5466,5 +5466,87 @@ eq(Build233.keepIndices(ids: ["a", "a"], scores: [2, 2]), [0], "233: gelijke sco
 eq(Build233.keepIndices(ids: [], scores: []), [], "233: leeg")
 eq(Build233.keepIndices(ids: ["x", "y"], scores: [0, 0]), [0, 1], "233: unieke id's ongemoeid")
 
+// build 235: einde abonnement, EPG-verschuiving, favorieten bovenaan, dubbele zenders invouwen
+do {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    func utc(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+    check(Build235.Expiry.parse("0") == nil, "235: exp_date 0 = onbeperkt")
+    check(Build235.Expiry.parse(nil) == nil, "235: exp_date ontbreekt")
+    check(Build235.Expiry.parse("null") == nil, "235: exp_date null")
+    eq(Build235.Expiry.parse("1800000000")?.timeIntervalSince1970 ?? 0, 1_800_000_000, "235: exp_date als Unix-tijd")
+    let now = utc(2027, 1, 1, 12)
+    let exp = utc(2027, 2, 1, 0)
+    let plan = Build235.Expiry.plan(expiry: exp, now: now, source: "S", calendar: cal)
+    eq(plan.map { $0.daysBefore }, [7, 1], "235: 7 en 1 dag ervoor")
+    eq(plan[0].fire, utc(2027, 1, 25, 10), "235: melding 7 dagen ervoor om 10:00")
+    eq(plan[1].fire, utc(2027, 1, 31, 10), "235: melding 1 dag ervoor om 10:00")
+    eq(plan[0].identifier, "bingr.expiry.S.7", "235: identifier")
+    eq(Build235.Expiry.plan(expiry: utc(2027, 1, 5, 0), now: now, source: "S", calendar: cal).map { $0.daysBefore }, [1], "235: over 4 dagen alleen de melding van 1 dag")
+    eq(Build235.Expiry.plan(expiry: utc(2027, 1, 2, 0), now: now, source: "S", calendar: cal).count, 0, "235: over 12 uur geen meldingen")
+    eq(Build235.Expiry.plan(expiry: utc(2026, 12, 1, 0), now: now, source: "S", calendar: cal).count, 0, "235: verlopen geen meldingen")
+    eq(Build235.Expiry.plan(expiry: utc(2099, 1, 1, 0), now: now, source: "S", calendar: cal).count, 0, "235: ver weg = onbeperkt")
+    eq(Build235.Expiry.storeKey(server: "HTTP://Host.tv:80/", username: "Abc"), "http://host.tv:80|abc", "235: sleutel server")
+    eq(Build235.Expiry.storeKey(server: "host.tv", username: "abc"), "http://host.tv|abc", "235: sleutel zonder schema")
+
+    // tvg-shift en regels
+    check(Build235.Shift.parseTVG("+1") == 1.0, "235: tvg-shift +1")
+    check(Build235.Shift.parseTVG("-2") == -2.0, "235: tvg-shift -2")
+    check(Build235.Shift.parseTVG("1.5") == 1.5, "235: tvg-shift 1.5")
+    check(Build235.Shift.parseTVG("abc") == nil, "235: tvg-shift onzin")
+    check(Build235.Shift.parseTVG("99") == nil, "235: tvg-shift te groot")
+    eq(Build235.Shift.tvgMinutes(1.5), 90, "235: 1,5 uur = 90 minuten")
+    eq(Build235.Shift.tvgMinutes(nil), 0, "235: geen tvg-shift")
+    var rules = Build235.Shift.Rules()
+    eq(rules.minutes(channel: "c1", group: "G", tvgHours: nil), 0, "235: geen regels")
+    eq(rules.minutes(channel: "c1", group: "G", tvgHours: 1), 60, "235: tvg-shift als terugval")
+    rules.setGroup("G", minutes: 30)
+    eq(rules.minutes(channel: "c1", group: "G", tvgHours: 1), 30, "235: groep gaat voor tvg-shift")
+    rules.setChannel("c1", minutes: -45)
+    eq(rules.minutes(channel: "c1", group: "G", tvgHours: 1), -45, "235: zender gaat voor groep")
+    eq(rules.minutes(channel: "c2", group: "G", tvgHours: nil), 30, "235: andere zender volgt de groep")
+    rules.setChannel("c1", minutes: 5000)
+    eq(rules.channels["c1"] ?? 0, 720, "235: begrensd op 12 uur")
+    rules.setChannel("c1", minutes: 0)
+    check(rules.channels["c1"] == nil, "235: 0 haalt de eigen waarde weg")
+    eq(Build235.Shift.key(base: "npo1.nl", minutes: 60), "npo1.nl#shift+60", "235: sleutel +60")
+    eq(Build235.Shift.key(base: "npo1.nl", minutes: -30), "npo1.nl#shift-30", "235: sleutel -30")
+    eq(Build235.Shift.key(base: "npo1.nl", minutes: 0), "npo1.nl", "235: sleutel 0")
+    eq(Build235.Shift.baseKey("npo1.nl#shift+60"), "npo1.nl", "235: basissleutel")
+    eq(Build235.Shift.baseKey("npo1.nl"), "npo1.nl", "235: basissleutel zonder verschuiving")
+    eq(CatalogNorm.epg("NPO1.nl#shift+60") ?? "", "npo1.nl", "235: gids-id zonder verschuiving vergelijken")
+    struct Prog { var start: Date; var end: Date; var title: String }
+    let shifted = Build235.Shift.shifted([Prog(start: utc(2027, 1, 1, 20), end: utc(2027, 1, 1, 21), title: "x")],
+                                         seconds: 3600, start: \.start, end: \.end)
+    eq(shifted[0].start, utc(2027, 1, 1, 21), "235: begin verschoven")
+    eq(shifted[0].end, utc(2027, 1, 1, 22), "235: einde verschoven")
+    eq(shifted[0].title, "x", "235: titel blijft")
+
+    // favorieten bovenaan
+    eq(Build235.Arrange.favoritesFirst([1, 2, 3, 4, 5], isFavorite: { $0 % 2 == 0 }), [2, 4, 1, 3, 5], "235: favorieten vooraan, volgorde blijft")
+    eq(Build235.Arrange.favoritesFirst([1, 3], isFavorite: { $0 % 2 == 0 }), [1, 3], "235: geen favorieten")
+    eq(Build235.Arrange.favoritesFirst([2, 4], isFavorite: { $0 % 2 == 0 }), [2, 4], "235: alleen favorieten")
+
+    // dubbele zenders invouwen
+    eq(Build235.Arrange.quality(of: "NL: NPO 1 FHD"), 2, "235: kwaliteit FHD")
+    eq(Build235.Arrange.quality(of: "NPO 1 HD"), 1, "235: kwaliteit HD")
+    eq(Build235.Arrange.quality(of: "NPO 1 4K"), 3, "235: kwaliteit 4K")
+    eq(Build235.Arrange.quality(of: "NPO 1"), 0, "235: kwaliteit zonder label")
+    typealias F = Build235.Arrange.FoldInput
+    let chans = [F(id: "1", name: "NL: NPO 1 HD", epg: "npo1.nl"), F(id: "2", name: "NPO 1 HD", epg: "NPO1.nl"),
+                 F(id: "3", name: "NPO 1 4K", epg: "npo1.nl"), F(id: "4", name: "RTL 4 HD", epg: nil),
+                 F(id: "5", name: "|NL| RTL 4 HD", epg: nil), F(id: "6", name: "RTL 4", epg: nil),
+                 F(id: "7", name: "AB", epg: nil), F(id: "8", name: "AB", epg: nil)]
+    let folded = Build235.Arrange.fold(chans, input: { $0 })
+    eq(folded.kept.map { $0.id }, ["1", "3", "4", "6", "7", "8"], "235: dubbele zenders (zelfde gids-id of naam en kwaliteit) ingevouwen")
+    eq(folded.alternatives["1"]?.map { $0.id } ?? [], ["2"], "235: alternatief bij de eerste (gids-id)")
+    eq(folded.alternatives["4"]?.map { $0.id } ?? [], ["5"], "235: alternatief bij de eerste (naam)")
+    check(folded.alternatives["3"] == nil, "235: andere kwaliteit blijft apart")
+    check(folded.alternatives["7"] == nil, "235: te korte naam wordt niet ingevouwen")
+    eq(Build235.Arrange.foldKey(F(id: "a", name: "X HD", epg: "e#shift+30")) ?? "", "e:e|1", "235: verschoven gids-id telt als hetzelfde")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

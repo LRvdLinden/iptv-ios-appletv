@@ -613,6 +613,8 @@ final class PlaylistService: ObservableObject {
         var want: [String] = []
         /// Build 171: zenders die dit profiel verborgen heeft en titels die het geblokkeerd heeft (item-id's van deze server)
         var hiddenItems: Set<String> = []
+        /// Build 235: eigen EPG-tijdverschuivingen van het actieve profiel op deze server
+        var epgShift = Build235.Shift.Rules()
 
         /// Dezelfde regels (alles behalve de classificaties zelf)? Dan mag de vorige uitkomst blijven staan
         /// tot de nieuwe klaar is, en hoeft een gelijke uitkomst niet opnieuw gepubliceerd te worden.
@@ -620,7 +622,7 @@ final class PlaylistService: ObservableObject {
             playlist == o.playlist && ageLimit == o.ageLimit && strict == o.strict && parentalEnabled == o.parentalEnabled
                 && autoLockAdult == o.autoLockAdult && unlocked == o.unlocked && lockedGroups == o.lockedGroups
                 && custom == o.custom && hiddenGroups == o.hiddenGroups && kids == o.kids && want == o.want
-                && hiddenItems == o.hiddenItems
+                && hiddenItems == o.hiddenItems && epgShift == o.epgShift
         }
     }
 
@@ -642,7 +644,8 @@ final class PlaylistService: ObservableObject {
                              ratings: (st.activeProfile?.effectiveAgeLimit != nil) ? AgeRatingService.shared.cache : [:],
                              hiddenGroups: kids ? [] : st.hiddenGroups(for: s.id), kids: kids,
                              want: SourcePreference.want(audio: [TrackPreferences.preferredAudio], app: TrackPreferences.appLanguage),
-                             hiddenItems: Self.hiddenItems(for: s.id))
+                             hiddenItems: Self.hiddenItems(for: s.id),
+                             epgShift: Build235Store.shared.shiftRules(source: s.id))
     }
 
     /// Build 171: verborgen zenders en geblokkeerde titels van het actieve profiel op deze server (item-id's)
@@ -1006,6 +1009,7 @@ final class PlaylistService: ObservableObject {
                 return (cIndex[a.id] ?? original[a.id] ?? 0) < (cIndex[b.id] ?? original[b.id] ?? 0)
             }
         }
+        Self.applyEPGShift235(&lib, rules: ctx.epgShift)   // build 235
         return lib
     }
 
@@ -1190,6 +1194,15 @@ final class PlaylistService: ObservableObject {
     /// Build 178: de gids met archief van één zender (Xtream `get_simple_data_table`), 20 minuten bewaard in het geheugen.
     /// Andere soorten servers: leeg.
     func archiveEPG(_ c: Channel) async -> [EPGProgram] {
+        // build 235: dezelfde eigen tijdverschuiving als de gids (anders liggen gids en archief naast elkaar)
+        let list = await archiveEPGRaw(c)
+        guard !list.isEmpty, let sid = c.sourceID ?? source?.id else { return list }
+        let rules = Build235Store.shared.shiftRules(source: sid)
+        let m = rules.minutes(channel: c.id, group: c.group, tvgHours: c.tvgShift)
+        return m == 0 ? list : Build235.Shift.shifted(list, seconds: TimeInterval(m * 60), start: \.start, end: \.end)
+    }
+
+    private func archiveEPGRaw(_ c: Channel) async -> [EPGProgram] {
         let sid = c.sourceID ?? source?.id
         guard let sid, let s = sid == source?.id ? source : self.source(for: sid), s.kind == .xtream else { return [] }
         let target = c.catchupTarget   // build 194: het archief van de tweeling (gids-id en naam blijven van deze zender)

@@ -270,6 +270,7 @@ struct XtreamClient {
         guard r.user_info?.auth?.int == 1 else { throw XtreamError.auth }
         if let c = ProviderConnections(r.user_info) { await ProviderLimit.store(c, server: server, username: username) }
         XtreamTimeZone178.store(r.server_info?.timezone, server: server, username: username)
+        Build235ExpiryStore.note(expDate: r.user_info?.exp_date?.string, server: server, username: username)   // build 235
     }
 
     /// Verbindingslimiet van de provider (user_info.max_connections / active_cons), of nil als de server die niet
@@ -285,6 +286,7 @@ struct XtreamClient {
               let r = try? JSONDecoder.lenient.decode(AuthResponse.self, from: res.0),
               let c = ProviderConnections(r.user_info) else { return nil }
         await ProviderLimit.store(c, server: server, username: username)
+        Build235ExpiryStore.note(expDate: r.user_info?.exp_date?.string, server: server, username: username)   // build 235
         return c
     }
 
