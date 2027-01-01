@@ -54,11 +54,13 @@ struct TracksPanel: View {
                 Section {
                     HStack {
                         Button { player.subtitleDelay -= 0.5 } label: { Image(systemName: "minus.circle.fill") }
+                            .accessibilityLabel(L("Earlier"))
                         Spacer()
                         Text(player.subtitleDelay == 0 ? L("In sync") : String(format: "%+.1f s", player.subtitleDelay))
                             .monospacedDigit()
                         Spacer()
                         Button { player.subtitleDelay += 0.5 } label: { Image(systemName: "plus.circle.fill") }
+                            .accessibilityLabel(L("Later"))
                     }
                     .font(.system(size: tvScaled(20)))
                     #if !os(tvOS)
@@ -307,6 +309,7 @@ struct IntroMarkerPanel: View {
                 Text(PlayerController.format(v)).monospacedDigit().frame(minWidth: tvScaled(60))
                 Button { set(v + 5) } label: { Image(systemName: "plus.circle.fill") }
                 Button { set(nil) } label: { Image(systemName: "xmark.circle") }.foregroundStyle(Theme.secondary)
+                    .accessibilityLabel(L("Reset"))
             }
             #if !os(tvOS)
             .buttonStyle(.borderless)

@@ -73,7 +73,7 @@ struct PosterCard: View {
 struct PosterLabel: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: tvScaled(9), weight: .heavy)).foregroundStyle(Theme.onAccent)
+        Text(text).scaledFont(tvScaled(9), weight: .heavy).foregroundStyle(Theme.onAccent)
             .lineLimit(1)
             .padding(.horizontal, 5).padding(.vertical, 2)
             .background(Theme.red, in: RoundedRectangle(cornerRadius: 2))
@@ -133,7 +133,7 @@ struct ChannelCard: View {
                     .padding(tvScaled(18))
                 HStack(spacing: 4) {
                     Circle().fill(Theme.red).frame(width: tvScaled(6), height: tvScaled(6))
-                    Text(L("LIVE")).font(.system(size: tvScaled(9), weight: .heavy))   // build 97: vertaald
+                    Text(L("LIVE")).scaledFont(tvScaled(9), weight: .heavy)   // build 97: vertaald
                 }
                 .padding(.horizontal, 6).padding(.vertical, 3)
                 .background(.black.opacity(0.6), in: Capsule()).padding(6)
@@ -145,8 +145,8 @@ struct ChannelCard: View {
             .frame(width: Theme.landscapeWidth, height: Theme.landscapeWidth * 0.5625)
             .clipped()
             VStack(alignment: .leading, spacing: 3) {
-                Text(channel.name).font(.system(size: tvScaled(13), weight: .semibold)).lineLimit(1)
-                Text(now.map { CategoryName.display($0.title) } ?? L("No guide information")).font(.system(size: tvScaled(11)))
+                Text(channel.name).scaledFont(tvScaled(13), weight: .semibold).lineLimit(1)
+                Text(now.map { CategoryName.display($0.title) } ?? L("No guide information")).scaledFont(tvScaled(11))
                     .foregroundStyle(Theme.secondary).lineLimit(1)
                 if let now { ProgressBar(value: now.progress).frame(height: 2).padding(.top, 2) }
             }
@@ -216,8 +216,8 @@ struct OutlinedNumber: View {
 struct Top10Badge: View {
     var body: some View {
         VStack(spacing: -tvScaled(2)) {
-            Text("TOP").font(.system(size: tvScaled(6.5), weight: .heavy))
-            Text("10").font(.system(size: tvScaled(11), weight: .black))
+            Text("TOP").scaledFont(tvScaled(6.5), weight: .heavy)
+            Text("10").scaledFont(tvScaled(11), weight: .black)
         }
         .foregroundStyle(Theme.onAccent)
         .padding(.horizontal, tvScaled(3)).padding(.vertical, tvScaled(2))
@@ -242,7 +242,7 @@ struct MediaRow<Content: View>: View {
                 Spacer(minLength: 8)
                 if let onSeeAll {
                     Button(action: onSeeAll) {
-                        Text(L("See all")).font(.system(size: tvScaled(15), weight: .semibold)).foregroundStyle(.white)
+                        Text(L("See all")).scaledFont(tvScaled(15), weight: .semibold).foregroundStyle(.white)
                     }
                     .plainTVButton()
                 }

@@ -48,6 +48,7 @@ struct MultiviewScreen: View {
             HStack(spacing: 14) {
                 #if !os(tvOS)
                 Button { closeAll() } label: { Image(systemName: "xmark").font(.system(size: 18, weight: .bold)).padding(10) }
+                    .accessibilityLabel(L("Close"))
                 #endif
                 Text("Multiview").font(.system(size: tvScaled(15), weight: .bold))
                 Spacer()

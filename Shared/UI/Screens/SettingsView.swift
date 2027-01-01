@@ -802,10 +802,10 @@ struct TraktLoginView: View {
     var body: some View {
         VStack(spacing: tvScaled(20)) {
             Image(systemName: "arrow.triangle.2.circlepath.circle.fill").font(.system(size: tvScaled(54))).foregroundStyle(Theme.red)
-            Text(L("Connect your Trakt account")).font(.system(size: tvScaled(22), weight: .bold))
+            Text(L("Connect your Trakt account")).scaledFont(tvScaled(22), weight: .bold)
             if let code {
                 Text(L("On your phone or computer, go to")).foregroundStyle(Theme.secondary)
-                Text(code.verification_url).font(.system(size: tvScaled(18), weight: .semibold))
+                Text(code.verification_url).scaledFont(tvScaled(18), weight: .semibold)
                 Text(L("and enter this code:")).foregroundStyle(Theme.secondary)
                 Text(code.user_code).font(.system(size: tvScaled(40), weight: .heavy, design: .monospaced)).kerning(6)
                     .padding(.horizontal, 24).padding(.vertical, 10)

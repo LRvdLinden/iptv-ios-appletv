@@ -572,6 +572,7 @@ struct PlayerScreen: View {
                 HStack(alignment: .top, spacing: 14) {
                     #if !os(tvOS)
                     Button(action: close) { Image(systemName: "xmark").font(.system(size: 20, weight: .bold)).padding(10) }
+                        .accessibilityLabel(L("Close"))
                     #endif
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ContentLanguage.shown(player.item.title)).font(.system(size: tvScaled(17), weight: .bold))
@@ -592,6 +593,7 @@ struct PlayerScreen: View {
                     .accessibilityLabel(L("Lock controls"))
                     #endif
                     Button { panel = .cast } label: { Image(systemName: "tv.and.mediabox").font(.system(size: 20)) }
+                        .accessibilityLabel(L("Cast"))
                     #endif
                     if player.isLive {
                         Button { player.goLive(); userPoke() } label: {
@@ -2070,6 +2072,7 @@ struct RatingPanel: View {
                             .foregroundStyle(n <= rating ? Theme.red : Theme.secondary)
                     }
                     .plainTVButton()
+                    .accessibilityLabel("\(n)/10")
                 }
             }
             if rating > 0 { Text("\(rating)/10").font(.headline) }

@@ -128,8 +128,10 @@ struct CollectionsView: View {
             }
             #if os(tvOS)
             Button { move(c, by: -1, list: list) } label: { Image(systemName: "chevron.up") }
+                .accessibilityLabel(L("Move up"))
                 .disabled(index == 0)
             Button { move(c, by: 1, list: list) } label: { Image(systemName: "chevron.down") }
+                .accessibilityLabel(L("Move down"))
                 .disabled(index == list.count - 1)
             #endif
         }

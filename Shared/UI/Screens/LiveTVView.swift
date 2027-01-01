@@ -336,7 +336,7 @@ struct LiveTVView: View {
         // heen en scrolde mee met de gids)
         VStack(alignment: .leading, spacing: 18) {
             Text(L("Live TV"))
-                .font(.system(size: 48, weight: .bold))
+                .scaledFont(48, weight: .bold)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             if mode == .grid {
@@ -429,7 +429,7 @@ struct LiveTVView: View {
                                     if g == Self.bingrTVKey {
                                         BingrTVLogo(height: 30).opacity(group == g ? 1 : 0.7)
                                     } else {
-                                        Text(title(g)).font(.system(size: 26, weight: .medium))
+                                        Text(title(g)).scaledFont(26, weight: .medium)
                                             .foregroundStyle(group == g ? .white : Theme.secondary)
                                             .lineLimit(1)
                                     }
@@ -456,7 +456,7 @@ struct LiveTVView: View {
             HStack(spacing: tvScaled(10)) {
                 Image(systemName: "calendar.badge.exclamationmark").foregroundStyle(Theme.imdb)
                 Text(L("The TV guide has expired. Update your servers."))
-                    .font(.system(size: tvScaled(13), weight: .semibold))
+                    .scaledFont(tvScaled(13), weight: .semibold)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 Button(L("Update")) {
@@ -573,7 +573,7 @@ struct LiveTVView: View {
             LazyVStack(alignment: .leading, spacing: tvScaled(2)) {
                 if searching {
                     Text(L("%d channels for “%@”", list.count, query))
-                        .font(.system(size: tvScaled(13), weight: .semibold)).foregroundStyle(Theme.secondary)
+                        .scaledFont(tvScaled(13), weight: .semibold).foregroundStyle(Theme.secondary)
                         .padding(.horizontal, tvScaled(8)).padding(.top, tvScaled(6))
                 }
                 if list.isEmpty { emptyMessage }
@@ -645,17 +645,17 @@ private struct LivePreviewPane: View {
         VStack(alignment: .leading, spacing: 14) {
             ChannelPreviewView(placeholder: nil)
             if let c = preview.channel {
-                Text(c.name).font(.system(size: 30, weight: .bold)).lineLimit(1)
+                Text(c.name).scaledFont(30, weight: .bold).lineLimit(1)
                 if let now = playlists.library.nowPlaying(c) {
                     Text("\(TimeText.short(now.start))–\(TimeText.short(now.end))  \(CategoryName.display(now.title))")
-                        .font(.system(size: 24)).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                        .scaledFont(24).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
                     ProgressBar(value: now.progress).frame(height: 4).clipShape(Capsule())
                     if let d = now.description {
-                        Text(d).font(.system(size: 20)).foregroundStyle(Theme.secondary).lineLimit(4)
+                        Text(d).scaledFont(20).foregroundStyle(Theme.secondary).lineLimit(4)
                     }
                 }
             } else {
-                Text(L("Select a channel for a preview")).font(.system(size: 22)).foregroundStyle(Theme.secondary)
+                Text(L("Select a channel for a preview")).scaledFont(22).foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -678,7 +678,7 @@ private struct FloatingChannelPreview: View {
                 Button { onPlay(c) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         ChannelPreviewView(placeholder: nil)
-                        Text(c.name).font(.system(size: 12, weight: .semibold)).lineLimit(1).padding(.horizontal, 4)
+                        Text(c.name).scaledFont(12, weight: .semibold).lineLimit(1).padding(.horizontal, 4)
                     }
                     .padding(6)
                     .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
@@ -738,10 +738,10 @@ private struct EventRow: View {
                 .frame(width: tvScaled(64), height: tvScaled(40))
                 .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 4))
             VStack(alignment: .leading, spacing: 4) {
-                Text(CategoryName.display(info.title)).font(.system(size: tvScaled(15), weight: .bold)).lineLimit(2)
+                Text(CategoryName.display(info.title)).scaledFont(tvScaled(15), weight: .bold).lineLimit(2)
                 HStack(spacing: 8) {
                     if live {
-                        Text(L("LIVE")).font(.system(size: tvScaled(10), weight: .heavy))
+                        Text(L("LIVE")).scaledFont(tvScaled(10), weight: .heavy)
                             .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Theme.red, in: Capsule())
@@ -750,7 +750,7 @@ private struct EventRow: View {
                         Label(t, systemImage: "calendar").font(.system(size: tvScaled(12), weight: .medium))
                             .foregroundStyle(live ? .white : Theme.secondary)
                     }
-                    Text(channel.group).font(.system(size: tvScaled(11))).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(channel.group).scaledFont(tvScaled(11)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -775,7 +775,7 @@ struct CatchupOffsetSheet: View {
 
     var body: some View {
         VStack(spacing: tvScaled(18)) {
-            Text(L("Catch-up offset")).font(.system(size: tvScaled(22), weight: .bold))
+            Text(L("Catch-up offset")).scaledFont(tvScaled(22), weight: .bold)
             Text(channel.name).foregroundStyle(Theme.secondary)
             Text(minutes == 0 ? L("No offset") : (minutes > 0 ? "+" : "−") + L("%d min", abs(minutes)))
                 .font(.system(size: tvScaled(40), weight: .heavy).monospacedDigit())
@@ -786,7 +786,7 @@ struct CatchupOffsetSheet: View {
                 stepButton("+10", 10)
             }
             Text(L("Shifts the start time of catch-up for this channel, for when programs start too early or too late."))
-                .font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                .scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
             HStack(spacing: tvScaled(14)) {
                 NetflixButton(title: L("Reset"), icon: "arrow.counterclockwise", kind: .secondary) { minutes = 0 }
                 NetflixButton(title: L("Save"), icon: "checkmark", kind: .accent) {
@@ -838,18 +838,18 @@ private struct ChannelRow: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 4))
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(channel.name).font(.system(size: tvScaled(15), weight: .semibold)).lineLimit(1)
+                    Text(channel.name).scaledFont(tvScaled(15), weight: .semibold).lineLimit(1)
                     if favorite { Image(systemName: "star.fill").font(.system(size: tvScaled(10))).foregroundStyle(Theme.imdb) }
                     if channel.catchupDays > 0 { Image(systemName: "clock.arrow.circlepath").font(.system(size: tvScaled(10))).foregroundStyle(Theme.secondary) }
                 }
                 if let now {
                     Text("\(TimeText.short(now.start))  \(CategoryName.display(now.title))")
-                        .font(.system(size: tvScaled(12))).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                        .scaledFont(tvScaled(12)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
                     ProgressBar(value: now.progress).frame(height: 2).frame(maxWidth: tvScaled(220))
                 }
                 if let next {
                     Text(L("Next %@  %@", TimeText.short(next.start), next.title))
-                        .font(.system(size: tvScaled(11))).foregroundStyle(Theme.secondary).lineLimit(1)
+                        .scaledFont(tvScaled(11)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)

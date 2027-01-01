@@ -69,6 +69,7 @@ struct TrailerSheet: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark.circle.fill").font(.system(size: 30)).symbolRenderingMode(.hierarchical)
             }.padding()
+            .accessibilityLabel(L("Close"))
         }
     }
 }

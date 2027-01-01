@@ -761,6 +761,7 @@ struct RootView: View {
                     .buttonStyle(.borderedProminent)
                 }
                 Button { reminders.due = nil } label: { Image(systemName: "xmark") }.plainTVButton()
+                    .accessibilityLabel(L("Close"))
             }
             .padding(tvScaled(14))
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))

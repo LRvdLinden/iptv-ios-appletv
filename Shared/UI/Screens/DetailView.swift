@@ -182,7 +182,7 @@ struct DetailView: View {
                         metaRow
                         actions
                         if let o = d?.overview, !o.isEmpty {
-                            Text(o).font(.system(size: tvScaled(16))).foregroundStyle(.white.opacity(0.92))
+                            Text(o).scaledFont(tvScaled(16)).foregroundStyle(.white.opacity(0.92))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: tvScaled(700), alignment: .leading)
                         } else if loading {
@@ -192,7 +192,7 @@ struct DetailView: View {
                         // build 111: titel uit TMDB (Binnenkort op Bingr / Nieuw op Bingr): niet in je afspeellijst en
                         // de datum (build 112: bronvermelding staat in Instellingen → Over)
                         if let note = DiscoverStore.detailNote(for: target.id) {
-                            Text(note).font(.system(size: tvScaled(12))).foregroundStyle(Theme.secondary)
+                            Text(note).scaledFont(tvScaled(12)).foregroundStyle(Theme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -227,7 +227,7 @@ struct DetailView: View {
             #endif
 
             if let toast {
-                Text(toast).font(.system(size: tvScaled(13), weight: .semibold))
+                Text(toast).scaledFont(tvScaled(13), weight: .semibold)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.black.opacity(0.8), in: Capsule())
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 40)
@@ -343,6 +343,7 @@ struct DetailView: View {
                 Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
             }
+            .accessibilityLabel(L("Close"))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(.top, CGFloat(Duo202.overlayTop(base: 58, safeTop: Double(safeTop)))).padding(.trailing, 16)
             heroTrailerControls
@@ -460,12 +461,12 @@ struct DetailView: View {
             // screenshotmodus: geen leeg "★ –" (de demo heeft bewust geen scores)
             if main != nil || !Screenshots.isActive {
                 Text("★ \(main?.value ?? "–")")
-                    .font(.system(size: tvScaled(15), weight: .bold))
+                    .scaledFont(tvScaled(15), weight: .bold)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
             }
             if let y = d?.year { Text(String(y.prefix(4))) }
-            if let c = certificationLabel { Text(c).font(.system(size: tvScaled(12), weight: .semibold))
+            if let c = certificationLabel { Text(c).scaledFont(tvScaled(12), weight: .semibold)
                 .padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 3).stroke(Theme.secondary)) }
             if !isMovie, !seasons.isEmpty {
                 Text(seasons.count == 1 ? L("1 season") : L("%d seasons", seasons.count))
@@ -705,7 +706,7 @@ struct DetailView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: tvScaled(12)))
                                 .overlay(Image(systemName: "play.circle.fill").font(.system(size: tvScaled(34)))
                                     .foregroundStyle(.white.opacity(0.9)))
-                            Text(e.label).font(.system(size: tvScaled(14))).lineLimit(1)
+                            Text(e.label).scaledFont(tvScaled(14)).lineLimit(1)
                                 .frame(width: tvScaled(280), alignment: .leading)
                         }
                     }
@@ -1040,7 +1041,7 @@ struct DetailView: View {
             if let dir = d?.director { creditLine(L("Director"), dir) }
             // build 200: het serie-percentage alleen als kleine grijze regel (op de telefoon staat het onder de titel)
             if !compactLayout, let t = seriesPercentText {
-                Text(t).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                Text(t).scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary)
             }
         }
     }
@@ -1053,7 +1054,7 @@ struct DetailView: View {
 
     private func creditLine(_ k: String, _ v: String) -> some View {
         (Text("\(k): ").foregroundStyle(Theme.secondary) + Text(v).foregroundStyle(.white.opacity(0.85)))
-            .font(.system(size: tvScaled(13))).lineLimit(2)
+            .scaledFont(tvScaled(13)).lineLimit(2)
     }
 
     private func sectionTitle(_ t: String) -> some View {
@@ -1160,7 +1161,7 @@ struct DetailView: View {
                     seasonButton200
                     Spacer(minLength: 8)
                     if showSummary {
-                        Text(summaryText(withSeason: false)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        Text(summaryText(withSeason: false)).scaledFont(15, weight: .semibold).foregroundStyle(.white)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     markSeasonButton
@@ -1182,7 +1183,7 @@ struct DetailView: View {
                 if showSummary {
                     VStack(alignment: .trailing, spacing: 6) {
                         Text(summaryText(withSeason: seasons.count > 1))
-                            .font(.system(size: tvScaled(14), weight: .semibold)).foregroundStyle(.white)
+                            .scaledFont(tvScaled(14), weight: .semibold).foregroundStyle(.white)
                             .lineLimit(1).minimumScaleFactor(0.8)
                         thinBar(Build200.seasonFraction(watched: c.watched, total: c.total))
                             .frame(width: tvScaled(300))
@@ -1210,7 +1211,7 @@ struct DetailView: View {
                 #endif
             } label: {
                 HStack(spacing: 6) {
-                    Text(L("Season %d", season)).font(.system(size: tvScaled(16), weight: .semibold))
+                    Text(L("Season %d", season)).scaledFont(tvScaled(16), weight: .semibold)
                     if seasons.count > 1 { Image(systemName: "chevron.down").font(.system(size: tvScaled(11), weight: .bold)) }
                 }
             }
@@ -1259,16 +1260,16 @@ struct DetailView: View {
         let c = seasonCounts(n)
         let status = Build200.seasonStatus(watched: c.watched, total: c.total)
         return HStack(spacing: 10) {
-            Text(L("Season %d", n)).font(.system(size: tvScaled(17), weight: .bold))
+            Text(L("Season %d", n)).scaledFont(tvScaled(17), weight: .bold)
             Spacer(minLength: 16)
             switch status {
             case .complete:
-                Text(L("All watched")).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+                Text(L("All watched")).scaledFont(tvScaled(14), weight: .medium).opacity(0.75)
                 Image(systemName: "checkmark").font(.system(size: tvScaled(14), weight: .bold))
             case .partial(let w, let t):
-                Text(L("%d of %d watched", w, t)).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+                Text(L("%d of %d watched", w, t)).scaledFont(tvScaled(14), weight: .medium).opacity(0.75)
             case .notStarted:
-                Text(L("Not watched yet")).font(.system(size: tvScaled(14), weight: .medium)).opacity(0.75)
+                Text(L("Not watched yet")).scaledFont(tvScaled(14), weight: .medium).opacity(0.75)
             }
         }
         .contentShape(Rectangle())
@@ -1395,9 +1396,9 @@ struct DetailView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(Build228.videoUUID(fromEpisodeID: e.id) != nil ? BingrTVStore.episodeLabel(season: e.season, episode: e.number) : String(format: "S%02dE%02d", e.season, e.number)).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
                     Text(i?.title.flatMap { $0.isEmpty ? nil : $0 } ?? Playables.cleanEpisodeTitle(e))
-                        .font(.system(size: tvScaled(16), weight: .semibold)).lineLimit(1)
+                        .scaledFont(tvScaled(16), weight: .semibold).lineLimit(1)
                     if let o = i?.overview ?? e.plot, !o.isEmpty {
-                        Text(o).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary).lineLimit(3)
+                        Text(o).scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary).lineLimit(3)
                             .multilineTextAlignment(.leading)
                     }
                     HStack(spacing: 8) {
@@ -1491,8 +1492,8 @@ struct DetailView: View {
     private func traktLine206(_ r: TraktRatingInfo) -> some View {
         HStack(spacing: 6) {
             ratingLogo("Trakt")
-            Text("Trakt \(TraktRatings206.scoreText(r.score))").font(.system(size: tvScaled(14), weight: .semibold))
-            if r.votes > 0 { Text("· " + L("%@ votes", TraktRatings206.votesText(r.votes))).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary) }
+            Text("Trakt \(TraktRatings206.scoreText(r.score))").scaledFont(tvScaled(14), weight: .semibold)
+            if r.votes > 0 { Text("· " + L("%@ votes", TraktRatings206.votesText(r.votes))).scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary) }
         }
     }
 
@@ -1517,12 +1518,12 @@ struct DetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 ratingLogo("Trakt")
-                                Text("Trakt").font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
+                                Text("Trakt").scaledFont(tvScaled(16)).foregroundStyle(Theme.secondary)
                             }
-                            Text(TraktRatings206.scoreText(r.score) + "/10").font(.system(size: tvScaled(22), weight: .bold))
+                            Text(TraktRatings206.scoreText(r.score) + "/10").scaledFont(tvScaled(22), weight: .bold)
                             if r.votes > 0 {
                                 Text(L("%@ votes", TraktRatings206.votesText(r.votes)))
-                                    .font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                                    .scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary)
                             }
                         }
                         let bars = TraktRatings206.barHeights(r.distribution)
@@ -1540,12 +1541,12 @@ struct DetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 ratingLogo(x.source)
-                                Text(x.source).font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
+                                Text(x.source).scaledFont(tvScaled(16)).foregroundStyle(Theme.secondary)
                             }
-                            Text(TraktRatings206.externalText(source: x.source, value: x.value)).font(.system(size: tvScaled(22), weight: .bold))
+                            Text(TraktRatings206.externalText(source: x.source, value: x.value)).scaledFont(tvScaled(22), weight: .bold)
                             if let aud = x.audience {   // Rotten Tomatoes: criticus-% hierboven, publiek-% eronder
                                 Text(L("Audience") + " " + TraktRatings206.externalText(source: x.source, value: aud))
-                                    .font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary)
+                                    .scaledFont(tvScaled(13)).foregroundStyle(Theme.secondary)
                             }
                         }
                     }
@@ -1563,9 +1564,9 @@ struct DetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             ratingLogo(x.source)
-                            Text(x.source).font(.system(size: tvScaled(16))).foregroundStyle(Theme.secondary)
+                            Text(x.source).scaledFont(tvScaled(16)).foregroundStyle(Theme.secondary)
                         }
-                        Text(x.value).font(.system(size: tvScaled(22), weight: .bold))
+                        Text(x.value).scaledFont(tvScaled(22), weight: .bold)
                     }
                 }
             }
@@ -1576,7 +1577,7 @@ struct DetailView: View {
     @ViewBuilder private func ratingLogo(_ source: String) -> some View {
         switch source {
         case "IMDb":
-            Text("IMDb").font(.system(size: tvScaled(9), weight: .black)).foregroundStyle(.black)
+            Text("IMDb").scaledFont(tvScaled(9), weight: .black).foregroundStyle(.black)
                 .padding(.horizontal, 4).padding(.vertical, 2).background(Theme.imdb, in: RoundedRectangle(cornerRadius: 3))
         case "Trakt":
             Image(systemName: "checkmark.square.fill").foregroundStyle(Color(hex: 0xED1C24)).font(.system(size: tvScaled(16)))
@@ -1617,13 +1618,13 @@ struct DetailView: View {
             ZStack {
                 Circle().fill(Theme.elevated)
                 if let p = c.photo { RemoteImage(url: p).clipShape(Circle()) }
-                else { Text(initials(c.name)).font(.system(size: tvScaled(18), weight: .bold)).foregroundStyle(Theme.secondary) }
+                else { Text(initials(c.name)).scaledFont(tvScaled(18), weight: .bold).foregroundStyle(Theme.secondary) }
             }
             .frame(width: tvScaled(70), height: tvScaled(70))
             VStack(alignment: .leading, spacing: 2) {
-                Text(c.name).font(.system(size: tvScaled(16), weight: .medium)).foregroundStyle(.white).lineLimit(1)
+                Text(c.name).scaledFont(tvScaled(16), weight: .medium).foregroundStyle(.white).lineLimit(1)
                 if let ch = c.character, !ch.isEmpty {
-                    Text(ch).font(.system(size: tvScaled(14))).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(ch).scaledFont(tvScaled(14)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
             }
             .frame(width: tvScaled(170), alignment: .leading)
@@ -1652,7 +1653,7 @@ struct DetailView: View {
                                                 .foregroundStyle(Theme.onAccent, Theme.red).padding(6)
                                         }
                                     }
-                                Text(r.title).font(.system(size: tvScaled(14))).lineLimit(1)
+                                Text(r.title).scaledFont(tvScaled(14)).lineLimit(1)
                                     .frame(width: tvScaled(160), alignment: .leading)
                             }
                         }
@@ -2082,6 +2083,7 @@ private struct DetailStickyBar: View {
                     Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle())
                 }.padding(.trailing, 16)
+                .accessibilityLabel(L("Close"))
             }
         }
         .frame(height: 56)

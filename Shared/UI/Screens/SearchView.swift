@@ -43,7 +43,7 @@ struct SearchView: View {
                     if query.count < 2 {
                         VStack(spacing: 10) {
                             Image(systemName: "magnifyingglass").font(.system(size: tvScaled(40)))
-                            Text(L("Search movies, series, channels and the TV guide in all your playlists")).font(.system(size: tvScaled(15)))
+                            Text(L("Search movies, series, channels and the TV guide in all your playlists")).scaledFont(tvScaled(15))
                                 .multilineTextAlignment(.center)
                         }
                         .foregroundStyle(Theme.secondary).frame(maxWidth: .infinity).padding(.top, 80)
@@ -173,8 +173,8 @@ struct SearchView: View {
                     ForEach(groupHits, id: \.title) { g in
                         Button { category = CategoryTarget(title: g.title, items: g.items) } label: {
                             HStack(spacing: 6) {
-                                Text(g.title).font(.system(size: tvScaled(14), weight: .semibold)).lineLimit(1)
-                                Text("\(g.items.count)").font(.system(size: tvScaled(12))).foregroundStyle(Theme.secondary)
+                                Text(g.title).scaledFont(tvScaled(14), weight: .semibold).lineLimit(1)
+                                Text("\(g.items.count)").scaledFont(tvScaled(12)).foregroundStyle(Theme.secondary)
                             }
                             .padding(.horizontal, tvScaled(14)).padding(.vertical, tvScaled(8))
                             .background(Theme.elevated, in: Capsule())
@@ -231,14 +231,14 @@ struct SearchView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     if h.p.isNow {
-                                        Text(L("NOW")).font(.system(size: tvScaled(10), weight: .heavy)).foregroundStyle(Theme.red)
+                                        Text(L("NOW")).scaledFont(tvScaled(10), weight: .heavy).foregroundStyle(Theme.red)
                                     } else if h.p.end < Date() {
                                         Image(systemName: "clock.arrow.circlepath").font(.system(size: tvScaled(10))).foregroundStyle(Theme.secondary)
                                     }
-                                    Text(CategoryName.display(h.p.title)).font(.system(size: tvScaled(14), weight: .semibold)).lineLimit(1)
+                                    Text(CategoryName.display(h.p.title)).scaledFont(tvScaled(14), weight: .semibold).lineLimit(1)
                                 }
                                 Text("\(h.channel.name) · \(h.p.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))")
-                                    .font(.system(size: tvScaled(11))).foregroundStyle(Theme.secondary).lineLimit(1)
+                                    .scaledFont(tvScaled(11)).foregroundStyle(Theme.secondary).lineLimit(1)
                             }
                             Spacer()
                         }
@@ -303,8 +303,8 @@ struct SearchView: View {
                             RemoteImage(url: h.artwork, contentMode: .fill, placeholder: String(h.title.prefix(2)))
                                 .frame(width: tvScaled(44), height: tvScaled(62)).clipShape(RoundedRectangle(cornerRadius: 4))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(ContentLanguage.shown(h.title)).font(.system(size: tvScaled(14), weight: .semibold)).lineLimit(1)
-                                Text(h.subtitle).font(.system(size: tvScaled(11))).foregroundStyle(Theme.secondary)
+                                Text(ContentLanguage.shown(h.title)).scaledFont(tvScaled(14), weight: .semibold).lineLimit(1)
+                                Text(h.subtitle).scaledFont(tvScaled(11)).foregroundStyle(Theme.secondary)
                             }
                             Spacer()
                             SourceBadge(source: h.playlist)
@@ -327,7 +327,7 @@ struct SourceBadge: View {
             AvatarGlyph(avatar: source.avatar, size: tvScaled(8))
                 .frame(width: tvScaled(14), height: tvScaled(14))
                 .clipShape(Circle())
-            Text(source.name).font(.system(size: tvScaled(10), weight: .bold)).lineLimit(1)
+            Text(source.name).scaledFont(tvScaled(10), weight: .bold).lineLimit(1)
         }
         .foregroundStyle(.white)
         .padding(.leading, 3).padding(.trailing, 7).padding(.vertical, 2)

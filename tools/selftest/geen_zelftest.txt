@@ -8,3 +8,4 @@ Shared/Player/Build179Player.swift SwiftUI-weergave
 Shared/Player/Build208Busy.swift netwerk en SwiftUI (de logica staat in Build208.swift)
 Shared/UI/Screens/Build176Views.swift SwiftUI-weergave
 Shared/Providers/Build235Gunzip.swift gebruikt Compression (alleen Apple) en bestanden; de kopverwerking staat in Build235Gzip.swift
+Shared/UI/Build235Scaled.swift SwiftUI-weergave (de berekening staat in Build235Scale.swift)

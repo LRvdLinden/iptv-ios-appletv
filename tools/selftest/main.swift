@@ -5574,5 +5574,19 @@ do {
     check(!Cache235.isFresh(at: Date(timeIntervalSince1970: 2_000), now: t, ttl: 900), "235: tijd in de toekomst = niet vers")
 }
 
+// build 235: lettergrootte meeschalen met Dynamic Type
+eq(Scale235.factor(index: 3), 1, "235: standaardtekstgrootte = factor 1")
+check(Scale235.factor(index: 0) < 1, "235: extra klein is kleiner")
+check(Scale235.factor(index: 5) > Scale235.factor(index: 4), "235: groter wordt groter")
+eq(Scale235.factor(index: 6), 23.0 / 17.0, "235: xxxLarge")
+eq(Scale235.factor(index: 9), Scale235.factor(index: 6), "235: boven de begrenzing (xxxLarge) niet groter")
+eq(Scale235.factor(index: 11, cap: 11), 53.0 / 17.0, "235: met hogere cap meeschalen tot accessibility 5")
+eq(Scale235.factor(index: 99, cap: 99), 53.0 / 17.0, "235: index en cap buiten het bereik worden bijgesteld")
+eq(Scale235.factor(index: -4), 14.0 / 17.0, "235: negatieve index = kleinste")
+eq(Scale235.size(14, index: 3), 14, "235: 14 pt blijft 14 pt op standaard")
+eq(Scale235.size(14, index: 6), 19, "235: 14 pt op xxxLarge, afgerond op halve punten")
+eq(Scale235.size(10, index: 4), 11, "235: 10 pt op xLarge")
+check((0..<12).allSatisfy { Scale235.factor(index: $0, cap: 11) >= Scale235.factor(index: max(0, $0 - 1), cap: 11) }, "235: factor is nooit dalend")
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

@@ -41,7 +41,7 @@ struct HeroBanner: View {
                         .font(.system(size: 30, weight: .black)).kerning(1)
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                         .shadow(radius: 8)
-                    Text(tags).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                    Text(tags).scaledFont(12, weight: .medium).foregroundStyle(.white.opacity(0.85))
                     HStack(spacing: 10) {
                         NetflixButton(title: L("Play"), icon: "play.fill", kind: .play, action: onPlay).frame(maxWidth: .infinity)
                         NetflixButton(title: L("Info"), icon: "info.circle", kind: .secondary, action: onInfo).frame(maxWidth: .infinity)
@@ -85,13 +85,13 @@ struct HeroBanner: View {
             LinearGradient(colors: [.black.opacity(0.95), .black.opacity(0.4), .clear], startPoint: .leading, endPoint: .trailing)
             LinearGradient(colors: [.clear, .black], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 22) {
-                Text(title).font(.system(size: 76, weight: .black)).lineLimit(2).frame(maxWidth: 1000, alignment: .leading)
+                Text(title).scaledFont(76, weight: .black).lineLimit(2).frame(maxWidth: 1000, alignment: .leading)
                 HStack(spacing: 18) {
                     if let r = info?.imdbRating { IMDbBadge(rating: r) }
-                    Text(tags).font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.secondary)
+                    Text(tags).scaledFont(26, weight: .medium).foregroundStyle(Theme.secondary)
                 }
                 if let plot = info?.plot {
-                    Text(plot).font(.system(size: 26)).foregroundStyle(.white.opacity(0.9)).lineLimit(3)
+                    Text(plot).scaledFont(26).foregroundStyle(.white.opacity(0.9)).lineLimit(3)
                         .frame(maxWidth: 900, alignment: .leading)
                 }
                 HStack(spacing: 24) {

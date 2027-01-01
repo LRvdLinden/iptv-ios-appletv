@@ -74,7 +74,7 @@ struct DetailActionLabel174<Icon: View>: View {
         VStack(spacing: 6) {
             icon().frame(height: 26)
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .scaledFont(11, weight: .medium)
                 .foregroundStyle(Theme.secondary)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
