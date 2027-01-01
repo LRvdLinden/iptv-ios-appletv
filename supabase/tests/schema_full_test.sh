@@ -16,7 +16,8 @@ for run in 1 2; do
   echo "schema.sql geladen (run $run): geen fouten"
 done
 # genummerde migraties (destructieve wijzigingen, supabase/migrations/README.md): nummering controleren en in volgorde draaien
-python3 - --check < supabase/migrations/run.py   # via stdin: de postgres-gebruiker op de runner kan het bestand zelf niet openen
+# (de nummering wordt in de workflow apart gecontroleerd door de runner-gebruiker; de postgres-gebruiker kan de map niet lezen)
+if python3 -c 'import os,sys; os.listdir("supabase/migrations")' 2>/dev/null; then python3 - --check < supabase/migrations/run.py; else echo "migratienummering: apart gecontroleerd"; fi
 for m in supabase/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   [ -e "$m" ] || continue
   { echo "begin;"; cat "$m"; echo "commit;"; } | psql -X -q -v ON_ERROR_STOP=1 -d "$db" >/dev/null
