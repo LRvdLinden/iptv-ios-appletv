@@ -5512,5 +5512,23 @@ check(!ProviderRetry235.isProviderLimit(status: nil, atLimit: false), "235: stre
 check(!ProviderRetry235.isProviderLimit(status: 404, atLimit: true), "235: 404 is een ontbrekende stream, geen limiet")
 check(ProviderRetry235.isProviderLimit(status: 503, atLimit: true), "235: 5xx met volle aanbieder = limiet")
 
+// build 235: gzip-kop van een grote EPG
+do {
+    let plain: [UInt8] = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 0xAA, 0xBB]
+    eq(Gzip235.payloadStart(plain), 10, "235: gzip zonder extra's: data vanaf byte 10")
+    let named: [UInt8] = [0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3, 0x61, 0x2e, 0x78, 0, 0xAA]
+    eq(Gzip235.payloadStart(named), 14, "235: gzip met bestandsnaam: na de nul")
+    let extra: [UInt8] = [0x1f, 0x8b, 8, 0x04, 0, 0, 0, 0, 0, 3, 3, 0, 1, 2, 3, 0xAA]
+    eq(Gzip235.payloadStart(extra), 15, "235: gzip met extra veld (lengte 3)")
+    let all: [UInt8] = [0x1f, 0x8b, 8, 0x1e, 0, 0, 0, 0, 0, 3, 1, 0, 9, 0x6e, 0, 0x63, 0, 0x11, 0x22, 0xAA]
+    eq(Gzip235.payloadStart(all), 19, "235: gzip met extra, naam, commentaar en header-crc")
+    check(Gzip235.payloadStart([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0, 0, 0]) == nil, "235: zip is geen gzip")
+    check(Gzip235.payloadStart([0x1f, 0x8b, 8]) == nil, "235: te korte kop")
+    check(Gzip235.payloadStart([0x1f, 0x8b, 7, 0, 0, 0, 0, 0, 0, 3, 0]) == nil, "235: andere methode dan deflate")
+    let cut: [UInt8] = [0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3, 0x61, 0x62]
+    check(Gzip235.payloadStart(cut) == nil, "235: naam die niet in de kop past = nil")
+    check(Gzip235.isGzip(plain) && !Gzip235.isGzip(Array("<?xml version=".utf8)), "235: gzip herkennen aan de magic")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)
