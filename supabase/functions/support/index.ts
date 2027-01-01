@@ -386,14 +386,17 @@ Deno.serve(async (req) => {
     return await handleCustomer(req, action, body, json);
   } catch (e) {
     console.error("support", action, e instanceof Error ? e.message : e);
+    if (e instanceof LimiterDown) return json({ error: "try_again" }, 503);
     return json({ error: "server_error" }, 500);
   }
 });
 
 // build 95: p_window in seconden (standaard 60 = per minuut); de limieten hieronder zijn per uur (3600)
+// build 235: een databasefout sluit (fail closed): een ticket aanmaken zonder werkende limiet kan niet; 503 try_again
+class LimiterDown extends Error {}
 async function rateOk(key: string, max: number, windowS = 60) {
   const { data, error } = await db.rpc("bingr_rate_hit", { p_key: key, p_max: max, p_window: windowS });
-  if (error) throw new Error(error.message);
+  if (error) throw new LimiterDown(error.message);
   return data === true;
 }
 // build 95: sleutel voor de captcha, afgeleid van een bestaand geheim (BINGR_SOURCES_KEY, anders de service-role-sleutel)

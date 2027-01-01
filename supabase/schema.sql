@@ -4489,7 +4489,7 @@ on conflict (id) do nothing;
 create table if not exists public.account_action_tokens (
   token_hash text primary key,
   user_id    uuid not null references auth.users(id) on delete cascade,
-  kind       text not null check (kind in ('delete_account')),
+  kind       text not null check (kind in ('delete_account', 'export_account')),
   expires_at timestamptz not null,
   used_at    timestamptz,
   created_at timestamptz not null default now()

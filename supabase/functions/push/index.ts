@@ -24,6 +24,7 @@
 // Fouten: 401 {error:"not_signed_in"} / BANNED_BODY, 403 {error:"forbidden"}, 400 {error:"bad_…"}.
 // Logs bevatten nooit tokens, geheimen of e-mailadressen.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { applyCors, extraOrigins } from "../_shared/cors.ts";
 import { BANNED_BODY, bannedUntilActive, isBanError } from "../_shared/ban.ts";
 import { openJsonField, sealJsonField, unseal } from "../_shared/sealed.ts";
 import { profilesOrEmpty } from "../_shared/profiles_store.ts";
@@ -59,7 +60,7 @@ const BATCH = Math.max(10, Math.min(500, Number(env("PUSH_BATCH") ?? 200) || 200
 const CONCURRENCY = 20;
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  // build 235: geen "*" meer; Access-Control-Allow-Origin per aanvraag in de omhulling van Deno.serve (_shared/cors.ts)
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
@@ -444,7 +445,7 @@ async function handle(req: Request, body: Record<string, unknown>): Promise<Resp
 }
 
 const MAX_BODY = 64 * 1024;
-Deno.serve(async (req) => {
+async function serve(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "too_large" }, 413);
@@ -461,4 +462,6 @@ Deno.serve(async (req) => {
     console.error("push", String(body.action ?? ""), e instanceof Error ? e.message : e);
     return json({ error: "server_error" }, 500);
   }
-});
+}
+const CORS_EXTRA = extraOrigins(Deno.env.get("BINGR_CORS_EXTRA"));
+Deno.serve(async (req) => applyCors(req, await serve(req), CORS_EXTRA));
