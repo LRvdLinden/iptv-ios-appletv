@@ -1207,7 +1207,9 @@ final class PlaylistService: ObservableObject {
     func foreignEPG(_ c: Channel) async -> [EPGProgram] {
         guard let sid = c.sourceID, let other = source(for: sid) else { return [] }
         let key = c.epgID ?? c.id
-        if let cached = foreignEPGCache[sid] { return cached[key] ?? cached[c.id] ?? [] }
+        // build 235: de gids van een andere server maximaal 15 minuten in het geheugen houden
+        if let cached = foreignEPGCache[sid], Cache235.isFresh(at: foreignEPGAt, now: Date(), ttl: 900) { return cached[key] ?? cached[c.id] ?? [] }
+        foreignEPGCache = [:]
         if other.kind == .stalker {
             let st: StalkerClient
             if let x = foreignStalker[sid] { st = x } else {
@@ -1227,9 +1229,11 @@ final class PlaylistService: ObservableObject {
         }
         epg = Library.sortedEPG(epg)
         foreignEPGCache = [sid: epg]   // één server tegelijk in het geheugen
+        foreignEPGAt = Date()
         return epg[key] ?? epg[c.id] ?? []
     }
     private var foreignEPGCache: [UUID: [String: [EPGProgram]]] = [:]
+    private var foreignEPGAt = Date.distantPast
 
     func shortEPG(_ c: Channel) async -> [EPGProgram] {
         if c.sourceID != nil, c.sourceID != source?.id { return await foreignEPG(c) }

@@ -195,12 +195,13 @@ struct ProfileMenuButton<MenuLabel: View>: View {
 /// Ronde avatar als afbeelding, voor in een (systeem)menu: daar passen alleen `Image`s.
 @MainActor
 enum ProfileMenuImage {
-    private static var cache: [String: Image] = [:]
+    /// Build 235: begrensd (LRU); de sleutel verandert bij elke nieuwe foto of kleur, dus oude plaatjes vallen vanzelf weg
+    private static var cache = LRU235<String, Image>(capacity: 32)
 
     static func image(for p: ViewerProfile, store: CloudStore) -> Image {
         let photo = store.photos[p.id]
         let key = "\(p.id.uuidString)|\(p.avatar.symbol)|\(p.avatar.colorIndex)|\(photo?.count ?? 0)"
-        if let hit = cache[key] { return hit }
+        if let hit = cache.get(key) { return hit }
         let view = ZStack {
             Circle().fill(p.avatar.gradient)
             if let photo, let img = UIImage(data: photo) {
@@ -220,7 +221,7 @@ enum ProfileMenuImage {
         guard let ui = r.uiImage else { return Image(systemName: "person.crop.circle") }
         let img = Image(uiImage: ui.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
         #endif
-        cache[key] = img
+        cache.set(key, img)
         return img
     }
 }

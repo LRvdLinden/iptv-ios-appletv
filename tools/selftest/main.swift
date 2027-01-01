@@ -5530,5 +5530,49 @@ do {
     check(Gzip235.isGzip(plain) && !Gzip235.isGzip(Array("<?xml version=".utf8)), "235: gzip herkennen aan de magic")
 }
 
+// build 235: begrensde cache (LRU)
+do {
+    var c = LRU235<String, Int>(capacity: 3)
+    c.set("a", 1); c.set("b", 2); c.set("c", 3)
+    eq(c.count, 3, "235: LRU vol")
+    c.set("d", 4)
+    eq(c.count, 3, "235: LRU blijft op de capaciteit")
+    check(c.peek("a") == nil, "235: LRU: oudste eruit")
+    eq(c.keys, ["b", "c", "d"], "235: LRU volgorde oudste eerst")
+    eq(c.get("b"), 2, "235: LRU get geeft de waarde")
+    eq(c.keys, ["c", "d", "b"], "235: LRU get maakt recent")
+    c.set("e", 5)
+    check(c.peek("c") == nil && c.peek("b") == 2, "235: na get van b valt c eruit, niet b")
+    c.set("d", 40)
+    eq(c.peek("d"), 40, "235: LRU overschrijven")
+    eq(c.keys.last, "d", "235: LRU overschrijven maakt recent")
+    eq(c.count, 3, "235: LRU overschrijven verandert het aantal niet")
+    let before = c.keys
+    _ = c.peek("b")
+    eq(c.keys, before, "235: LRU peek wijzigt de volgorde niet")
+    c.remove("b")
+    check(!c.contains("b"), "235: LRU remove")
+    c.remove("bestaat-niet")
+    eq(c.count, 2, "235: LRU remove van onbekende sleutel doet niets")
+    c.removeAll()
+    eq(c.count, 0, "235: LRU leeg")
+    check(c.keys.isEmpty, "235: LRU leeg: geen sleutels")
+    var one = LRU235<Int, Int>(capacity: 0)
+    one.set(1, 1); one.set(2, 2)
+    eq(one.count, 1, "235: capaciteit 0 wordt 1")
+    check(one.peek(1) == nil && one.peek(2) == 2, "235: capaciteit 1 houdt de nieuwste")
+    var big = LRU235<Int, Int>(capacity: 200)
+    for i in 0..<10_000 { big.set(i, i) }
+    eq(big.count, 200, "235: 10.000 inserts blijven op 200")
+    check(big.peek(9_999) == 9_999 && big.peek(9_799) == nil && big.peek(9_800) == 9_800, "235: de laatste 200 blijven staan")
+}
+do {
+    let t = Date(timeIntervalSince1970: 1_000)
+    check(Cache235.isFresh(at: t, now: Date(timeIntervalSince1970: 1_899), ttl: 900), "235: net binnen de ttl")
+    check(!Cache235.isFresh(at: t, now: Date(timeIntervalSince1970: 1_900), ttl: 900), "235: op de ttl is verlopen")
+    check(!Cache235.isFresh(at: Date.distantPast, now: t, ttl: 900), "235: nooit gevuld = niet vers")
+    check(!Cache235.isFresh(at: Date(timeIntervalSince1970: 2_000), now: t, ttl: 900), "235: tijd in de toekomst = niet vers")
+}
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

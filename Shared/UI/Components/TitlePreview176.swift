@@ -34,12 +34,13 @@ enum TitlePreview176 {
     }
 
     /// Trailer van een titel (YouTube-id), onthouden per titel; eerst de lichte metadata (Trakt), dan TMDB.
-    private static var cache: [String: String] = [:]
-    private static var missing: Set<String> = []
+    /// Build 235: begrensd (LRU), anders groeit dit tijdens een lange sessie met elke bekeken titel
+    private static var cache = LRU235<String, String>(capacity: 300)
+    private static var missing = LRU235<String, Bool>(capacity: 600)
 
     static func trailerID(_ t: DetailTarget) async -> String? {
         let key = (t.sourceID?.uuidString ?? "") + "|" + t.id
-        if let c = cache[key] { return c }
+        if let c = cache.get(key) { return c }
         if missing.contains(key) { return nil }
         let meta = MetadataService.shared
         var id: String?
@@ -56,8 +57,8 @@ enum TitlePreview176 {
             id = await TMDB.details(imdb: imdb, tmdbID: tmdb, title: ContentLanguage.searchTitle(title), year: year,
                                     isShow: show)?.trailer
         }
-        guard let safe = Trailer.safeID(id) else { missing.insert(key); return nil }
-        cache[key] = safe
+        guard let safe = Trailer.safeID(id) else { missing.set(key, true); return nil }
+        cache.set(key, safe)
         return safe
     }
 

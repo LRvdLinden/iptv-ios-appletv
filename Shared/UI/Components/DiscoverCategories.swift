@@ -96,7 +96,8 @@ struct DiscoverCategoryTile: View {
     @State private var logoColor: UInt32?
 
     private static let colorLock = NSLock()
-    nonisolated(unsafe) private static var colorCache: [URL: UInt32] = [:]
+    /// Build 235: begrensd (LRU)
+    nonisolated(unsafe) private static var colorCache = LRU235<URL, UInt32>(capacity: 200)
 
     var body: some View {
         GeometryReader { g in
@@ -153,11 +154,11 @@ struct DiscoverCategoryTile: View {
     /// Merkkleur uit het logo (gemiddelde van de verzadigde pixels op 12×12), één keer per logo
     private func loadLogoColor() async {
         guard let url = logo?.url else { logoColor = nil; return }
-        if let c = Self.colorLock.withLock({ Self.colorCache[url] }) { logoColor = c; return }
+        if let c = Self.colorLock.withLock({ Self.colorCache.get(url) }) { logoColor = c; return }
         guard let img = await ImagePipeline.shared.load(url, maxPixel: 300) else { return }
         let c = await Task.detached(priority: .utility) { Self.dominant(img) }.value
         guard let c else { return }
-        Self.colorLock.withLock { Self.colorCache[url] = c }
+        Self.colorLock.withLock { Self.colorCache.set(url, c) }
         logoColor = c
     }
 
