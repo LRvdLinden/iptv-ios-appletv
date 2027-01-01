@@ -1009,7 +1009,7 @@ struct PlayerScreen: View {
     /// Wat er nu op de zender is (volgens de gids)
     private var currentProgram: EPGProgram? {
         guard player.isLive, let cid = player.item.channelID,
-              let c = playlists.library.channels.first(where: { $0.id == cid }) else { return nil }
+              let c = playlists.channel(id: cid) else { return nil }
         return playlists.library.nowPlaying(c)
     }
 
@@ -1026,7 +1026,7 @@ struct PlayerScreen: View {
 
     /// Eén tik terug naar de vorige zender (en weer terug)
     private func previousChannel() {
-        guard let id = prevChannel.previous, let c = playlists.library.channels.first(where: { $0.id == id }) else { return }
+        guard let id = prevChannel.previous, let c = playlists.channel(id: id) else { return }
         still.interaction()
         zapTask?.cancel()
         zapTarget = nil
@@ -1491,7 +1491,7 @@ struct PlayerScreen: View {
     }
 
     private func openMultiview() {
-        let current = playlists.library.channels.first { $0.id == player.item.channelID }
+        let current = player.item.channelID.flatMap { playlists.channel(id: $0) }
         let zap = app.liveZapList
         close()
         Task { @MainActor in
@@ -1516,7 +1516,7 @@ struct PlayerScreen: View {
         let pl = playlists
         let p = player
         LiveTVActivity179.shared.sync(player: player) {
-            guard let cid = p.item.channelID, let c = pl.library.channels.first(where: { $0.id == cid }) else { return nil }
+            guard let cid = p.item.channelID, let c = pl.channel(id: cid) else { return nil }
             let list = pl.library.upcoming(c, count: 2)
             let now = pl.library.nowPlaying(c)
             let next = list.first { $0.start >= (now?.end ?? Date()) }
@@ -1577,7 +1577,7 @@ struct PlayerScreen: View {
         }
         session.titleProvider = {
             var it = p.item
-            if it.type == .live, let cid = it.channelID, let c = pl.library.channels.first(where: { $0.id == cid }),
+            if it.type == .live, let cid = it.channelID, let c = pl.channel(id: cid),
                let now = pl.library.nowPlaying(c) {
                 it.subtitle = now.title
             }
