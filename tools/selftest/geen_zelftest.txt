@@ -9,3 +9,8 @@ Shared/Player/Build208Busy.swift netwerk en SwiftUI (de logica staat in Build208
 Shared/UI/Screens/Build176Views.swift SwiftUI-weergave
 Shared/Providers/Build235Gunzip.swift gebruikt Compression (alleen Apple) en bestanden; de kopverwerking staat in Build235Gzip.swift
 Shared/UI/Build235Scaled.swift SwiftUI-weergave (de berekening staat in Build235Scale.swift)
+Shared/Account/Build235Store.swift opslag in UserDefaults en App Group; de logica staat in Build235.swift
+Shared/Platform/Build235Siri.swift App Intents (alleen Apple-frameworks)
+Shared/Player/Build235Shared.swift hangt af van app-typen (zenders, widgets en Top Shelf); de logica staat in Build235.swift
+Shared/Providers/Build235Apply.swift hangt af van app-typen (PlaylistService); de berekening staat in Build235.swift
+Shared/UI/Screens/Build235Views.swift SwiftUI-weergave

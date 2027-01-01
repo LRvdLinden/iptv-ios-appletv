@@ -4,6 +4,84 @@ Alle versies van Bingr voor iPhone, iPad, Apple TV en Mac, plus de website en de
 
 Per versie (met het nieuwste buildnummer van die versie), ingedeeld per apparaatsoort: **Nieuw**, **Verbeterd** en **Opgelost**.
 
+## Versie 1.1.13 · Build 235
+_1 januari 2027_
+
+### iOS en iPadOS
+
+**Verbeterd**
+
+- Tekst in lijsten en detailschermen schaalt mee met de tekstgrootte van je iPhone of iPad, en meer knoppen hebben een label voor VoiceOver.
+
+### iOS, iPadOS en macOS
+
+**Nieuw**
+
+- Widgets "Verder kijken" en "Favoriete zenders".
+- Siri en Opdrachten: zet een zender aan of ga verder met kijken.
+
+### iOS, iPadOS, tvOS en macOS
+
+**Nieuw**
+
+- Schakelaar "Favorieten bovenaan" in de zenderlijst.
+
+**Verbeterd**
+
+- Een grote programmagids (EPG) gebruikt veel minder geheugen bij het laden, zodat Apple TV de app niet meer afsluit. Ook zijn enkele geheugens begrensd en wisselt de speler sneller van zender in grote lijsten.
+
+### iOS, iPadOS, macOS, Android en Android TV
+
+**Nieuw**
+
+- Herinnering 7 dagen en 1 dag voor het einde van je IPTV-abonnement (voor servers die een einddatum doorgeven), met een schakelaar in de instellingen.
+
+### iOS, iPadOS, tvOS, macOS, Android en Android TV
+
+**Nieuw**
+
+- EPG-tijdverschuiving per zender of groep, voor als de tv-gids een uur of zo afwijkt. Terugkijken volgt de gecorrigeerde tijden.
+- Dubbele zenders invouwen in de lijst: zenders met dezelfde gids-id of naam en kwaliteit staan één keer, de andere bronnen zitten in het zendermenu. Staat standaard uit.
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV en Website
+
+**Verbeterd**
+
+- Zit je IPTV-aanbieder tegen zijn verbindingslimiet, dan probeert Bingr het zelf nog drie keer opnieuw terwijl de verbinding wordt vrijgegeven.
+
+### iOS, iPadOS, tvOS, macOS, Android, Android TV, Website en Server
+
+**Opgelost**
+
+- Een stream blijft niet meer bezet nadat je stopt: de app meldt zich altijd af, ook bij een wegvallende verbinding of een fout. Een vastgelopen apparaat geeft zijn plek sneller vrij, zodat je niet ten onrechte "geen vrije plekken" ziet.
+
+### tvOS
+
+**Nieuw**
+
+- "Verder kijken" op de Top Shelf van Apple TV.
+
+### Website
+
+**Nieuw**
+
+- Bediening vergrendelen in de webspeler: ontgrendelen door de knop een seconde ingedrukt te houden.
+
+**Verbeterd**
+
+- Films en series hervatten stil op de laatste plek na een netwerkfout, OpenSubtitles bewaart je wachtwoord niet meer en de speler werkt beter met toetsenbord en schermlezer.
+- De vergelijkingspagina zegt nu dat Multiview voor de apps geldt en niet voor de webspeler.
+
+### Server
+
+**Verbeterd**
+
+- Minder dubbele pushmeldingen.
+
+**Opgelost**
+
+- Synchronisatie van Mijn lijst en BingrTV-keuzes verliest geen wijzigingen meer als je tegelijk op meerdere apparaten werkt.
+
 ## Versie 1.1.12 · Build 234
 _29 december 2026_
 
