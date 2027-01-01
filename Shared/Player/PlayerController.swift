@@ -25,6 +25,10 @@ final class PlayerController: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var errorText: String?
     @Published private(set) var reconnecting = false
+    /// Build 235: tekst bij het wachten op de IPTV-aanbieder ("Je aanbieder geeft de verbinding vrij…"); nil = gewoon "Opnieuw verbinden…"
+    @Published private(set) var providerWait: String?
+    /// Build 235: hoeveel keer er al opnieuw geprobeerd is nadat de aanbieder "vol" meldde (`ProviderRetry235`)
+    private var providerRetries = 0
     /// Hoeveel seconden achter live (timeshift)
     @Published private(set) var behindLive: Double = 0
     @Published private(set) var subtitleText: String?
@@ -227,6 +231,7 @@ final class PlayerController: ObservableObject {
         timeshiftStart = nil; behindLive = 0; pausedAt = nil
         attempts = 0; reconnecting = false; errorText = nil; isBuffering = true
         hadPicture = false; outageSince = nil   // build 179
+        providerRetries = 0; providerWait = nil   // build 235
         dismissed = false
         backgroundResume = nil; pauseWhenReady = false
         triedOtherEngine = false; reloadPending = false; lastGoodPosition = 0
@@ -251,6 +256,7 @@ final class PlayerController: ObservableObject {
         attempts = 0; reconnecting = false; errorText = nil; isBuffering = true
         triedOtherEngine = false; reloadPending = false; stallSince = nil
         outageSince = nil   // build 179
+        providerRetries = 0; providerWait = nil   // build 235
     }
 
     /// Andere speler (VLC ↔ Apple) op dezelfde positie.
@@ -278,6 +284,7 @@ final class PlayerController: ObservableObject {
     func start(url: URL, forceApple: Bool? = nil) {
         self.url = url
         errorText = nil; didScrobbleStart = false; stallSince = nil; reloadPending = false; stableTicks = 0
+        providerWait = nil   // build 235
         tracksApplied = false; playingTicks = 0
         markLoaded()   // build 179
         stallTracker = StallTracker()
@@ -474,7 +481,7 @@ final class PlayerController: ObservableObject {
                 if let s = stallSince, Date().timeIntervalSince(s) > 15 { noteStop(.timeout); reconnect(reason: nil) }
             } else if st == .playing {
                 stableTicks += 1
-                if Double(stableTicks) * 0.5 > Stream179.stableSeconds { attempts = 0; outageSince = nil }   // 10 seconden stabiel aan het spelen
+                if Double(stableTicks) * 0.5 > Stream179.stableSeconds { attempts = 0; outageSince = nil; providerRetries = 0 }   // 10 seconden stabiel aan het spelen
                 stallSince = nil; reconnecting = false
             }
         }
@@ -692,6 +699,9 @@ final class PlayerController: ObservableObject {
         reconnecting = false
         stallSince = nil
         sw179GaveUp()   // build 179
+        // build 235: we zijn al bezig met de herpogingen voor de limiet van de aanbieder: niet opnieuw naar een andere
+        // bron of server schakelen, maar de aanbiederscontrole opnieuw doen
+        if providerRetries > 0 { presentGiveUpError(url: url); return }
         if onGiveUp?() == true {
             // het spelerscherm schakelt over (start() zet dit terug); intussen niet opnieuw ingrijpen
             reloadPending = true; reconnecting = true
@@ -706,19 +716,54 @@ final class PlayerController: ObservableObject {
         guard let url = url ?? self.url else { return }
         reloadPending = false; reconnecting = false
         let generic = L("This stream can't be played right now.")
-        errorText = generic
-        isBuffering = false
+        // build 235: midden in de herpogingen voor de aanbiederslimiet geen foutscherm laten knipperen
+        let retrying = providerRetries > 0 && !url.isFileURL && providerLimitCheck != nil
+        if retrying { reconnecting = true; isBuffering = true } else { errorText = generic; isBuffering = false; providerWait = nil }
         // de stream echt stoppen (niet pauzeren): anders blijft de verbinding met de provider open (VLC probeert
         // zelfs opnieuw te verbinden) en telt hij daar mee terwijl je de foutmelding ziet. "Opnieuw" laadt hem opnieuw.
         engine.stop()
         // provider vol (alle verbindingen in gebruik)? Dan die melding in plaats van de algemene fout
         if !url.isFileURL, let check = providerLimitCheck {
             Task { @MainActor [weak self] in
-                guard let m = await check(), let self, !self.stopped, self.url == url, self.errorText == generic else { return }
+                let m = await check()
+                guard let self, !self.stopped, self.url == url, self.errorText == (retrying ? nil : generic) else { return }
+                guard let m else {
+                    // niet (meer) vol volgens de aanbieder: de gewone foutmelding
+                    if retrying { self.reconnecting = false; self.isBuffering = false; self.providerWait = nil; self.errorText = generic }
+                    return
+                }
+                // build 235: de aanbieder geeft een net gesloten verbinding vaak pas na een tijdje vrij: eerst 2-3 keer
+                // opnieuw proberen (na 5, 10 en 15 s) met een melding, vóór de definitieve foutmelding
+                if let wait = ProviderRetry235.nextDelay(retriesDone: self.providerRetries) {
+                    self.retryAfterProviderLimit(url: url, delay: wait)
+                    return
+                }
+                self.reconnecting = false; self.isBuffering = false; self.providerWait = nil
                 self.errorText = m
                 // build 208: het scherm zoekt dan dezelfde titel op een andere server (of meldt "Alle streams bezet")
                 self.onProviderBusy?()
             }
+        }
+    }
+
+    /// Build 235: de aanbieder zit vol. De verbinding van deze speler is al echt dicht (`engine.stop()` hierboven); na
+    /// `delay` seconden opnieuw proberen. Stopt of sluit de speler intussen, dan vervalt dit (`loadEpoch`).
+    private func retryAfterProviderLimit(url: URL, delay: TimeInterval) {
+        providerRetries += 1
+        errorText = nil
+        isBuffering = true
+        reconnecting = true
+        reloadPending = true
+        providerWait = L("Your provider is releasing the connection…")
+        engine.stop()   // zeker weten dat er geen verbinding van deze speler openstaat
+        loadEpoch += 1
+        let epoch = loadEpoch
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard let self, epoch == self.loadEpoch, !self.stopped, !self.dismissed, self.url == url else { return }
+            self.reloadPending = false
+            self.providerWait = nil
+            self.start(url: url)
         }
     }
 
@@ -815,7 +860,7 @@ final class PlayerController: ObservableObject {
     func halt() {
         timer?.invalidate(); timer = nil
         // build 179 (X2): een herlaadpoging die nog gepland stond mag de stilgezette speler niet opnieuw openen
-        loadEpoch += 1; reloadPending = false; reconnecting = false
+        loadEpoch += 1; reloadPending = false; reconnecting = false; providerWait = nil   // build 235
         keepEngine = true
         engine.stop()
         releaseAwake()
@@ -856,6 +901,7 @@ final class PlayerController: ObservableObject {
         guard !stopped else { return }
         stopped = true
         loadEpoch += 1   // build 179
+        providerWait = nil   // build 235
         startWatch?.cancel(); subtitleCheck?.cancel()
         backgroundResume = nil
         #if os(tvOS)

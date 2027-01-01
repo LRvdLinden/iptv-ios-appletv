@@ -174,7 +174,7 @@ struct PlayerScreen: View {
             if (player.isBuffering || player.reconnecting) && player.errorText == nil {
                 VStack(spacing: 10) {
                     ProgressView().tint(.white).scaleEffect(tvScaled(1.6))
-                    if player.reconnecting { Text(L("Reconnecting…")).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary) }
+                    if player.reconnecting { Text(player.providerWait ?? L("Reconnecting…")).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
                 }
                 .padding(.bottom, videoBottom179)
             }

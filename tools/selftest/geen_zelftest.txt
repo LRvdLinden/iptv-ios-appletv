@@ -1,0 +1,9 @@
+# Build*.swift-bestanden die bewust NIET in de zelftest zitten (tools/check_selftest_list.py, CI).
+# Formaat: <pad> <reden>. Pure logica hoort in de zelftestlijst van .github/workflows/build.yml, niet hier.
+Shared/Account/Build179App.swift gebruikt Combine en BackgroundTasks (app-diensten)
+Shared/Account/Build179Services.swift gebruikt Combine en schijfcache (app-diensten)
+Shared/Account/Build225Hash.swift gebruikt CryptoKit en achtergrondtaken
+Shared/Account/Build225Log.swift diagnoselog met UserDefaults (geen pure logica)
+Shared/Player/Build179Player.swift SwiftUI-weergave
+Shared/Player/Build208Busy.swift netwerk en SwiftUI (de logica staat in Build208.swift)
+Shared/UI/Screens/Build176Views.swift SwiftUI-weergave
