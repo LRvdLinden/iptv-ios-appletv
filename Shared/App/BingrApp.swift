@@ -231,6 +231,11 @@ final class AppState: ObservableObject {
         // build 171: eigen crashrapporten (MetricKit en NSException), versturen bij de start
         CrashReporter.shared.start()
         RadioPlayer.shared.service = playlists   // build 171: radio (ook CarPlay)
+        // build 235: widgets, Top Shelf en Siri (gegevens in de App Group), herinneringen voor het einde van het abonnement
+        Build235Bridge.shared.start(playlists: playlists)
+        #if !os(tvOS)
+        Build235ExpiryCenter.shared.start()
+        #endif
         // build 174: CarPlay, de widget of de Live Activity start radio terwijl de app nog niet open was: de server van het
         // laatst gekozen profiel laden (uit de bewaarde lijst; een kinderprofiel krijgt alleen toegestane zenders)
         RadioPlayer.shared.ensureLoaded = { [weak self] in
@@ -712,6 +717,10 @@ struct RootView: View {
             app.playing = nil
             app.showMultiview = false
             app.pendingTitleLink = link
+        case let .resume(key):
+            // build 235: Verder kijken (widget, Top Shelf, Siri)
+            let pl = playlists
+            Task { await Build235Resume.run(key: key, app: app, playlists: pl) }
         case let .bingrTV(id):
             app.playing = nil
             app.showMultiview = false

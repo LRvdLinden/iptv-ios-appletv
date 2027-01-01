@@ -40,6 +40,8 @@ final class PushService: NSObject, ObservableObject {
         case support(Int?)
         /// Build 227: BingrTV-serie uit een link (`bingr://bingrtv?id=`, `https://bingr.online/titel/?btv=`): uuid
         case bingrTV(String)
+        /// Build 235: "Verder kijken" uit een widget, de Top Shelf of Siri (`bingr://continue[?key=]`)
+        case resume(String?)
     }
 
     @Published private(set) var status: SystemStatus = .unknown
@@ -503,6 +505,9 @@ final class PushService: NSObject, ObservableObject {
         case "title", "titel":
             guard let link = TitleLink.parse(deeplink) else { return false }
             pendingRoute = .title(link)
+            return true
+        case "continue":
+            pendingRoute = .resume(Build235Shared.parseContinue(deeplink).key)
             return true
         case "live":
             guard let ch = q("channel"), !ch.isEmpty else { return false }

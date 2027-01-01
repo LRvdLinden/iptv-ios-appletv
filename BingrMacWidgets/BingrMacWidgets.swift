@@ -8,5 +8,8 @@ import WidgetKit
 struct BingrMacWidgets: WidgetBundle {
     var body: some Widget {
         RadioWidget()
+        // build 235: widgets Verder kijken en Favoriete zenders
+        ContinueWidget235()
+        FavoritesWidget235()
     }
 }

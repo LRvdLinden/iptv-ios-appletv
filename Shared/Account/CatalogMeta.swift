@@ -97,6 +97,11 @@ enum CatalogNorm {
 
     static func epg(_ s: String?) -> String? {
         guard let t = s?.trimmingCharacters(in: .whitespaces).lowercased(), !t.isEmpty else { return nil }
+        // build 235: een verschoven gids-sleutel ("npo1.nl#shift+60") is dezelfde zender als "npo1.nl"
+        if let r = t.range(of: "#shift", options: .backwards) {
+            let b = String(t[..<r.lowerBound])
+            return b.isEmpty ? nil : b
+        }
         return t
     }
 

@@ -101,7 +101,8 @@ enum M3UParser {
                                             catchupDays: catchup.days,
                                             radio: Radio171.isRadio(m3uAttributes: e.attrs) ? true : nil,
                                             catchupType: catchup.days > 0 ? catchup.type : nil,
-                                            catchupSource: catchup.days > 0 ? catchup.source : nil))
+                                            catchupSource: catchup.days > 0 ? catchup.source : nil,
+                                            tvgShift: Build235.Shift.parseTVG(e.attrs["tvg-shift"])))
             }
         }
         lib.series = seriesOrder.compactMap { seriesMap[$0] }.map {

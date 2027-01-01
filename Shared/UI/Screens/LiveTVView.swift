@@ -33,6 +33,10 @@ struct LiveTVView: View {
     @State private var prompt: CrossServer.Prompt?
     @State private var collecting: CollectionTarget?
     @State private var offsetFor: Channel?
+    /// Build 235: EPG-tijdverschuiving (zender of groep), instellingen van de lijst en de ingevouwen dubbele zenders
+    @State private var shiftFor: EPGShiftTarget235?
+    @ObservedObject private var prefs235 = Build235Store.shared
+    @State private var foldAlts: [String: [Channel]] = [:]
     /// Voor welke lijstversie groepen en evenementen klaar zijn (niet bij elke terugkeer naar Live TV opnieuw)
     @State private var groupsVersion = -1
     /// Build 146: einde van het laatste programma in de gids (nil = geen gids) en of de melding weggeklikt is
@@ -114,6 +118,16 @@ struct LiveTVView: View {
         let collection: BingrCollection?
         /// Build 128: zenders van andere servers (favorieten/recent)
         var foreign: [Channel] = []
+        /// Build 235: favorieten bovenaan (de zender-id's; leeg = uit) en dubbele zenders invouwen
+        var favoritesOnTop: Set<String> = []
+        var fold = false
+    }
+
+    /// Build 235: alleen in de gewone lijsten (alle zenders, een groep, terugkijken), niet bij zoeken, favorieten, recent,
+    /// evenementen, BingrTV of een collectie
+    private var arrangeApplies235: Bool {
+        !searching && group != Self.favKey && group != Self.recentKey && group != Self.eventsKey && group != Self.bingrTVKey
+            && collection(for: group) == nil
     }
 
     private var listKey: ListKey {
@@ -131,7 +145,9 @@ struct LiveTVView: View {
                        favorites: !searching && group == Self.favKey ? Set(ids(store.favorites)) : [],
                        recent: !searching && group == Self.recentKey ? ids(store.recentChannels) : [],
                        collection: searching ? nil : collection(for: group),
-                       foreign: searching ? [] : foreignChannels)
+                       foreign: searching ? [] : foreignChannels,
+                       favoritesOnTop: arrangeApplies235 && prefs235.favoritesFirst ? Set(ids(store.favorites)) : [],
+                       fold: arrangeApplies235 && prefs235.foldDuplicates)
     }
 
     /// Build 128: favorieten (op volgorde van toevoegen) of recente zenders van andere servers
@@ -250,6 +266,18 @@ struct LiveTVView: View {
             }
             result2 = CrossServer.dedupe(uniqueByID(result2), identity: CrossServer.identity)
         }
+        // build 235: favorieten bovenaan en dubbele zenders invouwen
+        var folds: [String: [Channel]] = [:]
+        if !key.favoritesOnTop.isEmpty {
+            let top = key.favoritesOnTop
+            result2 = Build235.Arrange.favoritesFirst(result2, isFavorite: { top.contains($0.id) })
+        }
+        if key.fold {
+            let f = Build235.Arrange.fold(result2, input: { Build235.Arrange.FoldInput(id: $0.id, name: $0.name, epg: $0.epgID) })
+            result2 = f.kept
+            folds = f.alternatives
+        }
+        if folds != foldAlts { foldAlts = folds }
         if result2 != shown { shown = result2 }
         shownKey = key
     }
@@ -279,6 +307,7 @@ struct LiveTVView: View {
         .sheet(item: $program) { t in ProgramSheet(channel: t.channel, program: t.p) }
         .sheet(item: $collecting) { AddToCollectionSheet(target: $0) }
         .sheet(item: $offsetFor) { CatchupOffsetSheet(channel: $0) }
+        .sheet(item: $shiftFor) { EPGShiftSheet235(target: $0) }   // build 235
         #if os(tvOS)
         .fullScreenCover(isPresented: $showRadio) { RadioView() }
         #else
@@ -400,6 +429,13 @@ struct LiveTVView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Build 235: "EPG-tijdverschuiving voor deze categorie" in het menu (alleen bij een echte categorie)
+    private var groupShiftAction235: (() -> Void)? {
+        guard !searching, arrangeApplies235, group != Self.allKey else { return nil }
+        let g = group
+        return { menuAction = { shiftFor = EPGShiftTarget235(kind: .group(g)) } }
+    }
+
     private var guideMenu: some View {
         GuideMenu197(groups: groups.map { GuideMenuItem197(id: $0, title: pickerTitle($0), icon: groupIcon($0), logo: $0 == Self.bingrTVKey) },
                      selected: searching ? nil : group,
@@ -411,7 +447,8 @@ struct LiveTVView: View {
                      pickGroup: { g in group = g; filterText = ""; searchOpen = false },
                      setGrid: { on in withAnimation { mode = on ? .grid : .list } },
                      openRadio: { menuAction = { showRadio = true } },
-                     openMultiview: { menuAction = { app.openMultiview(start: Array(visibleChannels.prefix(1)), candidates: visibleChannels) } })
+                     openMultiview: { menuAction = { app.openMultiview(start: Array(visibleChannels.prefix(1)), candidates: visibleChannels) } },
+                     openGroupShift: groupShiftAction235)
     }
 
     #if os(tvOS)
@@ -587,7 +624,7 @@ struct LiveTVView: View {
                             } else {
                                 // gids per zender op begintijd: binair zoeken, geen lus door alle programma's per rij
                                 ChannelRow(channel: c, now: lib.nowPlaying(c), next: lib.upcoming(c, count: 2).dropFirst().first,
-                                           favorite: store.isFavorite(c.sourceID ?? pid, c.id))
+                                           favorite: store.isFavorite(c.sourceID ?? pid, c.id), more: foldAlts[c.id]?.count ?? 0)
                             }
                         }
                         #if os(tvOS)
@@ -625,6 +662,21 @@ struct LiveTVView: View {
         if c.catchupDays > 0 {
             Button { offsetFor = c } label: {
                 Label(L("Catch-up offset…"), systemImage: "clock.badge.questionmark")
+            }
+        }
+        // build 235: EPG-tijdverschuiving voor deze zender en (als de zender in een groep staat) voor de groep
+        Button { shiftFor = EPGShiftTarget235(kind: .channel(c)) } label: {
+            Label(L("EPG time shift…"), systemImage: "clock.arrow.2.circlepath")
+        }
+        if !searching, group != Self.allKey, arrangeApplies235 {
+            Button { shiftFor = EPGShiftTarget235(kind: .group(group)) } label: {
+                Label(L("EPG time shift for this category…"), systemImage: "clock.arrow.2.circlepath")
+            }
+        }
+        // build 235: ingevouwde dubbele zenders
+        ForEach(foldAlts[c.id] ?? []) { a in
+            Button { play(a) } label: {
+                Label(L("Alternative: %@", a.name), systemImage: "rectangle.stack")
             }
         }
         Button { app.openMultiview(start: [c], candidates: list) } label: {
@@ -823,6 +875,8 @@ private struct ChannelRow: View {
     let now: EPGProgram?
     let next: EPGProgram?
     let favorite: Bool
+    /// Build 235: aantal ingevouwen alternatieve bronnen
+    var more = 0
 
     var body: some View {
         HStack(spacing: tvScaled(12)) {
@@ -841,6 +895,11 @@ private struct ChannelRow: View {
                     Text(channel.name).scaledFont(tvScaled(15), weight: .semibold).lineLimit(1)
                     if favorite { Image(systemName: "star.fill").font(.system(size: tvScaled(10))).foregroundStyle(Theme.imdb) }
                     if channel.catchupDays > 0 { Image(systemName: "clock.arrow.circlepath").font(.system(size: tvScaled(10))).foregroundStyle(Theme.secondary) }
+                    if more > 0 {
+                        Text("+\(more)").font(.system(size: tvScaled(10), weight: .bold)).foregroundStyle(Theme.secondary)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(Color.white.opacity(0.15), in: Capsule())
+                    }
                 }
                 if let now {
                     Text("\(TimeText.short(now.start))  \(CategoryName.display(now.title))")

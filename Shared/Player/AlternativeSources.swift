@@ -84,13 +84,13 @@ enum AlternativeSources {
         // build 130: met het filter van het profiel per server (kinderslot, leeftijd, verborgen categorieën)
         let filters = Dictionary(uniqueKeysWithValues: others.map { ($0.id, playlists.context(for: $0)) })
         let currentChannels = lib.channels
-        let epg = ch.epgID?.lowercased().trimmingCharacters(in: .whitespaces)
+        let epg = CatalogNorm.epg(ch.epgID)   // build 235: ook een verschoven gids-sleutel
         let name = normalizedName(ch.name)
         return await Task.detached(priority: .userInitiated) {
             var hits: [AlternativeSource] = []
             func scan(_ p: PlaylistSource, _ list: [Channel], isCurrent: Bool) {
                 for c in list where !(isCurrent && c.id == ch.id) {
-                    let sameEPG = epg.map { !$0.isEmpty && c.epgID?.lowercased().trimmingCharacters(in: .whitespaces) == $0 } ?? false
+                    let sameEPG = epg.map { !$0.isEmpty && CatalogNorm.epg(c.epgID) == $0 } ?? false
                     guard sameEPG || (!name.isEmpty && normalizedName(c.name) == name) else { continue }
                     // een andere server via een MAC-portal kan alleen met een eigen sessie: overslaan
                     if !isCurrent && c.stalkerCmd != nil { continue }
