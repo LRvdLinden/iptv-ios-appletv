@@ -13,7 +13,7 @@ import sys
 import urllib.error
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(globals().get("__file__") or "supabase/migrations/run.py"))   # ook via stdin (python3 - < run.py)
 NAME = re.compile(r"^(\d{4})_([a-z0-9][a-z0-9_]*)\.sql$")
 
 
