@@ -15,6 +15,13 @@ for run in 1 2; do
   PGOPTIONS="$PGOPTIONS -c check_function_bodies=off" psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f supabase/schema.sql >/dev/null
   echo "schema.sql geladen (run $run): geen fouten"
 done
+# genummerde migraties (destructieve wijzigingen, supabase/migrations/README.md): nummering controleren en in volgorde draaien
+python3 supabase/migrations/run.py --check
+for m in supabase/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
+  [ -e "$m" ] || continue
+  { echo "begin;"; cat "$m"; echo "commit;"; } | psql -X -q -v ON_ERROR_STOP=1 -d "$db" >/dev/null
+  echo "$m: uitgevoerd"
+done
 for t in "$@"; do
   psql -X -q -v ON_ERROR_STOP=1 -o /dev/null -d "$db" -f "$t"
   echo "$t: alle controles geslaagd"
