@@ -33,7 +33,7 @@ import { Channels, type DeviceRow, type TokenStore } from "./channels.ts";
 import { adminNotify, type BeheerResult } from "./beheer.ts";
 import {
   checkLocalTexts, checkRegister, checkTarget, DEFAULT_TZ, GROUPS, localToUtc, validTz, MAX_ATTEMPTS, type MessageRow, parseReminders, RELEASE_WINDOW_MS, releaseKey, reminderDeadline, reminderDueFor, reminderKey,
-  reminderProfile, renderNotice, safeUrl, SPORT_AT_START_MS, sportLead, ttlFor,
+  reminderProfile, noticeMeta, renderNotice, safeUrl, SPORT_AT_START_MS, sportLead, ttlFor,
 } from "./logic.ts";
 
 const env = (k: string) => Deno.env.get(k);
@@ -58,6 +58,7 @@ const tokenStore: TokenStore = {
 const channels = new Channels(env, fetch, tokenStore);
 const BATCH = Math.max(10, Math.min(500, Number(env("PUSH_BATCH") ?? 200) || 200));
 const CONCURRENCY = 20;
+const FLUSH_EVERY = 25; // build 235: resultaten per 25 meldingen wegschrijven (zie runBatch)
 
 const cors = {
   // build 235: geen "*" meer; Access-Control-Allow-Origin per aanvraag in de omhulling van Deno.serve (_shared/cors.ts)
@@ -125,28 +126,42 @@ async function runBatch(messageId: number | null, t: Totals): Promise<number> {
     return { ...m, payload: { ...rest, ...((await openJsonField(sealed)) ?? {}) } };
   }));
   const msgs = new Map(msgRows.map((m) => [m.id, m]));
-  const results: { id: number; state: string; error?: string; tok?: string }[] = [];
+  type Result = { id: number; state: string; error?: string; tok?: string };
+  let results: Result[] = [];
   const now = Date.now();
+  // build 235: resultaten per FLUSH_EVERY verzonden meldingen wegschrijven (bingr_push_finish) in plaats van pas als de hele batch klaar
+  // is. Wordt de functie halverwege afgebroken (tijdslimiet), dan staan er anders tot 200 rijen op 'sending' terwijl hun melding al
+  // bezorgd is; na 3 minuten pakt bingr_push_claim ze opnieuw op en komt dezelfde melding dubbel aan.
+  let flushing: Promise<void> = Promise.resolve();
+  const flush = () => {
+    if (!results.length) return flushing;
+    const part = results; results = [];
+    flushing = flushing.then(async () => {
+      const { error: fe } = await admin.rpc("bingr_push_finish", { p_results: part });
+      if (fe) throw new Error(`finish: ${fe.message}`);
+    });
+    return flushing;
+  };
+  const record = (r: Result) => { results.push(r); if (results.length >= FLUSH_EVERY) void flush().catch(() => {}); };
   let i = 0;
   const worker = async () => {
     while (i < rows.length) {
       const r = rows[i++];
       const dev = r.device_ref != null ? devs.get(r.device_ref) : undefined;
       const msg = msgs.get(r.message_id);
-      if (!dev || !msg) { results.push({ id: r.id, state: "failed", error: "device_removed" }); t.failed++; continue; }
+      if (!dev || !msg) { record({ id: r.id, state: "failed", error: "device_removed" }); t.failed++; continue; }
       if (msg.kind === "reminder" && reminderDeadline(msg.payload) <= now) {
-        results.push({ id: r.id, state: "failed", error: "too_late" }); t.failed++; continue;
+        record({ id: r.id, state: "failed", error: "too_late" }); t.failed++; continue;
       }
-      const o = await channels.send(dev, renderNotice(msg, dev), ttlFor(msg, now));
-      if (o.state === "retry" && r.attempts < MAX_ATTEMPTS) { results.push({ id: r.id, state: "queued", error: o.error }); t.retry++; continue; }
+      const o = await channels.send(dev, renderNotice(msg, dev), ttlFor(msg, now), noticeMeta(msg));
+      if (o.state === "retry" && r.attempts < MAX_ATTEMPTS) { record({ id: r.id, state: "queued", error: o.error }); t.retry++; continue; }
       const state = o.state === "retry" ? "failed" : o.state;
-      results.push({ id: r.id, state, error: o.error, tok: state === "invalid" ? dev.token : undefined });
+      record({ id: r.id, state, error: o.error, tok: state === "invalid" ? dev.token : undefined });
       t[state]++;
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, rows.length) }, worker));
-  const { error: fe } = await admin.rpc("bingr_push_finish", { p_results: results });
-  if (fe) throw new Error(`finish: ${fe.message}`);
+  await flush(); // de rest; een fout in een eerdere flush komt hier ook naar boven
   t.claimed += rows.length;
   return rows.length;
 }

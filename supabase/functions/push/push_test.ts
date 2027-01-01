@@ -7,7 +7,7 @@ import {
 import {
   apnsOutcome, apnsPayload, checkRegister, checkTarget, fcmMessage, fcmOutcome, normLang, parseReminders, releaseKey, releaseText,
   reminderBody, reminderDue, reminderKey, reminderProfile, renderNotice, ttlFor, webPayload, webpushHostAllowed, webpushOutcome,
-  supportKey, supportLinks, supportText, reminderDeadline, reminderDueFor, sportLead, sportReminderText,
+  noticeMeta, supportKey, supportLinks, supportText, reminderDeadline, reminderDueFor, sportLead, sportReminderText,
   releaseReminderText, titleLinks, RELEASE_WINDOW_MS, releaseUrlOk, releaseLinks, localToUtc, localTexts, checkLocalTexts, LOCAL_TTL_S,
 } from "./logic.ts";
 import { Apns, apnsIat, apnsTokenUsable, Channels, type TokenStore } from "./channels.ts";
@@ -565,4 +565,57 @@ Deno.test("renderNotice en ttl voor een bericht op lokale tijd", () => {
   eq(renderNotice(m, { platform: "ios", lang: "nl" }).data.kind, "admin");
   eq(ttlFor(m, 0), LOCAL_TTL_S);
   eq(ttlFor({ id: 6, kind: "admin" }, 0), 86400, "gewoon beheerbericht blijft 1 dag");
+});
+
+// ---------- build 235: dubbele meldingen dempen (collapse/topic/urgency) ----------
+Deno.test("noticeMeta: release per platformgroep, support per ticket, herinnering en beheer per bericht", () => {
+  eq(noticeMeta({ id: 7, kind: "release", payload: { platform_group: "apple", build: 235, version: "1.1.12" } }), { collapse: "rel-apple", urgency: "normal" });
+  eq(noticeMeta({ id: 8, kind: "release", payload: { platform_group: "apple", build: 236 } }).collapse, "rel-apple", "een nieuwere build vervangt de oudere");
+  eq(noticeMeta({ id: 9, kind: "release", payload: {} }), { collapse: "9", urgency: "normal" });
+  eq(noticeMeta({ id: 1, kind: "support_reply", payload: { number: 42 } }), { collapse: "sup-42", urgency: "high" });
+  eq(noticeMeta({ id: 2, kind: "reminder", payload: {} }), { collapse: "2", urgency: "high" });
+  eq(noticeMeta({ id: 3, kind: "admin", title_nl: "t" }), { collapse: "3", urgency: "normal" });
+  eq(noticeMeta({ id: 4, kind: "release", payload: { platform_group: "an/d<r>oid" } }).collapse, "rel-android", "alleen veilige tekens");
+});
+
+Deno.test("kanalen: collapse-id, collapse_key en Topic/Urgency volgen noticeMeta; zonder meta zoals voorheen", async () => {
+  const calls: { url: string; headers: Record<string, string>; body?: unknown }[] = [];
+  const fake = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, headers: Object.fromEntries(new Headers(init?.headers).entries()), body: init?.body });
+    if (url.startsWith("https://oauth2.googleapis.com/")) return new Response(JSON.stringify({ access_token: "ya29.x", expires_in: 3599 }));
+    return new Response(null, { status: 200 });
+  }) as typeof fetch;
+  const { privateKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const rsa = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign"]);
+  const vapid = await generateVapidKeys();
+  const secrets: Record<string, string> = {
+    APNS_KEY_P8: await pkcs8Pem(privateKey), APNS_KEY_ID: "KEYID12345", APNS_TEAM_ID: "TEAMID1234", APNS_TOPIC: "nl.lrvdlinden.bingr",
+    FCM_SERVICE_ACCOUNT: JSON.stringify({ client_email: "x@bingr-x.iam.gserviceaccount.com", private_key: await pkcs8Pem(rsa.privateKey), project_id: "bingr-x" }), FCM_PROJECT_ID: "bingr-x",
+    VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_PUBLIC_KEY: vapid.publicKey,
+  };
+  const ch = new Channels((k) => secrets[k], fake);
+  const m = { id: 77, kind: "release", payload: { platform_group: "apple", build: 235 } };
+  const n = renderNotice({ ...m, payload: { ...m.payload, version: "1.1.12" } }, { platform: "ios", lang: "nl" });
+  const meta = noticeMeta(m);
+  await ch.send({ id: 1, channel: "apns", token: "ab".repeat(32), sandbox: false, platform: "ios" }, n, 100, meta);
+  eq(calls.at(-1)!.headers["apns-collapse-id"], "rel-apple");
+  await ch.send({ id: 1, channel: "apns", token: "ab".repeat(32), sandbox: false, platform: "ios" }, n, 100);
+  eq(calls.at(-1)!.headers["apns-collapse-id"], String(n.data.msg_id), "zonder meta: msg_id");
+  await ch.send({ id: 2, channel: "fcm", token: "t", sandbox: false, platform: "android" }, n, 100, meta);
+  eq(JSON.parse(String(calls.at(-1)!.body)).message.android.collapse_key, "bingr-rel-apple");
+  await ch.send({ id: 2, channel: "fcm", token: "t", sandbox: false, platform: "android" }, n, 100);
+  eq(JSON.parse(String(calls.at(-1)!.body)).message.android.collapse_key, `bingr-${n.data.msg_id}`);
+  // Web Push: Topic en Urgency
+  const sub = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const token = JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: b64u(new Uint8Array(await crypto.subtle.exportKey("raw", sub.publicKey))), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) } });
+  await ch.send({ id: 3, channel: "webpush", token, sandbox: false, platform: "web" }, n, 100, meta);
+  eq([calls.at(-1)!.headers.topic, calls.at(-1)!.headers.urgency], ["bingrrel-apple", "normal"]);
+  await ch.send({ id: 3, channel: "webpush", token, sandbox: false, platform: "web" }, n, 100, { collapse: "sup-42", urgency: "high" });
+  eq([calls.at(-1)!.headers.topic, calls.at(-1)!.headers.urgency], ["bingrsup-42", "high"]);
+  await ch.send({ id: 3, channel: "webpush", token, sandbox: false, platform: "web" }, n, 100);
+  eq([calls.at(-1)!.headers.topic, calls.at(-1)!.headers.urgency], [`bingr${n.data.msg_id}`, "high"], "zonder meta zoals voorheen");
+  // het Topic is base64url en hooguit 32 tekens
+  await ch.send({ id: 3, channel: "webpush", token, sandbox: false, platform: "web" }, n, 100, { collapse: "x".repeat(80), urgency: "normal" });
+  ok(/^[A-Za-z0-9_-]{1,32}$/.test(calls.at(-1)!.headers.topic));
 });
