@@ -729,19 +729,34 @@ final class AccountService: ObservableObject {
         }
     }
 
-    func streamStop() async {
-        guard Secrets.accountsConfigured, isSignedIn else { return }
-        _ = try? await authorized { token in
-            try await self.post("/functions/v1/device-auth", ["action": "stream_stop", "device_id": self.deviceID], bearer: token)
+    /// `stream_stop`. Geeft `true` als het klaar is (afgemeld, of er valt niets meer te doen: niet ingelogd, sessie
+    /// ongeldig, geblokkeerd), `false` bij geen verbinding, time-out of een serverfout: de aanroeper probeert het dan opnieuw
+    /// (build 235, `StreamSession`). Voorheen werd elke fout stil ingeslikt en ging de stream pas na 90 s uit.
+    @discardableResult
+    func streamStop() async -> Bool {
+        guard Secrets.accountsConfigured, isSignedIn else { return true }
+        do {
+            let r = try await authorized { token in
+                try await self.post("/functions/v1/device-auth", ["action": "stream_stop", "device_id": self.deviceID], bearer: token)
+            }
+            return Stop235.outcome(status: r.status) == .done
+        } catch AccountError.offline {
+            return false
+        } catch is CancellationError {
+            return false
+        } catch {
+            return true   // sessie ongeldig of geblokkeerd: niets meer te stoppen
         }
     }
 
     /// `stream_stop` bij het afsluiten van de app: zonder tokenvernieuwing (alleen met een nog geldig token) en hooguit
     /// `wait` seconden blokkerend, zodat de stream niet nog tot de TTL (90 s) blijft meetellen. Lukt het niet, dan
-    /// ruimt de server hem na 90 s zonder ping alsnog op.
-    func streamStopNow(wait: TimeInterval) {
+    /// ruimt de server hem na 90 s zonder ping alsnog op. Build 235: geeft `true` als de server binnen `wait` met 2xx
+    /// antwoordde; anders blijft de markering "nog te stoppen" staan en gaat de stop bij de volgende start alsnog uit.
+    @discardableResult
+    func streamStopNow(wait: TimeInterval) -> Bool {
         guard Secrets.accountsConfigured, isSignedIn, let token = accessToken, expiresAt > Date().timeIntervalSince1970 + 5,
-              let url = URL(string: Secrets.supabaseURL + "/functions/v1/device-auth") else { return }
+              let url = URL(string: Secrets.supabaseURL + "/functions/v1/device-auth") else { return false }
         var req = URLRequest(url: url, timeoutInterval: 5)
         req.httpMethod = "POST"
         req.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
@@ -749,8 +764,21 @@ final class AccountService: ObservableObject {
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["action": "stream_stop", "device_id": deviceID])
         let done = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: req) { _, _, _ in done.signal() }.resume()
+        let box = StopNowBox()
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            box.set(Stop235.outcome(status: (resp as? HTTPURLResponse)?.statusCode) == .done)
+            done.signal()
+        }.resume()
         if wait > 0 { _ = done.wait(timeout: .now() + wait) }
+        return box.value
+    }
+
+    /// Uitkomst van `streamStopNow` (de completion loopt op een andere thread dan de aanroeper).
+    private final class StopNowBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var ok = false
+        func set(_ v: Bool) { lock.lock(); ok = v; lock.unlock() }
+        var value: Bool { lock.lock(); defer { lock.unlock() }; return ok }
     }
 
     /// Wie kijkt er nu (alleen voor het hoofdprofiel in Mijn Bingr → Account).

@@ -61,8 +61,10 @@ struct HomeLayoutView: View {
                 }))
             #if os(tvOS)
             Button { move(i, by: -1) } label: { Image(systemName: "chevron.up") }
+                .accessibilityLabel(L("Move up"))
                 .disabled(i == 0)
             Button { move(i, by: 1) } label: { Image(systemName: "chevron.down") }
+                .accessibilityLabel(L("Move down"))
                 .disabled(i == rows.count - 1)
             #endif
         }

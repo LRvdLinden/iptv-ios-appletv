@@ -5466,5 +5466,127 @@ eq(Build233.keepIndices(ids: ["a", "a"], scores: [2, 2]), [0], "233: gelijke sco
 eq(Build233.keepIndices(ids: [], scores: []), [], "233: leeg")
 eq(Build233.keepIndices(ids: ["x", "y"], scores: [0, 0]), [0, 1], "233: unieke id's ongemoeid")
 
+// build 235: stream_stop met nieuwe pogingen, markering en herpogingen bij de limiet van de aanbieder
+eq(Stop235.maxAttempts, 3, "235: drie pogingen")
+eq([1, 2, 3].map { Stop235.delay(beforeAttempt: $0) }, [0, 2, 5], "235: wachttijden 0, 2 en 5 s")
+eq(Stop235.delay(beforeAttempt: 0), 0, "235: poging 0 = geen wachttijd")
+eq(Stop235.delay(beforeAttempt: 9), 0, "235: buiten het bereik = geen wachttijd")
+eq(Stop235.outcome(status: 200), .done, "235: 200 = klaar")
+eq(Stop235.outcome(status: 204), .done, "235: 204 = klaar")
+eq(Stop235.outcome(status: nil), .retry, "235: geen antwoord = opnieuw")
+eq(Stop235.outcome(status: 500), .retry, "235: 500 = opnieuw")
+eq(Stop235.outcome(status: 503), .retry, "235: 503 = opnieuw")
+eq(Stop235.outcome(status: 429), .retry, "235: 429 = opnieuw")
+eq(Stop235.outcome(status: 408), .retry, "235: 408 = opnieuw")
+eq(Stop235.outcome(status: 401), .done, "235: 401 (sessie ongeldig) = niets meer te doen")
+eq(Stop235.outcome(status: 403), .done, "235: 403 (geblokkeerd) = niets meer te doen")
+eq(Stop235.outcome(status: 404), .done, "235: 404 = niets meer te doen")
+do {
+    let m = Stop235.Marker(since: 1_000)
+    eq(Stop235.Marker.decode(m.encoded()), m, "235: markering heen en terug")
+    check(Stop235.Marker.decode(nil) == nil, "235: geen data = geen markering")
+    check(Stop235.Marker.decode(Data("kapot".utf8)) == nil, "235: kapotte data = geen markering")
+    let now = Date(timeIntervalSince1970: 1_100)
+    eq(Stop235.flush(marker: nil, now: now, signedIn: true, hasLiveSession: false), .none, "235: zonder markering niets doen")
+    eq(Stop235.flush(marker: m, now: now, signedIn: true, hasLiveSession: false), .send, "235: markering en niets speelt: stop sturen")
+    eq(Stop235.flush(marker: m, now: now, signedIn: true, hasLiveSession: true), .none, "235: er speelt nu echt iets: niet stoppen")
+    eq(Stop235.flush(marker: m, now: now, signedIn: false, hasLiveSession: false), .drop, "235: niet ingelogd: markering weg")
+    let old = Date(timeIntervalSince1970: 1_000 + Stop235.markerMaxAge + 1)
+    eq(Stop235.flush(marker: m, now: old, signedIn: true, hasLiveSession: false), .drop, "235: te oude markering weg")
+    let edge = Date(timeIntervalSince1970: 1_000 + Stop235.markerMaxAge)
+    eq(Stop235.flush(marker: m, now: edge, signedIn: true, hasLiveSession: false), .send, "235: precies op de grens telt nog")
+}
+check(Stop235.queueWait < 20, "235: wachten op een eerdere aanvraag is korter dan de netwerk-timeout")
+eq(ProviderRetry235.delays, [5, 10, 15], "235: herpogingen na 5, 10 en 15 s")
+eq(ProviderRetry235.nextDelay(retriesDone: 0), 5, "235: eerste herpoging")
+eq(ProviderRetry235.nextDelay(retriesDone: 1), 10, "235: tweede herpoging")
+eq(ProviderRetry235.nextDelay(retriesDone: 2), 15, "235: derde herpoging")
+check(ProviderRetry235.nextDelay(retriesDone: 3) == nil, "235: daarna de foutmelding")
+check(ProviderRetry235.nextDelay(retriesDone: -1) == nil, "235: negatief aantal = niets")
+for st in [401, 403, 458, 509] {
+    check(ProviderRetry235.isProviderLimit(status: st, atLimit: true), "235: status \(st) met volle aanbieder = limiet")
+    check(!ProviderRetry235.isProviderLimit(status: st, atLimit: false), "235: status \(st) zonder volle aanbieder = geen limiet")
+}
+check(ProviderRetry235.isProviderLimit(status: nil, atLimit: true), "235: stream start niet en aanbieder vol = limiet")
+check(!ProviderRetry235.isProviderLimit(status: nil, atLimit: false), "235: stream start niet, aanbieder niet vol = geen limiet")
+check(!ProviderRetry235.isProviderLimit(status: 404, atLimit: true), "235: 404 is een ontbrekende stream, geen limiet")
+check(ProviderRetry235.isProviderLimit(status: 503, atLimit: true), "235: 5xx met volle aanbieder = limiet")
+
+// build 235: gzip-kop van een grote EPG
+do {
+    let plain: [UInt8] = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 0xAA, 0xBB]
+    eq(Gzip235.payloadStart(plain), 10, "235: gzip zonder extra's: data vanaf byte 10")
+    let named: [UInt8] = [0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3, 0x61, 0x2e, 0x78, 0, 0xAA]
+    eq(Gzip235.payloadStart(named), 14, "235: gzip met bestandsnaam: na de nul")
+    let extra: [UInt8] = [0x1f, 0x8b, 8, 0x04, 0, 0, 0, 0, 0, 3, 3, 0, 1, 2, 3, 0xAA]
+    eq(Gzip235.payloadStart(extra), 15, "235: gzip met extra veld (lengte 3)")
+    let all: [UInt8] = [0x1f, 0x8b, 8, 0x1e, 0, 0, 0, 0, 0, 3, 1, 0, 9, 0x6e, 0, 0x63, 0, 0x11, 0x22, 0xAA]
+    eq(Gzip235.payloadStart(all), 19, "235: gzip met extra, naam, commentaar en header-crc")
+    check(Gzip235.payloadStart([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0, 0, 0]) == nil, "235: zip is geen gzip")
+    check(Gzip235.payloadStart([0x1f, 0x8b, 8]) == nil, "235: te korte kop")
+    check(Gzip235.payloadStart([0x1f, 0x8b, 7, 0, 0, 0, 0, 0, 0, 3, 0]) == nil, "235: andere methode dan deflate")
+    let cut: [UInt8] = [0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3, 0x61, 0x62]
+    check(Gzip235.payloadStart(cut) == nil, "235: naam die niet in de kop past = nil")
+    check(Gzip235.isGzip(plain) && !Gzip235.isGzip(Array("<?xml version=".utf8)), "235: gzip herkennen aan de magic")
+}
+
+// build 235: begrensde cache (LRU)
+do {
+    var c = LRU235<String, Int>(capacity: 3)
+    c.set("a", 1); c.set("b", 2); c.set("c", 3)
+    eq(c.count, 3, "235: LRU vol")
+    c.set("d", 4)
+    eq(c.count, 3, "235: LRU blijft op de capaciteit")
+    check(c.peek("a") == nil, "235: LRU: oudste eruit")
+    eq(c.keys, ["b", "c", "d"], "235: LRU volgorde oudste eerst")
+    eq(c.get("b"), 2, "235: LRU get geeft de waarde")
+    eq(c.keys, ["c", "d", "b"], "235: LRU get maakt recent")
+    c.set("e", 5)
+    check(c.peek("c") == nil && c.peek("b") == 2, "235: na get van b valt c eruit, niet b")
+    c.set("d", 40)
+    eq(c.peek("d"), 40, "235: LRU overschrijven")
+    eq(c.keys.last, "d", "235: LRU overschrijven maakt recent")
+    eq(c.count, 3, "235: LRU overschrijven verandert het aantal niet")
+    let before = c.keys
+    _ = c.peek("b")
+    eq(c.keys, before, "235: LRU peek wijzigt de volgorde niet")
+    c.remove("b")
+    check(!c.contains("b"), "235: LRU remove")
+    c.remove("bestaat-niet")
+    eq(c.count, 2, "235: LRU remove van onbekende sleutel doet niets")
+    c.removeAll()
+    eq(c.count, 0, "235: LRU leeg")
+    check(c.keys.isEmpty, "235: LRU leeg: geen sleutels")
+    var one = LRU235<Int, Int>(capacity: 0)
+    one.set(1, 1); one.set(2, 2)
+    eq(one.count, 1, "235: capaciteit 0 wordt 1")
+    check(one.peek(1) == nil && one.peek(2) == 2, "235: capaciteit 1 houdt de nieuwste")
+    var big = LRU235<Int, Int>(capacity: 200)
+    for i in 0..<10_000 { big.set(i, i) }
+    eq(big.count, 200, "235: 10.000 inserts blijven op 200")
+    check(big.peek(9_999) == 9_999 && big.peek(9_799) == nil && big.peek(9_800) == 9_800, "235: de laatste 200 blijven staan")
+}
+do {
+    let t = Date(timeIntervalSince1970: 1_000)
+    check(Cache235.isFresh(at: t, now: Date(timeIntervalSince1970: 1_899), ttl: 900), "235: net binnen de ttl")
+    check(!Cache235.isFresh(at: t, now: Date(timeIntervalSince1970: 1_900), ttl: 900), "235: op de ttl is verlopen")
+    check(!Cache235.isFresh(at: Date.distantPast, now: t, ttl: 900), "235: nooit gevuld = niet vers")
+    check(!Cache235.isFresh(at: Date(timeIntervalSince1970: 2_000), now: t, ttl: 900), "235: tijd in de toekomst = niet vers")
+}
+
+// build 235: lettergrootte meeschalen met Dynamic Type
+eq(Scale235.factor(index: 3), 1, "235: standaardtekstgrootte = factor 1")
+check(Scale235.factor(index: 0) < 1, "235: extra klein is kleiner")
+check(Scale235.factor(index: 5) > Scale235.factor(index: 4), "235: groter wordt groter")
+eq(Scale235.factor(index: 6), 23.0 / 17.0, "235: xxxLarge")
+eq(Scale235.factor(index: 9), Scale235.factor(index: 6), "235: boven de begrenzing (xxxLarge) niet groter")
+eq(Scale235.factor(index: 11, cap: 11), 53.0 / 17.0, "235: met hogere cap meeschalen tot accessibility 5")
+eq(Scale235.factor(index: 99, cap: 99), 53.0 / 17.0, "235: index en cap buiten het bereik worden bijgesteld")
+eq(Scale235.factor(index: -4), 14.0 / 17.0, "235: negatieve index = kleinste")
+eq(Scale235.size(14, index: 3), 14, "235: 14 pt blijft 14 pt op standaard")
+eq(Scale235.size(14, index: 6), 19, "235: 14 pt op xxxLarge, afgerond op halve punten")
+eq(Scale235.size(10, index: 4), 11, "235: 10 pt op xLarge")
+check((0..<12).allSatisfy { Scale235.factor(index: $0, cap: 11) >= Scale235.factor(index: max(0, $0 - 1), cap: 11) }, "235: factor is nooit dalend")
+
 print("\(checks) controles, \(failures) fout")
 exit(failures == 0 ? 0 : 1)

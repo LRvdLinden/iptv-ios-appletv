@@ -14,6 +14,20 @@ final class PlaylistService: ObservableObject {
     /// Alleen gidsgegevens van één zender aangevuld (Stalker): de rijen op Home en de collecties blijven gelijk,
     /// dus `libraryVersion` niet ophogen (anders bouwt elk scherm alles opnieuw op)
     private var epgOnlyUpdate = false
+    /// Build 235: zender opzoeken op id zonder de hele lijst af te lopen (bij elke kanaalwissel, tientallen duizenden
+    /// zenders). De index wordt opnieuw opgebouwd als de zenderlijst verandert (`libraryVersion`, niet bij alleen-gids).
+    private var channelIndex: [String: Channel] = [:]
+    private var channelIndexVersion = -1
+    private var channelIndexCount = -1
+    func channel(id: String) -> Channel? {
+        let list = library.channels
+        if channelIndexVersion != libraryVersion || channelIndexCount != list.count {
+            var m = [String: Channel](minimumCapacity: list.count)
+            for c in list where m[c.id] == nil { m[c.id] = c }   // de eerste wint, zoals `first(where:)`
+            channelIndex = m; channelIndexVersion = libraryVersion; channelIndexCount = list.count
+        }
+        return channelIndex[id]
+    }
     /// Telt op bij elke nieuwe (gefilterde) lijst — schermen bouwen hun rijen dan één keer opnieuw op
     @Published private(set) var libraryVersion = 0
     @Published private(set) var rawLibrary = Library() { didSet { rawVersion &+= 1 } }
@@ -1207,7 +1221,9 @@ final class PlaylistService: ObservableObject {
     func foreignEPG(_ c: Channel) async -> [EPGProgram] {
         guard let sid = c.sourceID, let other = source(for: sid) else { return [] }
         let key = c.epgID ?? c.id
-        if let cached = foreignEPGCache[sid] { return cached[key] ?? cached[c.id] ?? [] }
+        // build 235: de gids van een andere server maximaal 15 minuten in het geheugen houden
+        if let cached = foreignEPGCache[sid], Cache235.isFresh(at: foreignEPGAt, now: Date(), ttl: 900) { return cached[key] ?? cached[c.id] ?? [] }
+        foreignEPGCache = [:]
         if other.kind == .stalker {
             let st: StalkerClient
             if let x = foreignStalker[sid] { st = x } else {
@@ -1227,9 +1243,11 @@ final class PlaylistService: ObservableObject {
         }
         epg = Library.sortedEPG(epg)
         foreignEPGCache = [sid: epg]   // één server tegelijk in het geheugen
+        foreignEPGAt = Date()
         return epg[key] ?? epg[c.id] ?? []
     }
     private var foreignEPGCache: [UUID: [String: [EPGProgram]]] = [:]
+    private var foreignEPGAt = Date.distantPast
 
     func shortEPG(_ c: Channel) async -> [EPGProgram] {
         if c.sourceID != nil, c.sourceID != source?.id { return await foreignEPG(c) }

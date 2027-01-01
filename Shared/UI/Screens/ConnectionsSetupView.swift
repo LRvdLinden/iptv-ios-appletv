@@ -102,6 +102,7 @@ struct ConnectionsSetupView: View {
             Spacer()
             #if !os(tvOS)
             Button { UIPasteboard.general.string = text } label: { Image(systemName: "doc.on.doc") }
+                .accessibilityLabel(L("Copy"))
             #endif
         }
     }

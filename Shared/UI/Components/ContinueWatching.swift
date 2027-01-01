@@ -23,7 +23,7 @@ struct ContinueCard: View {
                 .frame(width: Theme.posterWidth, height: tvScaled(4))
                 .clipShape(Capsule())
             if let caption {
-                Text(caption).font(.system(size: tvScaled(10))).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(caption).scaledFont(tvScaled(10)).foregroundStyle(Theme.secondary).lineLimit(1)
                     .frame(width: Theme.posterWidth, alignment: .leading)
             }
         }

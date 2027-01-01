@@ -459,13 +459,13 @@ struct HomeView: View {
                                     RemoteImage(url: c.logo, contentMode: .fit, placeholder: name, maxPixel: 360)
                                         .padding(tvScaled(14))
                                 } else {
-                                    Text(name).font(.system(size: tvScaled(15), weight: .bold)).foregroundStyle(.white.opacity(0.9))
+                                    Text(name).scaledFont(tvScaled(15), weight: .bold).foregroundStyle(.white.opacity(0.9))
                                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).padding(tvScaled(10))
                                 }
                             }
                             .frame(width: w, height: w * 0.5625)
                             .clipShape(RoundedRectangle(cornerRadius: tvScaled(8)))
-                            Text(now?.title ?? name).font(.system(size: tvScaled(11)))
+                            Text(now?.title ?? name).scaledFont(tvScaled(11))
                                 .foregroundStyle(Theme.secondary).lineLimit(1)
                                 .frame(width: w, alignment: .leading)
                         }

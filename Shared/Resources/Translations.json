@@ -1477,7 +1477,8 @@
   "Code: %@": "الرمز: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "يعرض BingrTV مقاطع الفيديو الخاصة بـ Bingr في البث المباشر والمسلسلات. يظهر فقط بعد إضافة خادم.",
   "Season %d · Episode %d": "الموسم %d · الحلقة %d",
-  "S%d E%d · %d min left": "م%d ح%d · متبقٍ %d د"
+  "S%d E%d · %d min left": "م%d ح%d · متبقٍ %d د",
+  "Your provider is releasing the connection…": "يقوم المزوّد بتحرير الاتصال…"
  },
  "de": {
   "%@ after %@ s (%@, %@)": "%@ nach %@ s (%@, %@)",
@@ -2957,7 +2958,8 @@
   "Code: %@": "Code: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV zeigt Bingrs eigene Videos in Live TV und Serien. Es erscheint nur, wenn du einen Server hinzugefügt hast.",
   "Season %d · Episode %d": "Staffel %d · Folge %d",
-  "S%d E%d · %d min left": "S%d F%d · Noch %d Min."
+  "S%d E%d · %d min left": "S%d F%d · Noch %d Min.",
+  "Your provider is releasing the connection…": "Dein Anbieter gibt die Verbindung frei…"
  },
  "es": {
   "%@ after %@ s (%@, %@)": "%@ tras %@ s (%@, %@)",
@@ -4437,7 +4439,8 @@
   "Code: %@": "Código: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV muestra los vídeos propios de Bingr en TV en directo y Series. Solo aparece si has añadido un servidor.",
   "Season %d · Episode %d": "Temporada %d · Episodio %d",
-  "S%d E%d · %d min left": "T%d E%d · Quedan %d min"
+  "S%d E%d · %d min left": "T%d E%d · Quedan %d min",
+  "Your provider is releasing the connection…": "Tu proveedor está liberando la conexión…"
  },
  "fr": {
   "%@ after %@ s (%@, %@)": "%@ après %@ s (%@, %@)",
@@ -5917,7 +5920,8 @@
   "Code: %@": "Code : %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV affiche les vidéos propres de Bingr dans TV en direct et Séries. Il n'apparaît que si vous avez ajouté un serveur.",
   "Season %d · Episode %d": "Saison %d · Épisode %d",
-  "S%d E%d · %d min left": "S%d É%d · Encore %d min"
+  "S%d E%d · %d min left": "S%d É%d · Encore %d min",
+  "Your provider is releasing the connection…": "Ton fournisseur libère la connexion…"
  },
  "it": {
   "%@ after %@ s (%@, %@)": "%@ dopo %@ s (%@, %@)",
@@ -7397,7 +7401,8 @@
   "Code: %@": "Codice: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV mostra i video originali di Bingr in TV in diretta e Serie. Appare solo se hai aggiunto un server.",
   "Season %d · Episode %d": "Stagione %d · Episodio %d",
-  "S%d E%d · %d min left": "S%d E%d · Mancano %d min"
+  "S%d E%d · %d min left": "S%d E%d · Mancano %d min",
+  "Your provider is releasing the connection…": "Il tuo fornitore sta liberando la connessione…"
  },
  "nl": {
   "%@ after %@ s (%@, %@)": "%@ na %@ s (%@, %@)",
@@ -8877,7 +8882,8 @@
   "Code: %@": "Code: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV toont de eigen video's van Bingr in Live TV en Series. Het verschijnt alleen als je een server hebt toegevoegd.",
   "Season %d · Episode %d": "Seizoen %d · Aflevering %d",
-  "S%d E%d · %d min left": "S%d A%d · Nog %d min"
+  "S%d E%d · %d min left": "S%d A%d · Nog %d min",
+  "Your provider is releasing the connection…": "Je aanbieder geeft de verbinding vrij…"
  },
  "pl": {
   "%@ after %@ s (%@, %@)": "%@ po %@ s (%@, %@)",
@@ -10357,7 +10363,8 @@
   "Code: %@": "Kod: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV pokazuje własne filmy Bingr w Telewizji na żywo i Serialach. Pojawia się tylko po dodaniu serwera.",
   "Season %d · Episode %d": "Sezon %d · Odcinek %d",
-  "S%d E%d · %d min left": "S%d O%d · Zostało %d min"
+  "S%d E%d · %d min left": "S%d O%d · Zostało %d min",
+  "Your provider is releasing the connection…": "Twój dostawca zwalnia połączenie…"
  },
  "pt": {
   "%@ after %@ s (%@, %@)": "%@ após %@ s (%@, %@)",
@@ -11837,7 +11844,8 @@
   "Code: %@": "Código: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "A BingrTV mostra os vídeos próprios da Bingr em TV ao vivo e Séries. Só aparece se tiver adicionado um servidor.",
   "Season %d · Episode %d": "Temporada %d · Episódio %d",
-  "S%d E%d · %d min left": "T%d E%d · Faltam %d min"
+  "S%d E%d · %d min left": "T%d E%d · Faltam %d min",
+  "Your provider is releasing the connection…": "O teu fornecedor está a libertar a ligação…"
  },
  "tr": {
   "%@ after %@ s (%@, %@)": "%@, %@ sn sonra (%@, %@)",
@@ -13317,7 +13325,8 @@
   "Code: %@": "Kod: %@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV, Bingr'in kendi videolarını Canlı TV ve Dizilerde gösterir. Yalnızca bir sunucu eklediğinizde görünür.",
   "Season %d · Episode %d": "%d. Sezon · %d. Bölüm",
-  "S%d E%d · %d min left": "S%d B%d · %d dk kaldı"
+  "S%d E%d · %d min left": "S%d B%d · %d dk kaldı",
+  "Your provider is releasing the connection…": "Sağlayıcın bağlantıyı serbest bırakıyor…"
  },
  "zh-Hans": {
   "%@ after %@ s (%@, %@)": "%@，%@ 秒后（%@，%@）",
@@ -14797,6 +14806,7 @@
   "Code: %@": "代码：%@",
   "BingrTV shows Bingr's own videos in Live TV and Series. It only appears when you have added a server.": "BingrTV 在直播电视和剧集中展示 Bingr 自己的视频。只有添加服务器后才会显示。",
   "Season %d · Episode %d": "第 %d 季 · 第 %d 集",
-  "S%d E%d · %d min left": "第%d季第%d集 · 剩余 %d 分钟"
+  "S%d E%d · %d min left": "第%d季第%d集 · 剩余 %d 分钟",
+  "Your provider is releasing the connection…": "你的服务商正在释放连接…"
  }
 }

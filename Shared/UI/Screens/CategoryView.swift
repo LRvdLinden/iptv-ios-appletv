@@ -159,7 +159,7 @@ struct CategoryView: View {
                     if let r = rating(t) {
                         HStack(spacing: 3) {
                             Image(systemName: "star.fill").font(.system(size: tvScaled(9)))
-                            Text(String(format: "%.1f", r)).font(.system(size: tvScaled(11), weight: .bold))
+                            Text(String(format: "%.1f", r)).scaledFont(tvScaled(11), weight: .bold)
                         }
                         .foregroundStyle(.black)
                         .padding(.horizontal, 6).padding(.vertical, 3)
@@ -171,7 +171,7 @@ struct CategoryView: View {
             }
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             Text(title(t))
-                .font(.system(size: tvScaled(13), weight: .semibold))
+                .scaledFont(tvScaled(13), weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(2).multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

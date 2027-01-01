@@ -83,6 +83,7 @@ struct BingrApp: App {
                 }
                 .onAppear {
                     reminders.start()
+                    StreamSession.shared.flushPendingStop()   // build 235: een eerder mislukte stream_stop alsnog versturen
                     BingrTVStore.shared.refreshInBackground()   // build 226: BingrTV-lijst bij elke start verversen
                     #if os(iOS)
                     ExternalDisplay.shared.start()   // extern scherm: video daar, bediening hier
@@ -760,6 +761,7 @@ struct RootView: View {
                     .buttonStyle(.borderedProminent)
                 }
                 Button { reminders.due = nil } label: { Image(systemName: "xmark") }.plainTVButton()
+                    .accessibilityLabel(L("Close"))
             }
             .padding(tvScaled(14))
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))

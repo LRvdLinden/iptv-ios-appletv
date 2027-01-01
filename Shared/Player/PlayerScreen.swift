@@ -174,7 +174,7 @@ struct PlayerScreen: View {
             if (player.isBuffering || player.reconnecting) && player.errorText == nil {
                 VStack(spacing: 10) {
                     ProgressView().tint(.white).scaleEffect(tvScaled(1.6))
-                    if player.reconnecting { Text(L("Reconnecting…")).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary) }
+                    if player.reconnecting { Text(player.providerWait ?? L("Reconnecting…")).font(.system(size: tvScaled(13))).foregroundStyle(Theme.secondary).multilineTextAlignment(.center) }
                 }
                 .padding(.bottom, videoBottom179)
             }
@@ -572,6 +572,7 @@ struct PlayerScreen: View {
                 HStack(alignment: .top, spacing: 14) {
                     #if !os(tvOS)
                     Button(action: close) { Image(systemName: "xmark").font(.system(size: 20, weight: .bold)).padding(10) }
+                        .accessibilityLabel(L("Close"))
                     #endif
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ContentLanguage.shown(player.item.title)).font(.system(size: tvScaled(17), weight: .bold))
@@ -592,6 +593,7 @@ struct PlayerScreen: View {
                     .accessibilityLabel(L("Lock controls"))
                     #endif
                     Button { panel = .cast } label: { Image(systemName: "tv.and.mediabox").font(.system(size: 20)) }
+                        .accessibilityLabel(L("Cast"))
                     #endif
                     if player.isLive {
                         Button { player.goLive(); userPoke() } label: {
@@ -1009,7 +1011,7 @@ struct PlayerScreen: View {
     /// Wat er nu op de zender is (volgens de gids)
     private var currentProgram: EPGProgram? {
         guard player.isLive, let cid = player.item.channelID,
-              let c = playlists.library.channels.first(where: { $0.id == cid }) else { return nil }
+              let c = playlists.channel(id: cid) else { return nil }
         return playlists.library.nowPlaying(c)
     }
 
@@ -1026,7 +1028,7 @@ struct PlayerScreen: View {
 
     /// Eén tik terug naar de vorige zender (en weer terug)
     private func previousChannel() {
-        guard let id = prevChannel.previous, let c = playlists.library.channels.first(where: { $0.id == id }) else { return }
+        guard let id = prevChannel.previous, let c = playlists.channel(id: id) else { return }
         still.interaction()
         zapTask?.cancel()
         zapTarget = nil
@@ -1491,7 +1493,7 @@ struct PlayerScreen: View {
     }
 
     private func openMultiview() {
-        let current = playlists.library.channels.first { $0.id == player.item.channelID }
+        let current = player.item.channelID.flatMap { playlists.channel(id: $0) }
         let zap = app.liveZapList
         close()
         Task { @MainActor in
@@ -1516,7 +1518,7 @@ struct PlayerScreen: View {
         let pl = playlists
         let p = player
         LiveTVActivity179.shared.sync(player: player) {
-            guard let cid = p.item.channelID, let c = pl.library.channels.first(where: { $0.id == cid }) else { return nil }
+            guard let cid = p.item.channelID, let c = pl.channel(id: cid) else { return nil }
             let list = pl.library.upcoming(c, count: 2)
             let now = pl.library.nowPlaying(c)
             let next = list.first { $0.start >= (now?.end ?? Date()) }
@@ -1577,7 +1579,7 @@ struct PlayerScreen: View {
         }
         session.titleProvider = {
             var it = p.item
-            if it.type == .live, let cid = it.channelID, let c = pl.library.channels.first(where: { $0.id == cid }),
+            if it.type == .live, let cid = it.channelID, let c = pl.channel(id: cid),
                let now = pl.library.nowPlaying(c) {
                 it.subtitle = now.title
             }
@@ -2070,6 +2072,7 @@ struct RatingPanel: View {
                             .foregroundStyle(n <= rating ? Theme.red : Theme.secondary)
                     }
                     .plainTVButton()
+                    .accessibilityLabel("\(n)/10")
                 }
             }
             if rating > 0 { Text("\(rating)/10").font(.headline) }

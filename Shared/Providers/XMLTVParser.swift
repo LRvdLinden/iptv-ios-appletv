@@ -38,7 +38,21 @@ final class XMLTVParser: NSObject, XMLParserDelegate {
         let most = max(daysBack, min(back.values.max() ?? 0, Build178.maxBack))
         let p = XMLTVParser(window: now.addingTimeInterval(Double(-most) * 86400)...now.addingTimeInterval(Double(daysAhead) * 86400))
         p.back = back; p.defaultBack = daysBack; p.ahead = daysAhead; p.now = now.timeIntervalSince1970
-        let xml = XMLParser(data: gunzipIfNeeded(data))
+        // build 235: gzip streamend uitpakken naar een tijdelijk bestand en dat als stroom inlezen (een grote EPG staat zo
+        // niet 3 tot 4 keer in het geheugen). Lukt dat niet, dan de oude methode.
+        var temp: URL?
+        defer { if let temp { try? FileManager.default.removeItem(at: temp) } }
+        let xml: XMLParser
+        if Gzip235.isGzip([UInt8](data.prefix(16))) {
+            if let url = Gunzip235.inflateToTempFile(data), let input = InputStream(url: url) {
+                temp = url
+                xml = XMLParser(stream: input)
+            } else {
+                xml = XMLParser(data: gunzipIfNeeded(data))
+            }
+        } else {
+            xml = XMLParser(data: data)
+        }
         xml.delegate = p
         xml.parse()
         return p.programs.mapValues { $0.sorted { $0.start < $1.start } }
